@@ -27,6 +27,8 @@ export interface PaySafetyGateInput {
   hasTransferHook: boolean;
   hasDefaultFrozen?: boolean;
   isNonTransferable?: boolean;
+  isPaused?: boolean;
+  hasPauseAuthority?: boolean;
   transferFeeBps?: number | null;
   liquiditySufficient: boolean;
   liquidityMessage: string;
@@ -67,13 +69,13 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
       trustScore: 15,
     };
   }
-  if (!isRegulated && (input.freezeActive || input.hasDefaultFrozen)) {
+  if (!isRegulated && (input.freezeActive || input.hasDefaultFrozen || input.isPaused || input.hasPauseAuthority)) {
     return {
       safetyBlocked: true,
-      blockedHeadline: `Blocked ${sym}: Active Freeze Authority can lock funds.`,
+      blockedHeadline: `Blocked ${sym}: ${input.isPaused ? "Globally paused asset" : "Active Freeze / Pause Authority can lock funds"}.`,
       blockedGuidance:
-        "The creator can freeze buyer/merchant token accounts at any time. ClearGecko blocked QR creation — select USDC, SOL, or BONK instead.",
-      trustScore: 30,
+        "The creator can freeze or pause token transfers globally at any time. ClearGecko blocked QR creation — select USDC, SOL, or BONK instead.",
+      trustScore: input.isPaused ? 20 : 30,
     };
   }
   if (!isRegulated && input.hasPermanentDelegate) {

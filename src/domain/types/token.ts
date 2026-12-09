@@ -104,38 +104,23 @@ export interface ProvenanceItem {
   verifyUrl?: string;
 }
 
+import type {
+  MevSlippageGuide,
+  OnchainSecurityState,
+} from "./security";
+
+export type {
+  DecodedTxIntent,
+  MevSlippageGuide,
+  OnchainSecurityState,
+  SimulatePreFlightResult,
+} from "./security";
+
 export interface EquitySessionNotice {
   phase: "REGULAR_OPEN" | "EXTENDED" | "MARKET_CLOSED";
   label: string;
   etClock: string;
   guidance: string;
-}
-
-export interface OnchainSecurityState {
-  mintAuthority: string | null;
-  freezeAuthority: string | null;
-  tokenProgram: "SPL Token" | "Token-2022" | "Unknown";
-  supplyFormatted: string | null;
-  extensions: string[];
-  hasTransferFee: boolean;
-  transferFeeBps?: number | null;
-  hasPermanentDelegate: boolean;
-  hasTransferHook?: boolean;
-  hasDefaultFrozen?: boolean;
-  hasMintCloseAuthority?: boolean;
-  isNonTransferable?: boolean;
-  rpcVerified: boolean;
-}
-
-export interface SimulatePreFlightResult {
-  ok: boolean;
-  errorMessage: string | null;
-  unitsConsumed: number | null;
-  logs: string[];
-  solDeltaUi: number | null;
-  tokenDeltaUi: number | null;
-  outputMint: string | null;
-  verifiedAt: string;
 }
 
 export interface TokenShieldReport {
@@ -203,6 +188,8 @@ export interface TokenShieldReport {
   };
   coinProfile: CoinMarketProfile | null;
   equitySession: EquitySessionNotice | null;
+  lpLockedPct?: number | null;
+  mevSlippageGuide?: MevSlippageGuide | null;
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   cacheHit: boolean;

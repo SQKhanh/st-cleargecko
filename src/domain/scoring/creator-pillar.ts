@@ -16,9 +16,14 @@ export interface ShieldScoringInput {
   transferFeeBps?: number | null;
   hasPermanentDelegate: boolean;
   hasTransferHook?: boolean;
+  transferHookAuthority?: string | null;
   hasDefaultFrozen?: boolean;
   hasMintCloseAuthority?: boolean;
   isNonTransferable?: boolean;
+  isPaused?: boolean;
+  hasPauseAuthority?: boolean;
+  scaledUiMultiplier?: number | null;
+  isInterestBearing?: boolean;
   cgMintAuthorityFlag: string | null;
   cgFreezeAuthorityFlag: string | null;
   isHoneypot: string | null;
@@ -61,8 +66,12 @@ export interface CreatorEvalContext {
   freezeActive: boolean;
   transferFeeBps: number;
   hasTransferHook: boolean;
+  hasMutableHookAuthority: boolean;
   hasDefaultFrozen: boolean;
   isNonTransferable: boolean;
+  isPaused: boolean;
+  hasPauseAuthority: boolean;
+  hasUiScalingRisk: boolean;
   pillar: ShieldPillar;
 }
 
@@ -87,62 +96,84 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
   const freezeActive = isRegulatedEntity ? false : rawFreezeActive;
   const feeBps = input.hasTransferFee ? Math.max(0, input.transferFeeBps ?? 50) : 0;
   const hookActive = !isRegulatedEntity && Boolean(input.hasTransferHook);
+  const hasMutableHookAuthority = hookActive && Boolean(input.transferHookAuthority);
   const defaultFrozen = !isRegulatedEntity && Boolean(input.hasDefaultFrozen);
   const nonTransferable = !isRegulatedEntity && Boolean(input.isNonTransferable);
   const closeAuth = !isRegulatedEntity && Boolean(input.hasMintCloseAuthority);
+  const isPaused = !isRegulatedEntity && Boolean(input.isPaused);
+  const hasPauseAuthority = !isRegulatedEntity && Boolean(input.hasPauseAuthority);
+  const hasUiScalingRisk =
+    !isRegulatedEntity &&
+    ((typeof input.scaledUiMultiplier === "number" && input.scaledUiMultiplier !== 1) ||
+      Boolean(input.isInterestBearing));
 
   let score = (mintActive ? 0 : 11) + (freezeActive ? 0 : 10);
   if (isRegulatedEntity) {
     score += 4;
   } else {
     let extPts = 4;
-    if (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable) extPts = 0;
-    else if (feeBps >= 500) extPts = 0;
-    else if (feeBps >= 100 || closeAuth) extPts = 1;
+    if (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable || isPaused) extPts = 0;
+    else if (feeBps >= 500 || hasPauseAuthority) extPts = 0;
+    else if (feeBps >= 100 || closeAuth || hasUiScalingRisk) extPts = 1;
     else if (feeBps > 0) extPts = 2;
     score += extPts;
   }
 
   const severeExtension =
     !isRegulatedEntity &&
-    (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable || feeBps >= 500);
+    (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable || isPaused || feeBps >= 500);
+  const warnExtension = feeBps > 0 || closeAuth || hasPauseAuthority || hasUiScalingRisk;
   const status: PillarStatus =
-    mintActive || freezeActive || severeExtension ? "fail" : feeBps > 0 || closeAuth ? "warn" : "pass";
+    mintActive || freezeActive || severeExtension ? "fail" : warnExtension ? "warn" : "pass";
 
   const summary =
     regulatedAsset?.kind === "stablecoin"
       ? `Regulated stablecoin (${regulatedAsset.issuer}): mint/freeze permissions are governed by verified institutional compliance.`
       : regulatedAsset?.kind === "tokenized_stock"
         ? `Verified Tokenized Asset (${regulatedAsset.issuer}): issuer maintains regulated Token-2022 compliance permissions.`
-        : nonTransferable
-          ? "Token-2022 Non-Transferable restriction blocks holders from swapping or sending."
-          : defaultFrozen
-            ? "Token-2022 DefaultAccountState freezes new buyer accounts automatically."
-            : hookActive
-              ? "Token-2022 Transfer Hook executes external code on every transfer and can revert sells."
-              : !isRegulatedEntity && feeBps >= 500
-                ? `High Token-2022 Transfer Fee (${(feeBps / 100).toFixed(1)}%) cuts every transfer or exit.`
-                : freezeActive
-                  ? "Warning: Creator still holds Freeze Authority and could lock buyers from selling."
-                  : mintActive
-                    ? "Caution: Mint Authority is still active — the creator can print additional supply at any time."
-                    : input.hasPermanentDelegate
-                      ? "Token-2022 permanent delegate extension detected — creator can move tokens without signature."
-                      : feeBps > 0
-                        ? `Token-2022 transfer fee (${(feeBps / 100).toFixed(2)}%) applies on moves.`
-                        : "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked.";
+        : isPaused
+          ? "Token-2022 Pausable extension is currently PAUSED — all wallet transfers are frozen."
+          : nonTransferable
+            ? "Token-2022 Non-Transferable restriction blocks holders from swapping or sending."
+            : defaultFrozen
+              ? "Token-2022 DefaultAccountState freezes new buyer accounts automatically."
+              : hookActive
+                ? `Token-2022 Transfer Hook (${hasMutableHookAuthority ? "mutable upgradeable authority" : "external CPI"}) executes custom code on every move.`
+                : hasPauseAuthority
+                  ? "Caution: Token-2022 Pause Authority can globally halt all token transfers."
+                  : !isRegulatedEntity && feeBps >= 500
+                    ? `High Token-2022 Transfer Fee (${(feeBps / 100).toFixed(1)}%) cuts every transfer or exit.`
+                    : freezeActive
+                      ? "Warning: Creator still holds Freeze Authority and could lock buyers from selling."
+                      : mintActive
+                        ? "Caution: Mint Authority is still active — the creator can print additional supply at any time."
+                        : input.hasPermanentDelegate
+                          ? "Token-2022 permanent delegate extension detected — creator can move tokens without signature."
+                          : hasUiScalingRisk
+                            ? "Token-2022 UI-scaled / interest balance multiplier active — always verify executable USDC quote before pricing."
+                            : feeBps > 0
+                              ? `Token-2022 transfer fee (${(feeBps / 100).toFixed(2)}%) applies on moves.`
+                              : "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked.";
 
-  const extLabel = input.hasPermanentDelegate
-    ? "Permanent Delegate"
-    : hookActive
-      ? "Transfer Hook"
-      : defaultFrozen
-        ? "Default Frozen"
-        : nonTransferable
-          ? "Non-Transferable"
-          : feeBps > 0
-            ? `Transfer Fee (${(feeBps / 100).toFixed(1)}%)`
-            : "Clean";
+  const extLabel = isPaused
+    ? "Globally Paused"
+    : input.hasPermanentDelegate
+      ? "Permanent Delegate"
+      : hookActive
+        ? hasMutableHookAuthority
+          ? "Mutable Transfer Hook"
+          : "Transfer Hook"
+        : defaultFrozen
+          ? "Default Frozen"
+          : nonTransferable
+            ? "Non-Transferable"
+            : hasPauseAuthority
+              ? "Pause Authority"
+              : hasUiScalingRisk
+                ? "Scaled / Interest UI"
+                : feeBps > 0
+                  ? `Transfer Fee (${(feeBps / 100).toFixed(1)}%)`
+                  : "Clean";
 
   return {
     regulatedAsset,
@@ -152,8 +183,12 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
     freezeActive,
     transferFeeBps: feeBps,
     hasTransferHook: hookActive,
+    hasMutableHookAuthority,
     hasDefaultFrozen: defaultFrozen,
     isNonTransferable: nonTransferable,
+    isPaused,
+    hasPauseAuthority,
+    hasUiScalingRisk,
     pillar: {
       id: "creator_control",
       title: "Creator Permissions",
@@ -164,8 +199,8 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
       sourceLabel: input.rpcVerified ? "Solana Mainnet RPC" : "CoinGecko Security",
       metrics: [
         { label: "Can print more tokens?", value: mintActive ? "Yes (Active)" : "No (Revoked)", highlight: mintActive ? "fail" : "pass" },
-        { label: "Can freeze buyer wallets?", value: freezeActive ? "Yes (Active)" : "No (Revoked)", highlight: freezeActive ? "fail" : "pass" },
-        { label: "Extensions & Fees", value: extLabel, highlight: severeExtension ? "fail" : feeBps > 0 ? "warn" : "pass" },
+        { label: "Can freeze buyer wallets?", value: freezeActive || isPaused ? "Yes (Active)" : "No (Revoked)", highlight: freezeActive || isPaused ? "fail" : "pass" },
+        { label: "Extensions & Fees", value: extLabel, highlight: severeExtension ? "fail" : warnExtension ? "warn" : "pass" },
       ],
     },
   };

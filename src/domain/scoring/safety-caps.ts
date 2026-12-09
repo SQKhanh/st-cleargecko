@@ -58,9 +58,10 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     !creatorEval.isRegulatedEntity &&
     (slipEval.severeExitLoss || (slipEval.tier250 !== undefined && !slipEval.tier250.available));
 
-  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04)
+  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04, INV-11)
   if (spoofWarning) totalScore = Math.min(totalScore, 20);
   if (input.isHoneypot === "yes") totalScore = Math.min(totalScore, 15);
+  if (creatorEval.isPaused) totalScore = Math.min(totalScore, 20);
   if (creatorEval.isNonTransferable) totalScore = Math.min(totalScore, 25);
   if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 2000) {
     totalScore = Math.min(totalScore, 25);
@@ -79,7 +80,9 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 500) {
     totalScore = Math.min(totalScore, 45);
   }
+  if (creatorEval.hasPauseAuthority) totalScore = Math.min(totalScore, 50);
   if (creatorEval.mintActive) totalScore = Math.min(totalScore, 55);
+  if (creatorEval.hasUiScalingRisk) totalScore = Math.min(totalScore, 72);
 
   totalScore = Math.max(0, Math.min(100, Math.round(totalScore)));
 

@@ -21,8 +21,17 @@ export function scoreLiquidityDepth(input: ShieldScoringInput): ShieldPillar {
     maxAgeHours === null ? 0 : maxAgeHours >= 720 ? 6 : maxAgeHours >= 168 ? 4 : maxAgeHours >= 24 ? 2 : 0;
   const fdvRatio = input.fdvUsd && input.totalReserveUsd > 0 ? input.fdvUsd / input.totalReserveUsd : null;
   const ratioPts = fdvRatio === null ? 2 : fdvRatio <= 35 ? 4 : fdvRatio <= 150 ? 2 : 0;
+
+  const lockedValues = input.pools
+    .map((p) => p.lockedLiquidityPct)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const bestLockedPct = lockedValues.length > 0 ? Math.max(...lockedValues) : null;
+  const lowLpLockRisk =
+    bestLockedPct !== null && bestLockedPct < 50 && (maxAgeHours === null || maxAgeHours < 168);
+
+  const rawLiqScore = Math.max(1, liqPts + agePts + ratioPts - (lowLpLockRisk ? 3 : 0));
   const status: PillarStatus =
-    input.totalReserveUsd >= 100_000 && (maxAgeHours === null || maxAgeHours >= 48)
+    input.totalReserveUsd >= 100_000 && (maxAgeHours === null || maxAgeHours >= 48) && !lowLpLockRisk
       ? "pass"
       : input.totalReserveUsd >= 15_000
         ? "warn"
@@ -30,20 +39,26 @@ export function scoreLiquidityDepth(input: ShieldScoringInput): ShieldPillar {
 
   return {
     id: "liquidity_depth",
-    title: "Liquidity & Pool Age",
-    plainSummary:
-      input.totalReserveUsd >= 100_000
+    title: "Liquidity & Pool Lock",
+    plainSummary: lowLpLockRisk
+      ? `${formatCompactUsd(input.totalReserveUsd)} pool depth (${formatAgeHours(maxAgeHours)} old), but only ${bestLockedPct.toFixed(0)}% LP burned/locked — creator could withdraw pool liquidity.`
+      : input.totalReserveUsd >= 100_000
         ? `Healthy ${formatCompactUsd(input.totalReserveUsd)} pool depth across ${input.pools.length || 1} market(s), oldest pool ${formatAgeHours(maxAgeHours)}.`
         : input.totalReserveUsd >= 15_000
           ? `Moderate ${formatCompactUsd(input.totalReserveUsd)} liquidity (${formatAgeHours(maxAgeHours)} old) — avoid large single swaps.`
           : `Very thin liquidity (${formatCompactUsd(input.totalReserveUsd)}) — high risk of price crash or stuck exit.`,
-    score: liqPts + agePts + ratioPts,
+    score: rawLiqScore,
     maxScore: 25,
     status,
     sourceLabel: "CoinGecko Pools",
     metrics: [
       { label: "Total pool liquidity", value: formatCompactUsd(input.totalReserveUsd), highlight: input.totalReserveUsd >= 100_000 ? "pass" : input.totalReserveUsd >= 15_000 ? "warn" : "fail" },
       { label: "Oldest pool age", value: formatAgeHours(maxAgeHours), highlight: maxAgeHours !== null && maxAgeHours >= 168 ? "pass" : maxAgeHours !== null && maxAgeHours >= 24 ? "warn" : "fail" },
+      {
+        label: "LP burn / lock",
+        value: bestLockedPct !== null ? `${bestLockedPct.toFixed(0)}% Locked` : "Indexing",
+        highlight: bestLockedPct === null ? undefined : bestLockedPct >= 80 ? "pass" : bestLockedPct >= 50 ? "warn" : "fail",
+      },
       { label: "24h trading volume", value: formatCompactUsd(input.volume24hUsd) },
     ],
   };
