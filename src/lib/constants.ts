@@ -1,0 +1,55 @@
+import type { FiatCurrency } from "./types";
+
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+export const PYUSD_MINT = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+export const BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+export const JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+export const WIF_MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+
+export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
+  [USDC_MINT]: { symbol: "USDC", issuer: "Circle" },
+  [USDT_MINT]: { symbol: "USDT", issuer: "Tether" },
+  [PYUSD_MINT]: { symbol: "PYUSD", issuer: "Paxos / PayPal" },
+};
+
+export const SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+export const DEFAULT_DEMO_MERCHANT = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+export const DEFAULT_SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+
+export const CORE_PRESET_TOKENS = [
+  { id: "bonk", label: "BONK", subtitle: "Community Meme", mint: BONK_MINT },
+  { id: "jup", label: "JUP", subtitle: "Jupiter DeFi", mint: JUP_MINT },
+  { id: "wif", label: "WIF", subtitle: "dogwifhat", mint: WIF_MINT },
+] as const;
+
+export const FIAT_CONFIG: Record<
+  FiatCurrency,
+  { code: string; symbol: string; name: string; decimals: number }
+> = {
+  usd: { code: "USD", symbol: "$", name: "US Dollar", decimals: 2 },
+  vnd: { code: "VND", symbol: "₫", name: "Vietnamese Dong", decimals: 0 },
+  eur: { code: "EUR", symbol: "€", name: "Euro", decimals: 2 },
+  gbp: { code: "GBP", symbol: "£", name: "British Pound", decimals: 2 },
+  cad: { code: "CAD", symbol: "C$", name: "Canadian Dollar", decimals: 2 },
+  aud: { code: "AUD", symbol: "A$", name: "Australian Dollar", decimals: 2 },
+  php: { code: "PHP", symbol: "₱", name: "Philippine Peso", decimals: 2 },
+};
+
+export const PAY_TOKEN_OPTIONS = [
+  { mint: USDC_MINT, symbol: "USDC", name: "USD Coin", decimals: 6 },
+  { mint: SOL_MINT, symbol: "SOL", name: "Solana", decimals: 9 },
+  { mint: BONK_MINT, symbol: "BONK", name: "Bonk", decimals: 5 },
+  { mint: JUP_MINT, symbol: "JUP", name: "Jupiter", decimals: 6 },
+  { mint: WIF_MINT, symbol: "WIF", name: "dogwifhat", decimals: 6 },
+] as const;
+
+export const COINGECKO_ATTRIBUTION = {
+  text: "Data powered by CoinGecko API",
+  onchainText: "On-chain DEX data by GeckoTerminal",
+  apiUrl: "https://www.coingecko.com/en/api",
+  geckoterminalUrl: "https://www.geckoterminal.com",
+};

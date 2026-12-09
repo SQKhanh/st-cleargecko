@@ -1,0 +1,215 @@
+export type FiatCurrency = "usd" | "vnd" | "eur" | "gbp" | "cad" | "aud" | "php";
+
+export type RiskVerdict = "SAFE_TO_SWAP" | "PROCEED_WITH_CAUTION" | "HIGH_RUG_RISK";
+
+export type PillarStatus = "pass" | "warn" | "fail";
+
+export interface ShieldPillar {
+  id:
+    | "creator_control"
+    | "liquidity_depth"
+    | "whale_concentration"
+    | "trade_pressure"
+    | "swap_slippage"
+    | "identity_trust";
+  title: string;
+  plainSummary: string;
+  score: number;
+  maxScore: number;
+  status: PillarStatus;
+  sourceLabel: string;
+  metrics: { label: string; value: string; highlight?: PillarStatus }[];
+}
+
+export interface SlippageTier {
+  usdAmount: number;
+  expectedTokensUi: number | null;
+  priceImpactPct: number | null;
+  effectivePriceUsd: number | null;
+  spreadVsCoingeckoPct: number | null;
+  routeSummary: string | null;
+  available: boolean;
+}
+
+export interface PoolSummary {
+  address: string;
+  name: string;
+  dex: string;
+  reserveUsd: number;
+  volume24hUsd: number;
+  priceChange24hPct: number | null;
+  createdAt: string | null;
+  ageHours: number | null;
+  lockedLiquidityPct: number | null;
+}
+
+export interface TradePulseItem {
+  txHash: string;
+  kind: "buy" | "sell";
+  volumeUsd: number;
+  timestamp: string;
+  trader: string;
+  dex: string;
+}
+
+export interface OhlcvCandle {
+  timestamp: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface TokenShieldReport {
+  mint: string;
+  name: string;
+  symbol: string;
+  decimals: number;
+  imageUrl: string | null;
+  coingeckoCoinId: string | null;
+  priceUsd: number;
+  priceChange24hPct: number | null;
+  marketCapUsd: number | null;
+  fdvUsd: number | null;
+  totalReserveUsd: number;
+  volume24hUsd: number;
+  score: number;
+  verdict: RiskVerdict;
+  verdictLabel: string;
+  verdictColor: "emerald" | "amber" | "rose";
+  plainEnglishBullets: string[];
+  pillars: ShieldPillar[];
+  onchain: {
+    mintAuthority: string | null;
+    freezeAuthority: string | null;
+    tokenProgram: "SPL Token" | "Token-2022" | "Unknown";
+    supplyFormatted: string | null;
+    extensions: string[];
+    hasTransferFee: boolean;
+    hasPermanentDelegate: boolean;
+    rpcVerified: boolean;
+  };
+  holders: {
+    count: number | null;
+    top1Pct: number | null;
+    top10Pct: number | null;
+    devHoldingPct: number | null;
+    topHolders: {
+      rank: number;
+      address: string;
+      label: string | null;
+      percentage: number;
+      valueUsd: number | null;
+    }[];
+  };
+  tradesSummary: {
+    sampleCount: number;
+    buys: number;
+    sells: number;
+    buyRatioPct: number;
+    buyVolumeUsd: number;
+    sellVolumeUsd: number;
+    largestSellUsd: number;
+    recentTrades: TradePulseItem[];
+  };
+  slippageTiers: SlippageTier[];
+  topPools: PoolSummary[];
+  ohlcv48h: OhlcvCandle[];
+  socials: {
+    websites: string[];
+    twitterHandle: string | null;
+    telegramHandle: string | null;
+    discordUrl: string | null;
+    gtScore: number | null;
+    gtVerified: boolean;
+    isHoneypot: string | null;
+    isNsfw: boolean;
+    categories: string[];
+  };
+  fiatRates: Record<FiatCurrency, number>;
+  fetchedAt: string;
+  cacheHit: boolean;
+  provenance: string[];
+}
+
+export interface DiscoveryPoolItem {
+  mint: string;
+  poolAddress: string;
+  name: string;
+  symbol: string;
+  imageUrl: string | null;
+  dex: string;
+  priceUsd: number;
+  priceChange24hPct: number | null;
+  reserveUsd: number;
+  volume24hUsd: number;
+  createdAt: string | null;
+  ageHours: number | null;
+  kind: "trending" | "new";
+}
+
+export interface SearchResultItem {
+  mint: string;
+  poolAddress: string;
+  name: string;
+  symbol: string;
+  imageUrl: string | null;
+  dex: string;
+  priceUsd: number;
+  reserveUsd: number;
+  volume24hUsd: number;
+  coingeckoCoinId: string | null;
+}
+
+export interface WalletHoldingRisk {
+  mint: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  balanceUi: number;
+  priceUsd: number;
+  valueUsd: number;
+  priceChange24hPct: number | null;
+  riskTag: "SAFE" | "CAUTION" | "UNVERIFIED";
+  riskNote: string;
+  mintAuthorityActive: boolean | null;
+  freezeAuthorityActive: boolean | null;
+  program: "Native SOL" | "SPL Token" | "Token-2022";
+}
+
+export interface WalletSafetyReport {
+  walletAddress: string;
+  solBalance: number;
+  solPriceUsd: number;
+  totalValueUsd: number;
+  hygieneScore: number;
+  hygieneVerdict: RiskVerdict;
+  plainEnglishDigest: string[];
+  holdingsCount: number;
+  flaggedCount: number;
+  holdings: WalletHoldingRisk[];
+  fiatRates: Record<FiatCurrency, number>;
+  fetchedAt: string;
+}
+
+export interface PayQuoteResult {
+  fiatCurrency: FiatCurrency;
+  fiatAmount: number;
+  usdEquivalent: number;
+  payTokenMint: string;
+  payTokenSymbol: string;
+  payTokenName: string;
+  payTokenPriceUsd: number;
+  payTokenAmount: number;
+  payTokenDecimals: number;
+  poolReserveUsd: number;
+  jupiterPriceImpactPct: number | null;
+  liquiditySufficient: boolean;
+  liquidityMessage: string;
+  recipientAddress: string;
+  solanaPayUri: string;
+  qrDataUrl: string;
+  fiatRates: Record<FiatCurrency, number>;
+  fetchedAt: string;
+}

@@ -1,0 +1,222 @@
+import { describe, expect, it } from "vitest";
+import {
+  computePayTokenQuantity,
+  computeShieldScore,
+  formatFiatValue,
+  type ShieldScoringInput,
+} from "@/lib/shield-score";
+import type { FiatCurrency } from "@/lib/types";
+
+const BASE_SAFE_INPUT: ShieldScoringInput = {
+  mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  symbol: "BONK",
+  priceUsd: 0.000002,
+  fdvUsd: 166_000_000,
+  totalReserveUsd: 1_300_000,
+  volume24hUsd: 540_000,
+  mintAuthority: null,
+  freezeAuthority: null,
+  rpcVerified: true,
+  hasTransferFee: false,
+  hasPermanentDelegate: false,
+  cgMintAuthorityFlag: "no",
+  cgFreezeAuthorityFlag: "no",
+  isHoneypot: "no",
+  isNsfw: false,
+  coingeckoCoinId: "bonk",
+  websites: ["https://www.bonkcoin.com"],
+  twitterHandle: "bonk_inu",
+  telegramHandle: null,
+  discordUrl: null,
+  gtScore: 68,
+  gtVerified: true,
+  holdersCount: 1_015_000,
+  top1Pct: 10.6,
+  top10Pct: 40.9,
+  devHoldingPct: 0,
+  pools: [
+    {
+      address: "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+      name: "Bonk / SOL",
+      dex: "orca",
+      reserveUsd: 185_000,
+      volume24hUsd: 244_000,
+      priceChange24hPct: -1.8,
+      createdAt: "2025-05-01T00:00:04Z",
+      ageHours: 5000,
+      lockedLiquidityPct: null,
+    },
+  ],
+  trades: {
+    sampleCount: 300,
+    buys: 165,
+    sells: 135,
+    buyRatioPct: 55,
+    buyVolumeUsd: 120_000,
+    sellVolumeUsd: 95_000,
+    largestSellUsd: 3_500,
+  },
+  slippageTiers: [
+    {
+      usdAmount: 50,
+      expectedTokensUi: 25_000_000,
+      priceImpactPct: 0.01,
+      effectivePriceUsd: 0.000002,
+      spreadVsCoingeckoPct: 0.1,
+      routeSummary: "Orca",
+      available: true,
+    },
+    {
+      usdAmount: 250,
+      expectedTokensUi: 125_000_000,
+      priceImpactPct: 0.04,
+      effectivePriceUsd: 0.000002,
+      spreadVsCoingeckoPct: 0.15,
+      routeSummary: "Orca",
+      available: true,
+    },
+    {
+      usdAmount: 1000,
+      expectedTokensUi: 500_000_000,
+      priceImpactPct: 0.12,
+      effectivePriceUsd: 0.000002,
+      spreadVsCoingeckoPct: 0.2,
+      routeSummary: "Orca -> Raydium",
+      available: true,
+    },
+  ],
+};
+
+describe("computeShieldScore", () => {
+  it("scores a blue-chip revoked token as SAFE_TO_SWAP (>= 75)", () => {
+    const out = computeShieldScore(BASE_SAFE_INPUT);
+    expect(out.score).toBeGreaterThanOrEqual(75);
+    expect(out.verdict).toBe("SAFE_TO_SWAP");
+    expect(out.verdictColor).toBe("emerald");
+    expect(out.pillars).toHaveLength(6);
+    expect(out.plainEnglishBullets).toHaveLength(3);
+  });
+
+  it("caps score when Freeze Authority is still active", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      freezeAuthority: "AdminFreezeWallet1111111111111111111111111",
+    });
+    expect(out.score).toBeLessThanOrEqual(42);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+    expect(out.plainEnglishBullets[0]).toContain("Freeze Authority");
+  });
+
+  it("never rates a token with active Mint Authority as SAFE_TO_SWAP", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mintAuthority: "AdminMintWallet1111111111111111111111111111",
+    });
+    expect(out.score).toBeLessThanOrEqual(55);
+    expect(out.verdict).not.toBe("SAFE_TO_SWAP");
+  });
+
+  it("flags honeypot tokens with hard cap <= 15", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      isHoneypot: "yes",
+    });
+    expect(out.score).toBeLessThanOrEqual(15);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+  });
+
+  it("rates brand-new ultra-thin liquidity launch with missing holders as HIGH_RUG_RISK", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      totalReserveUsd: 1_200,
+      fdvUsd: 90_000,
+      coingeckoCoinId: null,
+      websites: [],
+      twitterHandle: null,
+      gtScore: null,
+      gtVerified: false,
+      holdersCount: null,
+      top1Pct: null,
+      top10Pct: null,
+      pools: [
+        {
+          address: "PoolNew111",
+          name: "NEW / SOL",
+          dex: "pump-fun",
+          reserveUsd: 1_200,
+          volume24hUsd: 800,
+          priceChange24hPct: 12,
+          createdAt: new Date().toISOString(),
+          ageHours: 0.5,
+          lockedLiquidityPct: null,
+        },
+      ],
+      trades: {
+        sampleCount: 8,
+        buys: 3,
+        sells: 5,
+        buyRatioPct: 38,
+        buyVolumeUsd: 200,
+        sellVolumeUsd: 600,
+        largestSellUsd: 350,
+      },
+      slippageTiers: [
+        {
+          usdAmount: 250,
+          expectedTokensUi: null,
+          priceImpactPct: null,
+          effectivePriceUsd: null,
+          spreadVsCoingeckoPct: null,
+          routeSummary: null,
+          available: false,
+        },
+      ],
+    });
+    expect(out.score).toBeLessThan(45);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+  });
+});
+
+describe("multi-currency Solana Pay calculations", () => {
+  const rates: Record<FiatCurrency, number> = {
+    usd: 1,
+    vnd: 25_000,
+    eur: 0.9,
+    gbp: 0.8,
+    cad: 1.4,
+    aud: 1.5,
+    php: 60,
+  };
+
+  it("converts VND checkout accurately into SOL quantity", () => {
+    // 500,000 VND / 25,000 = $20 USD; at $100/SOL = 0.2 SOL
+    const res = computePayTokenQuantity({
+      fiatAmount: 500_000,
+      currency: "vnd",
+      fiatRates: rates,
+      tokenPriceUsd: 100,
+    });
+    expect(res.usdEquivalent).toBeCloseTo(20, 6);
+    expect(res.tokenAmount).toBeCloseTo(0.2, 6);
+  });
+
+  it("formats VND without fractional decimals, USD with cents, and micro-prices accurately", () => {
+    expect(formatFiatValue(10, "vnd", rates)).toContain("250,000");
+    expect(formatFiatValue(12.5, "usd", rates)).toBe("$12.50");
+    expect(formatFiatValue(0.00000189, "usd", rates)).toBe("$0.00000189");
+  });
+
+  it("treats regulated stablecoins (USDC) fairly despite Circle compliance authorities", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      symbol: "USDC",
+      priceUsd: 1,
+      mintAuthority: "2wmVCSfPxGPjrnMMn7rchp4uaeoTqN39mXFC2zhPdri9",
+      freezeAuthority: "3sNBr7kMccME5D55xNgsmPYNz1N7jJ6yN4jZ7w2E3x2R",
+    });
+    expect(out.score).toBeGreaterThanOrEqual(75);
+    expect(out.verdict).toBe("SAFE_TO_SWAP");
+    expect(out.pillars[0].plainSummary).toContain("Circle");
+  });
+});

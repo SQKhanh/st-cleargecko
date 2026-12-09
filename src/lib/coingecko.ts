@@ -1,0 +1,630 @@
+import { cachedFetch } from "./cache";
+import { USDC_MINT } from "./constants";
+import type {
+  DiscoveryPoolItem,
+  FiatCurrency,
+  OhlcvCandle,
+  PoolSummary,
+  SearchResultItem,
+  TradePulseItem,
+} from "./types";
+
+const DEFAULT_FIAT_RATES: Record<FiatCurrency, number> = {
+  usd: 1,
+  vnd: 25950,
+  eur: 0.92,
+  gbp: 0.77,
+  cad: 1.43,
+  aud: 1.52,
+  php: 64.2,
+};
+
+function assertServerOnly() {
+  if (typeof window !== "undefined") {
+    throw new Error("CoinGecko API client must only execute on the server.");
+  }
+}
+
+function getCoinGeckoConfig() {
+  assertServerOnly();
+  const apiKey = process.env.COINGECKO_API_KEY?.trim() || "";
+  const tier = (process.env.COINGECKO_API_TIER || "pro").toLowerCase();
+  const baseUrl =
+    tier === "demo"
+      ? "https://api.coingecko.com/api/v3"
+      : "https://pro-api.coingecko.com/api/v3";
+  const headerName = tier === "demo" ? "x-cg-demo-api-key" : "x-cg-pro-api-key";
+  return { apiKey, baseUrl, headerName };
+}
+
+async function cgGet<T>(path: string, ttlMs = 45_000): Promise<{ data: T | null; status: number; cacheHit: boolean }> {
+  const { apiKey, baseUrl, headerName } = getCoinGeckoConfig();
+  if (!apiKey) {
+    throw new Error("COINGECKO_API_KEY is missing in server environment (.env.local)");
+  }
+
+  const { data, cacheHit } = await cachedFetch<{ data: T | null; status: number }>(
+    `cg:${path}`,
+    ttlMs,
+    async () => {
+      const res = await fetch(`${baseUrl}${path}`, {
+        headers: {
+          [headerName]: apiKey,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        return { data: null, status: res.status };
+      }
+      const json = (await res.json()) as T;
+      return { data: json, status: res.status };
+    }
+  );
+
+  return { data: data.data, status: data.status, cacheHit };
+}
+
+function parseNum(v: unknown, fallback = 0): number {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string") {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return fallback;
+}
+
+function parseNullableNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function calcAgeHours(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, (Date.now() - t) / 3_600_000);
+}
+
+export interface RawTokenOverview {
+  address: string;
+  name: string;
+  symbol: string;
+  decimals: number;
+  imageUrl: string | null;
+  coingeckoCoinId: string | null;
+  priceUsd: number;
+  fdvUsd: number | null;
+  marketCapUsd: number | null;
+  totalReserveUsd: number;
+  volume24hUsd: number;
+  topPoolAddress: string | null;
+}
+
+export async function fetchCgTokenOverview(mint: string): Promise<{
+  overview: RawTokenOverview | null;
+  cacheHit: boolean;
+}> {
+  const res = await cgGet<{
+    data?: {
+      attributes?: Record<string, unknown>;
+      relationships?: { top_pools?: { data?: { id?: string }[] } };
+    };
+    included?: { id?: string; type?: string; attributes?: Record<string, unknown> }[];
+  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}?include=top_pools`, 45_000);
+
+  const attr = res.data?.data?.attributes;
+  if (!attr) return { overview: null, cacheHit: res.cacheHit };
+
+  const topPoolItem = (res.data?.included || []).find((i) => i.type === "pool");
+  const topPoolAddress =
+    typeof topPoolItem?.attributes?.address === "string"
+      ? topPoolItem.attributes.address
+      : null;
+
+  const volObj = (attr.volume_usd as Record<string, unknown> | undefined) || {};
+
+  return {
+    cacheHit: res.cacheHit,
+    overview: {
+      address: String(attr.address || mint),
+      name: String(attr.name || "Unknown Token"),
+      symbol: String(attr.symbol || "TOKEN"),
+      decimals: parseNum(attr.decimals, 6),
+      imageUrl: typeof attr.image_url === "string" ? attr.image_url : null,
+      coingeckoCoinId:
+        typeof attr.coingecko_coin_id === "string" ? attr.coingecko_coin_id : null,
+      priceUsd: parseNum(attr.price_usd, 0),
+      fdvUsd: parseNullableNum(attr.fdv_usd),
+      marketCapUsd: parseNullableNum(attr.market_cap_usd),
+      totalReserveUsd: parseNum(attr.total_reserve_in_usd, 0),
+      volume24hUsd: parseNum(volObj.h24, 0),
+      topPoolAddress,
+    },
+  };
+}
+
+export interface RawTokenInfo {
+  imageUrl: string | null;
+  coingeckoCoinId: string | null;
+  websites: string[];
+  twitterHandle: string | null;
+  telegramHandle: string | null;
+  discordUrl: string | null;
+  gtScore: number | null;
+  gtVerified: boolean;
+  holdersCount: number | null;
+  top10DistributionPct: number | null;
+  mintAuthorityFlag: string | null;
+  freezeAuthorityFlag: string | null;
+  isHoneypot: string | null;
+  isNsfw: boolean;
+  devHoldingPct: number | null;
+  categories: string[];
+}
+
+export async function fetchCgTokenInfo(mint: string): Promise<RawTokenInfo | null> {
+  const res = await cgGet<{
+    data?: { attributes?: Record<string, unknown> };
+  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/info`, 60_000);
+
+  const attr = res.data?.data?.attributes;
+  if (!attr) return null;
+
+  const holdersObj = (attr.holders as Record<string, unknown> | undefined) || {};
+  const distObj =
+    (holdersObj.distribution_percentage as Record<string, unknown> | undefined) || {};
+
+  const rawWebsites = Array.isArray(attr.websites) ? attr.websites : [];
+  const rawCategories = Array.isArray(attr.categories) ? attr.categories : [];
+
+  return {
+    imageUrl: typeof attr.image_url === "string" ? attr.image_url : null,
+    coingeckoCoinId:
+      typeof attr.coingecko_coin_id === "string" ? attr.coingecko_coin_id : null,
+    websites: rawWebsites.filter((x): x is string => typeof x === "string" && x.length > 0),
+    twitterHandle:
+      typeof attr.twitter_handle === "string" && attr.twitter_handle
+        ? attr.twitter_handle
+        : null,
+    telegramHandle:
+      typeof attr.telegram_handle === "string" && attr.telegram_handle
+        ? attr.telegram_handle
+        : null,
+    discordUrl:
+      typeof attr.discord_url === "string" && attr.discord_url
+        ? attr.discord_url
+        : null,
+    gtScore: parseNullableNum(attr.gt_score),
+    gtVerified: Boolean(attr.gt_verified),
+    holdersCount: parseNullableNum(holdersObj.count),
+    top10DistributionPct: parseNullableNum(distObj.top_10),
+    mintAuthorityFlag:
+      typeof attr.mint_authority === "string" ? attr.mint_authority : null,
+    freezeAuthorityFlag:
+      typeof attr.freeze_authority === "string" ? attr.freeze_authority : null,
+    isHoneypot: typeof attr.is_honeypot === "string" ? attr.is_honeypot : null,
+    isNsfw: Boolean(attr.is_nsfw),
+    devHoldingPct: parseNullableNum(attr.developer_holding_percentage),
+    categories: rawCategories.filter((x): x is string => typeof x === "string"),
+  };
+}
+
+export interface RawTopHolder {
+  rank: number;
+  address: string;
+  label: string | null;
+  percentage: number;
+  valueUsd: number | null;
+}
+
+export async function fetchCgTopHolders(mint: string): Promise<RawTopHolder[]> {
+  const res = await cgGet<{
+    data?:
+      | unknown[]
+      | {
+          attributes?: {
+            holders?: {
+              rank?: number;
+              address?: string;
+              label?: string | null;
+              percentage?: string | number;
+              value?: string | number;
+            }[];
+          };
+        };
+  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/top_holders`, 60_000);
+
+  if (!res.data || Array.isArray(res.data.data)) {
+    return [];
+  }
+  const list = res.data.data?.attributes?.holders;
+  if (!Array.isArray(list)) return [];
+
+  return list.slice(0, 10).map((h, idx) => ({
+    rank: typeof h.rank === "number" ? h.rank : idx + 1,
+    address: String(h.address || ""),
+    label: typeof h.label === "string" ? h.label : null,
+    percentage: parseNum(h.percentage, 0),
+    valueUsd: parseNullableNum(h.value),
+  }));
+}
+
+export async function fetchCgTokenPools(mint: string): Promise<PoolSummary[]> {
+  const res = await cgGet<{
+    data?: {
+      attributes?: Record<string, unknown>;
+      relationships?: { dex?: { data?: { id?: string } } };
+    }[];
+  }>(
+    `/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/pools?sort=h24_volume_usd_liquidity_desc`,
+    45_000
+  );
+
+  const list = Array.isArray(res.data?.data) ? res.data.data : [];
+  return list.slice(0, 10).map((item) => {
+    const a = item.attributes || {};
+    const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
+    const pc =
+      (a.price_change_percentage as Record<string, unknown> | undefined) || {};
+    const createdAt =
+      typeof a.pool_created_at === "string" ? a.pool_created_at : null;
+    return {
+      address: String(a.address || ""),
+      name: String(a.name || "Solana Pool"),
+      dex: String(item.relationships?.dex?.data?.id || "solana-dex"),
+      reserveUsd: parseNum(a.reserve_in_usd, 0),
+      volume24hUsd: parseNum(vol.h24, 0),
+      priceChange24hPct: parseNullableNum(pc.h24),
+      createdAt,
+      ageHours: calcAgeHours(createdAt),
+      lockedLiquidityPct: parseNullableNum(a.locked_liquidity_percentage),
+    };
+  });
+}
+
+export async function fetchCgTokenTrades(mint: string): Promise<{
+  sampleCount: number;
+  buys: number;
+  sells: number;
+  buyRatioPct: number;
+  buyVolumeUsd: number;
+  sellVolumeUsd: number;
+  largestSellUsd: number;
+  recentTrades: TradePulseItem[];
+}> {
+  const res = await cgGet<{
+    data?: { attributes?: Record<string, unknown> }[];
+  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/trades`, 30_000);
+
+  const list = Array.isArray(res.data?.data) ? res.data.data : [];
+  let buys = 0;
+  let sells = 0;
+  let buyVolumeUsd = 0;
+  let sellVolumeUsd = 0;
+  let largestSellUsd = 0;
+
+  const parsed: TradePulseItem[] = [];
+  for (const row of list) {
+    const a = row.attributes || {};
+    const kind = a.kind === "sell" ? "sell" : "buy";
+    const vol = parseNum(a.volume_in_usd, 0);
+    if (kind === "buy") {
+      buys += 1;
+      buyVolumeUsd += vol;
+    } else {
+      sells += 1;
+      sellVolumeUsd += vol;
+      if (vol > largestSellUsd) largestSellUsd = vol;
+    }
+    if (parsed.length < 10) {
+      parsed.push({
+        txHash: String(a.tx_hash || ""),
+        kind,
+        volumeUsd: vol,
+        timestamp: String(a.block_timestamp || ""),
+        trader: String(a.tx_from_address || ""),
+        dex: String(a.pool_dex || "solana"),
+      });
+    }
+  }
+
+  const sampleCount = buys + sells;
+  const buyRatioPct = sampleCount > 0 ? Math.round((buys / sampleCount) * 100) : 50;
+
+  return {
+    sampleCount,
+    buys,
+    sells,
+    buyRatioPct,
+    buyVolumeUsd,
+    sellVolumeUsd,
+    largestSellUsd,
+    recentTrades: parsed,
+  };
+}
+
+export async function fetchCgPoolOhlcv(poolAddress: string): Promise<OhlcvCandle[]> {
+  if (!poolAddress) return [];
+  const res = await cgGet<{
+    data?: { attributes?: { ohlcv_list?: number[][] } };
+  }>(
+    `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/hour?aggregate=1&limit=48`,
+    60_000
+  );
+
+  const list = res.data?.data?.attributes?.ohlcv_list;
+  if (!Array.isArray(list)) return [];
+
+  return list
+    .map((c) => ({
+      timestamp: Number(c[0] || 0),
+      open: Number(c[1] || 0),
+      high: Number(c[2] || 0),
+      low: Number(c[3] || 0),
+      close: Number(c[4] || 0),
+      volume: Number(c[5] || 0),
+    }))
+    .filter((c) => c.timestamp > 0 && c.close > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+interface PoolIncludedToken {
+  id?: string;
+  type?: string;
+  attributes?: {
+    address?: string;
+    name?: string;
+    symbol?: string;
+    image_url?: string | null;
+    coingecko_coin_id?: string | null;
+  };
+}
+
+function mapPoolListToDiscovery(
+  raw: {
+    data?: {
+      attributes?: Record<string, unknown>;
+      relationships?: {
+        base_token?: { data?: { id?: string } };
+        quote_token?: { data?: { id?: string } };
+        dex?: { data?: { id?: string } };
+      };
+    }[];
+    included?: PoolIncludedToken[];
+  } | null,
+  kind: "trending" | "new"
+): DiscoveryPoolItem[] {
+  if (!raw?.data) return [];
+  const tokenMap = new Map<string, PoolIncludedToken["attributes"]>();
+  for (const inc of raw.included || []) {
+    if (inc.type === "token" && inc.id && inc.attributes) {
+      tokenMap.set(inc.id, inc.attributes);
+    }
+  }
+
+  const seenMints = new Set<string>();
+  const out: DiscoveryPoolItem[] = [];
+
+  for (const pool of raw.data) {
+    const a = pool.attributes || {};
+    const baseId = pool.relationships?.base_token?.data?.id || "";
+    const quoteId = pool.relationships?.quote_token?.data?.id || "";
+    // Prefer non-SOL/non-USDC token as discovery target
+    const solId = "solana_So11111111111111111111111111111111111111112";
+    const usdcId = `solana_${USDC_MINT}`;
+    const targetId =
+      baseId === solId || baseId === usdcId ? quoteId || baseId : baseId;
+    const tok = tokenMap.get(targetId);
+    const mint = tok?.address || targetId.replace(/^solana_/, "");
+    if (!mint || seenMints.has(mint)) continue;
+
+    seenMints.add(mint);
+    const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
+    const pc =
+      (a.price_change_percentage as Record<string, unknown> | undefined) || {};
+    const createdAt =
+      typeof a.pool_created_at === "string" ? a.pool_created_at : null;
+
+    out.push({
+      mint,
+      poolAddress: String(a.address || ""),
+      name: String(tok?.name || a.name || "Solana Token"),
+      symbol: String(tok?.symbol || "TOKEN"),
+      imageUrl: typeof tok?.image_url === "string" ? tok.image_url : null,
+      dex: String(pool.relationships?.dex?.data?.id || "solana"),
+      priceUsd: parseNum(a.base_token_price_usd, 0),
+      priceChange24hPct: parseNullableNum(pc.h24),
+      reserveUsd: parseNum(a.reserve_in_usd, 0),
+      volume24hUsd: parseNum(vol.h24, 0),
+      createdAt,
+      ageHours: calcAgeHours(createdAt),
+      kind,
+    });
+  }
+
+  return out;
+}
+
+export async function fetchCgDiscovery(): Promise<{
+  trending: DiscoveryPoolItem[];
+  newPools: DiscoveryPoolItem[];
+}> {
+  const [trRes, newRes] = await Promise.all([
+    cgGet<{
+      data?: {
+        attributes?: Record<string, unknown>;
+        relationships?: {
+          base_token?: { data?: { id?: string } };
+          quote_token?: { data?: { id?: string } };
+          dex?: { data?: { id?: string } };
+        };
+      }[];
+      included?: PoolIncludedToken[];
+    }>(
+      "/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1",
+      60_000
+    ),
+    cgGet<{
+      data?: {
+        attributes?: Record<string, unknown>;
+        relationships?: {
+          base_token?: { data?: { id?: string } };
+          quote_token?: { data?: { id?: string } };
+          dex?: { data?: { id?: string } };
+        };
+      }[];
+      included?: PoolIncludedToken[];
+    }>(
+      "/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&page=1",
+      60_000
+    ),
+  ]);
+
+  return {
+    trending: mapPoolListToDiscovery(trRes.data, "trending"),
+    newPools: mapPoolListToDiscovery(newRes.data, "new"),
+  };
+}
+
+export async function fetchCgSearchPools(query: string): Promise<SearchResultItem[]> {
+  const clean = query.trim();
+  if (!clean) return [];
+
+  const res = await cgGet<{
+    data?: {
+      attributes?: Record<string, unknown>;
+      relationships?: {
+        base_token?: { data?: { id?: string } };
+        quote_token?: { data?: { id?: string } };
+        dex?: { data?: { id?: string } };
+      };
+    }[];
+    included?: PoolIncludedToken[];
+  }>(
+    `/onchain/search/pools?query=${encodeURIComponent(clean)}&network=solana&include=base_token,quote_token,dex`,
+    45_000
+  );
+
+  if (!res.data?.data) return [];
+
+  const tokenMap = new Map<string, PoolIncludedToken["attributes"]>();
+  for (const inc of res.data.included || []) {
+    if (inc.type === "token" && inc.id && inc.attributes) {
+      tokenMap.set(inc.id, inc.attributes);
+    }
+  }
+
+  const seenMints = new Set<string>();
+  const results: SearchResultItem[] = [];
+
+  for (const pool of res.data.data) {
+    const a = pool.attributes || {};
+    const baseId = pool.relationships?.base_token?.data?.id || "";
+    const quoteId = pool.relationships?.quote_token?.data?.id || "";
+    const solId = "solana_So11111111111111111111111111111111111111112";
+    const usdcId = `solana_${USDC_MINT}`;
+    const targetId =
+      baseId === solId || baseId === usdcId ? quoteId || baseId : baseId;
+    const tok = tokenMap.get(targetId);
+    const mint = tok?.address || targetId.replace(/^solana_/, "");
+    if (!mint || seenMints.has(mint)) continue;
+    seenMints.add(mint);
+
+    const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
+    results.push({
+      mint,
+      poolAddress: String(a.address || ""),
+      name: String(tok?.name || a.name || "Solana Token"),
+      symbol: String(tok?.symbol || "TOKEN"),
+      imageUrl: typeof tok?.image_url === "string" ? tok.image_url : null,
+      dex: String(pool.relationships?.dex?.data?.id || "solana"),
+      priceUsd: parseNum(a.base_token_price_usd, 0),
+      reserveUsd: parseNum(a.reserve_in_usd, 0),
+      volume24hUsd: parseNum(vol.h24, 0),
+      coingeckoCoinId:
+        typeof tok?.coingecko_coin_id === "string" ? tok.coingecko_coin_id : null,
+    });
+    if (results.length >= 12) break;
+  }
+
+  return results;
+}
+
+export async function fetchCgFiatRates(): Promise<{
+  rates: Record<FiatCurrency, number>;
+  solPriceUsd: number;
+}> {
+  const res = await cgGet<{
+    solana?: Record<string, number>;
+    "usd-coin"?: Record<string, number>;
+  }>(
+    "/simple/price?ids=solana,usd-coin&vs_currencies=usd,vnd,eur,gbp,cad,aud,php",
+    60_000
+  );
+
+  const usdc = res.data?.["usd-coin"] || {};
+  const sol = res.data?.solana || {};
+
+  const rates: Record<FiatCurrency, number> = {
+    usd: 1,
+    vnd: parseNum(usdc.vnd, DEFAULT_FIAT_RATES.vnd),
+    eur: parseNum(usdc.eur, DEFAULT_FIAT_RATES.eur),
+    gbp: parseNum(usdc.gbp, DEFAULT_FIAT_RATES.gbp),
+    cad: parseNum(usdc.cad, DEFAULT_FIAT_RATES.cad),
+    aud: parseNum(usdc.aud, DEFAULT_FIAT_RATES.aud),
+    php: parseNum(usdc.php, DEFAULT_FIAT_RATES.php),
+  };
+
+  return {
+    rates,
+    solPriceUsd: parseNum(sol.usd, 0),
+  };
+}
+
+export interface BatchTokenPriceInfo {
+  priceUsd: number;
+  marketCapUsd: number | null;
+  volume24hUsd: number | null;
+  priceChange24hPct: number | null;
+}
+
+export async function fetchCgBatchTokenPrices(
+  mints: string[]
+): Promise<Map<string, BatchTokenPriceInfo>> {
+  const clean = Array.from(new Set(mints.filter(Boolean))).slice(0, 30);
+  const map = new Map<string, BatchTokenPriceInfo>();
+  if (clean.length === 0) return map;
+
+  const res = await cgGet<{
+    data?: {
+      attributes?: {
+        token_prices?: Record<string, string>;
+        market_cap_usd?: Record<string, string>;
+        h24_volume_usd?: Record<string, string>;
+        h24_price_change_percentage?: Record<string, string>;
+      };
+    };
+  }>(
+    `/onchain/simple/networks/solana/token_price/${clean.join(",")}?include_market_cap=true&include_24hr_vol=true&include_24hr_price_change=true`,
+    45_000
+  );
+
+  const attrs = res.data?.data?.attributes;
+  if (!attrs) return map;
+
+  for (const m of clean) {
+    const p = parseNum(attrs.token_prices?.[m], 0);
+    if (p > 0) {
+      map.set(m, {
+        priceUsd: p,
+        marketCapUsd: parseNullableNum(attrs.market_cap_usd?.[m]),
+        volume24hUsd: parseNullableNum(attrs.h24_volume_usd?.[m]),
+        priceChange24hPct: parseNullableNum(attrs.h24_price_change_percentage?.[m]),
+      });
+    }
+  }
+
+  return map;
+}

@@ -1,0 +1,272 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
+import { DEFAULT_SAMPLE_WALLET } from "@/lib/constants";
+import { formatFiatValue } from "@/lib/shield-score";
+import type { FiatCurrency, WalletSafetyReport } from "@/lib/types";
+import { TokenAvatar } from "./TokenAvatar";
+
+interface WalletViewProps {
+  currency: FiatCurrency;
+  connectedWallet: string | null;
+  onConnectWallet: () => Promise<void>;
+  onInspectToken: (mint: string) => void;
+}
+
+export function WalletView({
+  currency,
+  connectedWallet,
+  onConnectWallet,
+  onInspectToken,
+}: WalletViewProps) {
+  const [address, setAddress] = useState<string>(
+    connectedWallet || DEFAULT_SAMPLE_WALLET
+  );
+  const [report, setReport] = useState<WalletSafetyReport | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const scanWallet = useCallback(async (target: string) => {
+    const clean = target.trim();
+    if (!clean) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/wallet/${encodeURIComponent(clean)}`);
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to scan wallet.");
+      }
+      setReport(json as WalletSafetyReport);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Wallet scan failed.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (connectedWallet) {
+      setAddress(connectedWallet);
+      void scanWallet(connectedWallet);
+    } else {
+      void scanWallet(DEFAULT_SAMPLE_WALLET);
+    }
+  }, [connectedWallet, scanWallet]);
+
+  return (
+    <div className="space-y-6">
+      {/* Wallet Search / Connect Header */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+              <Wallet className="h-3.5 w-3.5" />
+              Weekly Wallet Safety Digest
+            </span>
+            <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">
+              Plain-English Wallet Check
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Connect Phantom/Solflare or paste any Solana address to check your token
+              balances, total fiat value, and hidden rug/airdrop risks.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void onConnectWallet()}
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+            >
+              <Wallet className="h-4 w-4 text-emerald-400" />
+              {connectedWallet
+                ? `Connected: ${connectedWallet.slice(0, 4)}..${connectedWallet.slice(-4)}`
+                : "Connect Phantom / Solflare"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddress(DEFAULT_SAMPLE_WALLET);
+                void scanWallet(DEFAULT_SAMPLE_WALLET);
+              }}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              Try Sample Active Wallet
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void scanWallet(address);
+          }}
+          className="mt-5 flex flex-col gap-2.5 sm:flex-row"
+        >
+          <input
+            type="text"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Paste any Solana wallet address..."
+            className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 font-mono text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
+          />
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Scanning Onchain...
+              </>
+            ) : (
+              "Scan Wallet Safety"
+            )}
+          </button>
+        </form>
+
+        {error && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Wallet Digest Results */}
+      {report && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                {report.hygieneScore >= 75 ? (
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                )}
+                <span>Plain-English Weekly Note</span>
+              </div>
+              <ul className="mt-3 space-y-2.5">
+                {report.plainEnglishDigest.map((line, i) => (
+                  <li
+                    key={i}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-800"
+                  >
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">
+              <div>
+                <div className="text-xs font-medium text-slate-500">
+                  Total Portfolio Value
+                </div>
+                <div className="mt-1 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+                <span className="text-slate-500">Wallet Hygiene Score</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${
+                    report.hygieneScore >= 75
+                      ? "bg-emerald-50 text-emerald-700"
+                      : report.hygieneScore >= 45
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {report.hygieneScore}/100
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Holdings Table */}
+          <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Token Holdings ({report.holdingsCount})
+              </h3>
+              <span className="text-[11px] font-medium text-slate-400">
+                Solana RPC + CoinGecko Batch Prices
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {report.holdings.map((h) => (
+                <button
+                  key={h.mint}
+                  type="button"
+                  onClick={() => onInspectToken(h.mint)}
+                  className="flex w-full flex-col justify-between gap-3 px-6 py-4 text-left transition hover:bg-slate-50 sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <TokenAvatar
+                      imageUrl={h.imageUrl}
+                      symbol={h.symbol}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {h.name}
+                        </span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                          {h.symbol}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            h.riskTag === "SAFE"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : h.riskTag === "CAUTION"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {h.riskTag}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {h.riskNote}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
+                    <div className="text-right tabular-nums">
+                      <div className="text-sm font-semibold text-slate-900">
+                        {formatFiatValue(h.valueUsd, currency, report.fiatRates)}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {h.balanceUi.toLocaleString("en-US", {
+                          maximumFractionDigits: 4,
+                        })}{" "}
+                        {h.symbol}
+                      </div>
+                    </div>
+                    <span className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600">
+                      Inspect →
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

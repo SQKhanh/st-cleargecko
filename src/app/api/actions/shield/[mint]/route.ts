@@ -1,0 +1,111 @@
+import { NextResponse } from "next/server";
+import { buildJupiterSwapTransaction } from "@/lib/jupiter";
+import { buildTokenShieldReport } from "@/lib/shield-service";
+import { isValidSolanaAddress } from "@/lib/solana";
+import {
+  buildShieldActionGetPayload,
+  SOLANA_ACTION_HEADERS,
+} from "@/lib/solana-actions";
+
+function resolveOrigin(req: Request): string {
+  const url = new URL(req.url);
+  const fwdHost = req.headers.get("x-forwarded-host");
+  const fwdProto = req.headers.get("x-forwarded-proto") || "https";
+  if (fwdHost) return `${fwdProto}://${fwdHost}`;
+  if (url.origin && url.origin !== "null") return url.origin;
+  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: SOLANA_ACTION_HEADERS });
+}
+
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ mint: string }> }
+) {
+  try {
+    const { mint } = await context.params;
+    if (!isValidSolanaAddress(mint)) {
+      return NextResponse.json(
+        { message: "Invalid Solana token mint address." },
+        { status: 400, headers: SOLANA_ACTION_HEADERS }
+      );
+    }
+
+    const report = await buildTokenShieldReport(mint);
+    const payload = buildShieldActionGetPayload(report, resolveOrigin(req));
+    return NextResponse.json(payload, { status: 200, headers: SOLANA_ACTION_HEADERS });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Unable to load GeckoShield Blink.";
+    return NextResponse.json(
+      { message },
+      { status: 400, headers: SOLANA_ACTION_HEADERS }
+    );
+  }
+}
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ mint: string }> }
+) {
+  try {
+    const { mint } = await context.params;
+    if (!isValidSolanaAddress(mint)) {
+      return NextResponse.json(
+        { message: "Invalid Solana token mint address." },
+        { status: 400, headers: SOLANA_ACTION_HEADERS }
+      );
+    }
+
+    const url = new URL(req.url);
+    const amountRaw = Number(url.searchParams.get("amount") || "25");
+    const usdcAmount =
+      Number.isFinite(amountRaw) && amountRaw > 0 && amountRaw <= 50_000
+        ? amountRaw
+        : 25;
+    const confirmRisk = url.searchParams.get("confirmRisk") === "true";
+
+    const body = (await req.json().catch(() => ({}))) as { account?: string };
+    const account = body.account?.trim() || "";
+    if (!isValidSolanaAddress(account)) {
+      return NextResponse.json(
+        { message: "Missing or invalid Solana wallet 'account' in request body." },
+        { status: 400, headers: SOLANA_ACTION_HEADERS }
+      );
+    }
+
+    const report = await buildTokenShieldReport(mint);
+    if (report.verdict === "HIGH_RUG_RISK" && !confirmRisk) {
+      return NextResponse.json(
+        {
+          message: `Blocked by GeckoShield (${report.score}/100 HIGH RUG RISK). Pass ?confirmRisk=true to override.`,
+        },
+        { status: 403, headers: SOLANA_ACTION_HEADERS }
+      );
+    }
+
+    const swap = await buildJupiterSwapTransaction({
+      userPublicKey: account,
+      outputMint: mint,
+      usdcAmount,
+    });
+
+    return NextResponse.json(
+      {
+        type: "transaction",
+        transaction: swap.swapTransaction,
+        message: `GeckoShield ${report.score}/100 (${report.verdictLabel}): Swapping $${usdcAmount} USDC → ${report.symbol} via Jupiter (${swap.priceImpactPct.toFixed(2)}% impact).`,
+      },
+      { status: 200, headers: SOLANA_ACTION_HEADERS }
+    );
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to construct Blink swap transaction.";
+    return NextResponse.json(
+      { message },
+      { status: 400, headers: SOLANA_ACTION_HEADERS }
+    );
+  }
+}
