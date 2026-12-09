@@ -100,7 +100,7 @@ export function SafeExecutionPanel({
           <button
             type="button"
             onClick={() => onOpenSwapModal(50)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
           >
             <Zap className="h-4 w-4 text-emerald-400" />
             Swap Safely
@@ -109,7 +109,7 @@ export function SafeExecutionPanel({
           <button
             type="button"
             disabled
-            className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-500"
+            className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-500"
           >
             <Lock className="h-4 w-4" />
             Swap Guarded
@@ -119,7 +119,7 @@ export function SafeExecutionPanel({
         <button
           type="button"
           onClick={() => onUseForPay(report.mint)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
         >
           Use in Solana Pay
         </button>
@@ -129,7 +129,7 @@ export function SafeExecutionPanel({
         <button
           type="button"
           onClick={() => downloadShieldCardPng(report, currency, theme)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
         >
           <Download className="h-3.5 w-3.5 text-emerald-600" />
           Save Receipt PNG
@@ -137,7 +137,7 @@ export function SafeExecutionPanel({
         <button
           type="button"
           onClick={() => void handleCopySummary()}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
         >
           {isCopied("summary") ? (
             <>

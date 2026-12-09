@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v9.0 Spec-Driven Post-Hearing Remediation & Final Release`  
-> **Prior Audited Release:** `ClearGecko v8.1` (`7efe9f8` on `SQKhanh/st-cleargecko`) passed live browser Dark/Light inspection; Round #1 Independent 3-Judge Black-Box Audit (`62/100 CONDITIONAL RE-HEARING`) uncovered 4 BLOCKER + 5 MAJOR + 5 MINOR data/UX parity gaps resolved in `v9.0`.
+> **Document Status:** `ClearGecko v9.1 Spec-Driven Release Lock`  
+> **Remediation Progress:** `v9.0` jumped `62 -> 91/100 (0 BLOCKER)`; `v9.1` closes the final 3 MAJOR (`1111...1111` Program Pay block, Fresh Launches dedup & `Bonding Curve` clarity, Dark Radar pill contrast & zero-flash theme toggle) + 3 MINOR (`>= 44px` body/methodology CTAs, live `1440 -> 390` `/methodology` reflow, complete `v9.1` sync).
 
 ---
 

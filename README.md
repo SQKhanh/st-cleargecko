@@ -1,16 +1,16 @@
-# ClearGecko v9.0 — Know Before You Swap on Solana
+# ClearGecko v9.1 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Dual Light/Obsidian Dark Theme (`WCAG 2.1 AA`, `>= 44px` Mobile Tap Targets), MEV Safe-Slippage Guard (`30–300 bps`), Offline Transaction Instruction Intent Decoder, Full Token-2022 (`Pausable` / `ScaledUiAmount` / `TransferHook`) & LP Burn/Lock Parity, New-Launch `< 24h` Pool Safety Cap (`<= 64/100`), Single-Source Shield/Blink/Pay/OHLCV Parity (`INV-13..INV-16`), Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Quarantine, Address Poisoning Vanity Screen, 30D `$100` Counterfactual, and Guarded Solana Pay QR (`#FFFFFF` Quiet Zone).*
+> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Dual Light/Obsidian Dark Theme (`WCAG 2.1 AA`, Zero-Flash Switch, `>= 44px` Mobile Tap Targets), MEV Safe-Slippage Guard (`30–300 bps`), Offline Transaction Instruction Intent Decoder, Full Token-2022 (`Pausable` / `ScaledUiAmount` / `TransferHook`) & LP Burn/Lock Parity, New-Launch `< 24h` Pool Safety Cap (`<= 64/100`), Single-Source Shield/Blink/Pay/OHLCV Parity (`INV-13..INV-16`), Executable/System-Program Pay Recipient Block, Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Quarantine, Address Poisoning Vanity Screen, 30D `$100` Counterfactual, and Guarded Solana Pay QR (`#FFFFFF` Quiet Zone).*
 
-![ClearGecko v9.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v9.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v9.0`)
+## Architecture & Engineering Spec Docs (`ClearGecko v9.1`)
 
 | Spec Document | Purpose |
 |---|---|
@@ -18,7 +18,7 @@
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
 | [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Pluggable `CacheStore` & Invariants `INV-01..INV-16` |
 | [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Calm 4-Zone Disclosure Contract, Semantic Light/Dark Tokens (`anti-FOUC`), QR White Quiet Zone & Mobile `>= 44px` Touch Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, Deep Health Checks (`/api/health?mode=deep`, `version: 9.0.0`, `commitSha`) & Failure Playbook |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, Deep Health Checks (`/api/health?mode=deep`, `version: 9.1.0`, `commitSha`) & Failure Playbook |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
@@ -46,7 +46,7 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 - **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting locally with batch CoinGecko `/api/prices` live refresh.
 - **30-Day Holder Momentum & Verify Live Sources:** Honest-scale 30-day holder trend plus HTTP `200 OK` & ms-latency receipts with Solscan/GeckoTerminal verification links.
 
-![ClearGecko v8.0 Obsidian Dark Theme Desktop Shield Check](docs/screenshots/08-dark-mode-shield.png)
+![ClearGecko v9.1 Obsidian Dark Theme Desktop Shield Check](docs/screenshots/08-dark-mode-shield.png)
 
 ### 2. Wallet Paper Value vs Instant Cash-Out, Empty-ATA Rent Reclaim & Anti-Spoof Quarantine (`My Wallet`)
 Switch across **4 live Solana wallet presets** — **Clean Retail Wallet** (`vines1vzr...`), **Rug Haircut Test** (`2bFsDxjv...`, exposing an `-83%+` exit liquidity trap), **Trader Wallet ($5.0M PnL)** (`AW4jYyLF...`), and **Spoof $171M ETH** (`JUP6LkbZ...`) — or connect Phantom/Solflare:
@@ -59,7 +59,7 @@ Switch across **4 live Solana wallet presets** — **Clean Retail Wallet** (`vin
 
 ### 3. Guarded Multi-Currency Solana Pay QR (`Pay With Any Token`)
 Price invoices in **7 local currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`) with custom notes and pay in `USDC`, `SOL`, `BONK`, `JUP`, `NVDAx`, or any custom mint:
-- **Zero Silent Redirects & Vanity Poisoning Screen (`INV-06` + `INV-12`):** Validates Base58 recipient addresses cleanly (`400` on invalid input) AND warns on lookalike prefix+suffix vanity poisoning with middle-character highlighting before payment.
+- **Zero Silent Redirects & Program/Poisoning Block (`INV-06` + `INV-12` + `v9.1`):** Validates Base58 recipient addresses cleanly (`400` on invalid input), hard-blocks Solana Program / System (`1111...1111`), Sysvar, Burn (`1nc1nerator...`), Token Mint & live RPC `executable === true` accounts (`"Address Safety Block"`), AND warns on lookalike prefix+suffix vanity poisoning with middle-character highlighting before payment.
 - **Hard Rug & Settlement Block (`INV-07` + `INV-11`):** Refuses QR emission (`safetyBlocked: true`) for un-settleable, frozen, `pausable`, `permanentDelegate`, `transferHook`, spoofed, or `>90%`-concentrated tokens, showing a calm 3-step Stripe recovery box + white QR quiet zone in Dark Mode.
 
 ---
@@ -143,7 +143,7 @@ npm run dev
 
 ### 3. Run Architecture Gate, Automated Tests & Production Build
 ```bash
-# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 46 Vitest unit tests)
+# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 47 Vitest unit tests)
 npm run check:arch
 
 # Next.js Production build

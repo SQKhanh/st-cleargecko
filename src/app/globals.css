@@ -32,12 +32,24 @@ html.dark {
   --cg-chart-track: #334155;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--cg-bg-canvas);
   color: var(--cg-text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Atomic 0-flash Dark <-> Light switching: halt background/color desync transitions for 1 frame */
+html.cg-theme-switching *,
+html.cg-theme-switching *::before,
+html.cg-theme-switching *::after {
+  transition: none !important;
 }
 
 [data-tour] {
@@ -222,6 +234,42 @@ html.dark a.bg-slate-900:hover {
 html.dark button.bg-slate-900 svg,
 html.dark a.bg-slate-900 svg {
   color: #022c22;
+}
+
+/* Semantic Tab / Filter Pills decoupled from Tailwind .bg-slate-900 / .text-white cascades */
+.cg-pill-active {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+.cg-pill-active svg {
+  color: #34d399;
+}
+html.dark .cg-pill-active {
+  background-color: #10b981;
+  color: #022c22;
+  border-color: #34d399;
+}
+html.dark .cg-pill-active svg {
+  color: #022c22;
+}
+.cg-pill-inactive {
+  background-color: #f8fafc;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+.cg-pill-inactive:hover {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+html.dark .cg-pill-inactive {
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+html.dark .cg-pill-inactive:hover {
+  background-color: #273449;
+  color: #f8fafc;
 }
 
 /* INV-12 Optical QR Quiet-Zone Guarantee in ALL Themes */

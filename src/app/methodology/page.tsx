@@ -59,26 +59,26 @@ export default async function MethodologyPage({
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-900">
       <header className="border-b border-slate-200/80 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
           <Link
             href={backHref}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900"
+            className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Back to ClearGecko
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span>Back to ClearGecko</span>
           </Link>
           <div className="flex items-center gap-2.5">
-            <ThemeToggle />
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+            <ThemeToggle alwaysLarge />
+            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
             <span className="text-sm font-bold">ClearGecko Methodology</span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+      <main className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <section className="max-w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
             <Database className="h-3.5 w-3.5" />
             Zero Mock Data · 100% Verifiable Scoring
@@ -146,14 +146,14 @@ export default async function MethodologyPage({
           ))}
         </section>
 
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <section className="max-w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <h2 className="text-sm font-bold text-slate-900">
             Wallet Paper Value vs Instant Cash-Out &amp; Historical DEX PnL
           </h2>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            ClearGecko&apos;s Wallet Digest combines CoinGecko&apos;s exclusive Wallet Balances
-            (<code className="font-mono text-[11px]">/onchain/wallets/&#123;address&#125;/balances</code>)
-            and Wallet PnL (<code className="font-mono text-[11px]">/onchain/wallets/&#123;address&#125;/pnl</code>)
+          <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">
+            ClearGecko&apos;s Wallet Digest combines CoinGecko&apos;s exclusive Wallet Balances (
+            <code className="font-mono text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/balances</code>) and
+            Wallet PnL (<code className="font-mono text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/pnl</code>)
             with Solana Mainnet RPC account verification and live Jupiter v1 sell quotes across
             your top holdings. Paper valuations that lack DEX exit liquidity are flagged with an
             explicit liquidity haircut.

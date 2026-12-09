@@ -17,8 +17,16 @@ function readInitialTheme(): ThemeMode {
 function applyThemeToDom(next: ThemeMode): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  root.classList.add("cg-theme-switching");
   root.classList.toggle("dark", next === "dark");
   root.style.colorScheme = next;
+  // Force synchronous reflow so every node repaints atomically before transition restore
+  void root.offsetHeight;
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      root.classList.remove("cg-theme-switching");
+    });
+  });
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, next);
   } catch {

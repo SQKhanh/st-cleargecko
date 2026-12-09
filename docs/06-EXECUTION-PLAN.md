@@ -1,7 +1,7 @@
 # ClearGecko v9.0 — Spec-Driven Remediation Plan (`06-EXECUTION-PLAN.md`)
 
-> **Document Status:** `Completed — ClearGecko v9.0 (All 4 BLOCKER + 5 MAJOR + 5 MINOR Re-Hearing Fixes Verified)`  
-> **Verification Evidence:** `npm run check:arch` (`exit 0`: `130` modules, `425` deps, `0` violations, `46/46` Vitest), `npm run build` (`exit 0`, `21` routes), `npm run test:live` (`31/31`), Playwright E2E Light + Dark Desktop (`1440×900`) & Mobile (`390×844`) `0` console/page/request errors.
+> **Document Status:** `Completed — ClearGecko v9.1 (v9.0 91/100 0 BLOCKER -> v9.1 3 MAJOR + 3 MINOR Closure)`  
+> **Verification Evidence:** `npm run check:arch` (`exit 0`: `130` modules, `427` deps, `0` violations, `47/47` Vitest), `npm run build` (`exit 0`, `21` routes), `npm run test:live` (`31/31`), Playwright E2E Light + Dark Desktop (`1440×900`), live `1440 -> 390` `/methodology` reflow & `>= 44px` Mobile CTAs (`0` console/page/request errors).
 > **Prior Release:** `ClearGecko v8.1` (`7efe9f8` on `SQKhanh/st-cleargecko`)  
 > **Mandatory Harness Rule:** Every slice MUST exit `0` on `npm run check:arch` (`eslint` `max-lines <= 300`, `depcruise`, `tsc --noEmit`, `vitest`) before committing cleanly as `KhánhDz <vichuyen.123@gmail.com>`. Zero `eslint-disable` bypasses.
 

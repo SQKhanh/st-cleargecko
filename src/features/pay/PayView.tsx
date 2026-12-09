@@ -19,7 +19,7 @@ import {
   detectAddressPoisoningSimilarity,
   splitAddressHighlight,
 } from "@/domain/validation/poisoning";
-import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayInvoiceCard } from "./PayInvoiceCard";
 import { PayTokenSelector } from "./PayTokenSelector";
 
@@ -95,12 +95,13 @@ export function PayView({
       return;
     }
     const cleanRecipient = recipient.trim();
-    if (!isValidSolanaAddress(cleanRecipient)) {
+    const guardErr = !isValidSolanaAddress(cleanRecipient)
+      ? "Enter a valid Solana recipient address (32–44 Base58 chars). ClearGecko never defaults away an empty or mistyped destination."
+      : isDisallowedPayRecipient(cleanRecipient);
+    if (guardErr) {
       setQuote(null);
       setErrorKind("address");
-      setError(
-        "Enter a valid Solana recipient address (32–44 Base58 chars). ClearGecko never defaults away an empty or mistyped destination."
-      );
+      setError(guardErr);
       return;
     }
 
@@ -279,7 +280,7 @@ export function PayView({
             type="button"
             onClick={() => void fetchQuote()}
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
           >
             {loading ? (
               <>

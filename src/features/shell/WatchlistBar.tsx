@@ -46,7 +46,7 @@ export function WatchlistBar({
         return (
           <div
             key={item.mint}
-            className={`inline-flex max-w-full items-center rounded-full border text-xs font-semibold transition ${
+            className={`inline-flex min-h-[44px] max-w-full items-center rounded-full border text-xs font-semibold transition sm:min-h-0 ${
               isActive
                 ? "border-amber-400 bg-amber-50 text-slate-900"
                 : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -55,7 +55,7 @@ export function WatchlistBar({
             <button
               type="button"
               onClick={() => onSelectMint(item.mint)}
-              className="inline-flex min-w-0 items-center gap-1.5 py-1 pl-2.5 pr-1.5"
+              className="inline-flex min-h-[44px] min-w-0 items-center gap-1.5 py-1 pl-3 pr-1 sm:min-h-0 sm:pl-2.5 sm:pr-1.5"
             >
               <span className="max-w-[72px] truncate">{item.symbol}</span>
               <span className={`font-mono text-[10px] ${badgeTone}`}>{item.score}</span>
@@ -77,7 +77,7 @@ export function WatchlistBar({
               type="button"
               aria-label={`Remove ${item.symbol} from watchlist`}
               onClick={() => onRemoveMint(item.mint)}
-              className="mr-1 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:mr-1 sm:h-6 sm:w-6"
             >
               <X className="h-3 w-3" />
             </button>

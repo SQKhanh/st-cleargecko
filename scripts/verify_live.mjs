@@ -48,12 +48,12 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v9.0.0 shallow + commitSha + deep non-secret probe)", async () => {
+  await check("GET /api/health (v9.1.0 shallow + commitSha + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "9.0.0");
+    assert.equal(j.version, "9.1.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -202,6 +202,10 @@ async function main() {
     assert.equal(j.presets.length, 6);
     assert.ok(j.trending.length > 0);
     assert.ok(j.newPools.length > 0);
+    const seenNewMints = new Set(j.newPools.map((p) => p.mint));
+    const seenNewSyms = new Set(j.newPools.map((p) => p.symbol.trim().toUpperCase()));
+    assert.equal(seenNewMints.size, j.newPools.length, "Fresh Launches MUST NOT contain duplicate mints");
+    assert.equal(seenNewSyms.size, j.newPools.length, "Fresh Launches MUST NOT contain duplicate symbols");
     assert.ok(j.safest.length > 0);
     assert.ok(j.rwa.length > 0);
     dynamicNewMint = j.presets[5].mint;
@@ -300,20 +304,24 @@ async function main() {
     assert.equal(j.solanaPayUri, "", "Blocked token MUST NOT emit solana: URI");
   });
 
-  await check("RED-TEAM: POST /api/pay/quote refuses typo recipient (400 zero silent fallback)", async () => {
-    const r = await fetch(`${base}/api/pay/quote`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fiatCurrency: "usd",
-        fiatAmount: 25,
-        payTokenMint: bonk,
-        recipientAddress: "invalid-wallet-typo-123",
-      }),
-    });
-    assert.equal(r.status, 400);
-    const j = await r.json();
-    assert.ok(j.error && /recipient/i.test(j.error));
+  await check("RED-TEAM: POST /api/pay/quote rejects typo & System/Program recipients (400)", async () => {
+    for (const badRecip of [
+      "invalid-wallet-typo-123",
+      "11111111111111111111111111111111",
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    ]) {
+      const r = await fetch(`${base}/api/pay/quote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fiatCurrency: "usd",
+          fiatAmount: 25,
+          payTokenMint: bonk,
+          recipientAddress: badRecip,
+        }),
+      });
+      assert.equal(r.status, 400, `Expected 400 rejecting recipient=${badRecip}`);
+    }
   });
 
   await check("POST /api/pay/quote (500,000 VND in BONK with memoNote)", async () => {

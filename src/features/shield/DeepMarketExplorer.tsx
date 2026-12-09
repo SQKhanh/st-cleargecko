@@ -62,8 +62,9 @@ export function DeepMarketExplorer({
             <button
               key={id}
               type="button"
+              aria-pressed={sectionTab === id}
               onClick={() => setSectionTab(id)}
-              className={`rounded-xl px-3 py-1.5 transition ${
+              className={`min-h-[44px] rounded-xl px-3 py-1.5 transition sm:min-h-0 ${
                 sectionTab === id ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -80,18 +81,18 @@ export function DeepMarketExplorer({
               [
                 ["trending", "Trending", <Flame key="f" className="h-3.5 w-3.5 text-amber-500" />],
                 ["safest", "Deep Liquidity", <TrendingUp key="l" className="h-3.5 w-3.5 text-emerald-600" />],
-                ["rwa", "Tokenized Stocks", <Building2 key="r" className="h-3.5 w-3.5 text-slate-700" />],
+                ["rwa", "Tokenized Stocks", <Building2 key="r" className="h-3.5 w-3.5" />],
                 ["new", "Fresh Launches", <Sparkles key="n" className="h-3.5 w-3.5 text-rose-500" />],
               ] as const
             ).map(([id, label, icon]) => (
               <button
                 key={id}
                 type="button"
+                data-radar-tab={id}
+                aria-pressed={radarTab === id}
                 onClick={() => setRadarTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 transition ${
-                  radarTab === id
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-1.5 sm:min-h-0 ${
+                  radarTab === id ? "cg-pill-active" : "cg-pill-inactive"
                 }`}
               >
                 {icon}
@@ -121,8 +122,12 @@ export function DeepMarketExplorer({
                         </span>
                       </div>
                       <div className="mt-0.5 hidden text-xs text-slate-500 tabular-nums sm:block">
-                        Pool Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)} · Age{" "}
-                        {formatAgeHours(item.ageHours)}
+                        {item.reserveUsd > 0 ? (
+                          <>Pool Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}</>
+                        ) : (
+                          <span className="font-medium text-amber-700">Bonding Curve</span>
+                        )}{" "}
+                        · Age {formatAgeHours(item.ageHours)}
                       </div>
                     </div>
                   </button>
@@ -146,8 +151,17 @@ export function DeepMarketExplorer({
 
                 <div className="flex items-center justify-between gap-2 border-t border-slate-200/60 pt-2 sm:border-t-0 sm:pt-0">
                   <div className="text-xs text-slate-500 tabular-nums sm:hidden">
-                    Pool Liq <strong className="text-slate-800">{formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}</strong> ·{" "}
-                    {formatAgeHours(item.ageHours)}
+                    {item.reserveUsd > 0 ? (
+                      <>
+                        Pool Liq{" "}
+                        <strong className="text-slate-800">
+                          {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}
+                        </strong>
+                      </>
+                    ) : (
+                      <strong className="text-amber-700">Bonding Curve</strong>
+                    )}{" "}
+                    · {formatAgeHours(item.ageHours)}
                   </div>
 
                   <div className="hidden shrink-0 text-right tabular-nums sm:block">
@@ -170,7 +184,7 @@ export function DeepMarketExplorer({
                     <button
                       type="button"
                       onClick={() => onStartCompare(item.mint)}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0"
                     >
                       <ArrowLeftRight className="h-3 w-3" />
                       Compare
