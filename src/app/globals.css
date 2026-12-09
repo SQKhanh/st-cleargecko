@@ -32,7 +32,8 @@ body {
 
 .driver-popover.cleargecko-tour-popover .driver-popover-title {
   display: block;
-  padding-right: 36px;
+  margin-right: 40px;
+  width: calc(100% - 40px);
   font-size: 15px;
   font-weight: 700;
   color: #0f172a;

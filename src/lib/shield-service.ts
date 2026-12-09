@@ -15,6 +15,7 @@ import {
   fetchCgWalletPnl,
 } from "./coingecko";
 import {
+  CANONICAL_PROTECTED_SYMBOLS,
   DEFAULT_DEMO_MERCHANT,
   FIAT_CONFIG,
   PAY_TOKEN_OPTIONS,
@@ -30,6 +31,7 @@ import {
 } from "./jupiter";
 import {
   checkUsEquitySession,
+  classifyPhantomSpoofAirdrop,
   computePayTokenQuantity,
   computeShieldScore,
   detectSpoofSymbol,
@@ -464,9 +466,15 @@ export async function buildWalletSafetyReport(
       .map((c) => c.mint)
   );
 
-  const holdings = await Promise.all(
+  const evaluatedHoldings = await Promise.all(
     top12.map(async (c): Promise<WalletHoldingRisk> => {
-      const [sec, info, sellQuote] = await Promise.all([
+      const suspiciousUnlisted =
+        c.mint !== SOL_MINT &&
+        !c.listed &&
+        (c.valueUsd >= 50 ||
+          Boolean(CANONICAL_PROTECTED_SYMBOLS[c.symbol.trim().toUpperCase()]));
+
+      const [sec, info, sellQuote, ovRes] = await Promise.all([
         rpcTargets.has(c.mint)
           ? fetchSolanaMintSecurity(c.mint).catch(() => null)
           : Promise.resolve(null),
@@ -481,7 +489,15 @@ export async function buildWalletSafetyReport(
               150
             ).catch(() => null)
           : Promise.resolve(null),
+        suspiciousUnlisted
+          ? fetchCgTokenOverview(c.mint).catch(() => ({ overview: null, cacheHit: false }))
+          : Promise.resolve({ overview: null, cacheHit: false }),
       ]);
+      const volume24hUsd = ovRes.overview?.volume24hUsd;
+      const effectiveReserveUsd =
+        ovRes.overview?.totalReserveUsd && ovRes.overview.totalReserveUsd > 0
+          ? ovRes.overview.totalReserveUsd
+          : c.reserveUsd;
 
       const regulatedStable = REGULATED_STABLECOINS[c.mint];
       const isSol = c.mint === SOL_MINT;
@@ -538,9 +554,23 @@ export async function buildWalletSafetyReport(
             symbol: c.symbol,
             name: c.name,
             coingeckoCoinId: c.listed ? "listed" : null,
-            totalReserveUsd: c.reserveUsd,
+            totalReserveUsd: effectiveReserveUsd,
+            volume24hUsd,
           })
         : null;
+
+      const quarantine =
+        !isSol && !regulatedStable
+          ? classifyPhantomSpoofAirdrop({
+              symbol: c.symbol,
+              listed: c.listed,
+              valueUsd: c.valueUsd,
+              reserveUsd: effectiveReserveUsd,
+              volume24hUsd,
+              sellable,
+              spoofWarning,
+            })
+          : { quarantined: false, reason: null };
 
       let riskTag: "SAFE" | "CAUTION" | "UNVERIFIED" = "SAFE";
       let riskNote = isSol
@@ -549,12 +579,15 @@ export async function buildWalletSafetyReport(
           ? `Regulated stablecoin (${regulatedStable.issuer}) with verified CoinGecko market.`
           : "Mint & freeze locked with verified CoinGecko market.";
 
-      if (spoofWarning) {
+      if (quarantine.quarantined && quarantine.reason) {
+        riskTag = "UNVERIFIED";
+        riskNote = quarantine.reason;
+      } else if (spoofWarning) {
         riskTag = "UNVERIFIED";
         riskNote = spoofWarning;
       } else if (
         c.priceUsd === 0 ||
-        (!c.listed && c.reserveUsd < 10_000) ||
+        (!c.listed && effectiveReserveUsd < 10_000) ||
         (jupTargets.has(c.mint) && (!sellable || (exitImpactPct ?? 0) > 25))
       ) {
         riskTag = "UNVERIFIED";
@@ -565,19 +598,19 @@ export async function buildWalletSafetyReport(
               ? `Severe DEX exit loss (-${(exitImpactPct ?? 0).toFixed(1)}%) on Jupiter sell quote.`
               : c.priceUsd === 0
                 ? "No active market price on CoinGecko — likely airdrop dust or illiquid token."
-                : `Thin pool liquidity (${formatCompactUsd(c.reserveUsd)}) and unlisted on CoinGecko.`;
+                : `Thin pool liquidity (${formatCompactUsd(effectiveReserveUsd)}) and unlisted on CoinGecko.`;
       } else if (
         mintActive ||
         freezeActive ||
         sec?.hasPermanentDelegate ||
-        (!isSol && c.reserveUsd > 0 && c.reserveUsd < 50_000)
+        (!isSol && effectiveReserveUsd > 0 && effectiveReserveUsd < 50_000)
       ) {
         riskTag = "CAUTION";
         riskNote = freezeActive
           ? "Token creator still holds Freeze Authority."
           : mintActive
             ? "Token creator can still mint extra supply."
-            : `Moderate liquidity (${formatCompactUsd(c.reserveUsd)}).`;
+            : `Moderate liquidity (${formatCompactUsd(effectiveReserveUsd)}).`;
       }
 
       return {
@@ -590,7 +623,7 @@ export async function buildWalletSafetyReport(
         balanceUi: c.balanceUi,
         priceUsd: c.priceUsd,
         valueUsd: c.valueUsd,
-        reserveUsd: c.reserveUsd,
+        reserveUsd: effectiveReserveUsd,
         cashOutUsd,
         exitImpactPct,
         quoteFeedDeltaUsd,
@@ -601,13 +634,23 @@ export async function buildWalletSafetyReport(
         mintAuthorityActive: sec?.rpcVerified ? mintActive : null,
         freezeAuthorityActive: sec?.rpcVerified ? freezeActive : null,
         program: sec?.tokenProgram && sec.tokenProgram !== "Unknown" ? sec.tokenProgram : c.program,
+        quarantined: quarantine.quarantined,
+        quarantineReason: quarantine.reason,
       };
     })
   );
 
+  const holdings = evaluatedHoldings.filter((h) => !h.quarantined);
+  const quarantinedHoldings = evaluatedHoldings.filter((h) => h.quarantined);
+  const quarantinedCount = quarantinedHoldings.length;
+  const quarantinedPaperUsd = quarantinedHoldings.reduce(
+    (s, h) => s + h.valueUsd,
+    0
+  );
+
   const inspectedPaperUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
   const adjustedCgTotal = cgBalances
-    ? Math.max(0, cgBalances.totalValueUsd + cgSolDeltaUsd)
+    ? Math.max(0, cgBalances.totalValueUsd + cgSolDeltaUsd - quarantinedPaperUsd)
     : 0;
   const totalValueUsd = Math.max(inspectedPaperUsd, adjustedCgTotal);
   const uninspectedTailUsd = Math.max(0, totalValueUsd - inspectedPaperUsd);
@@ -724,6 +767,9 @@ export async function buildWalletSafetyReport(
     dustFlaggedCount: dustList.length,
     safeSharePct,
     holdings,
+    quarantinedCount,
+    quarantinedPaperUsd,
+    quarantinedHoldings,
     fiatRates: fiatRes.rates,
     fetchedAt: new Date().toISOString(),
     provenance: [
@@ -832,6 +878,7 @@ export async function buildPayQuote(params: {
         name: payTokenName,
         coingeckoCoinId: tokenInfo?.coingeckoCoinId ?? overviewRes.overview?.coingeckoCoinId ?? null,
         totalReserveUsd: poolReserveUsd,
+        volume24hUsd: overviewRes.overview?.volume24hUsd,
       })
     : null;
 

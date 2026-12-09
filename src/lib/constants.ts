@@ -11,6 +11,9 @@ export const NVDAX_MINT = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
 export const TSLAX_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
 export const SPYX_MINT = "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W";
 export const LIBRA_MINT = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
+export const WORMHOLE_ETH_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
+export const WORMHOLE_BTC_MINT = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
+export const SPOOF_ETH_DEMO_WALLET = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 
 export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
   [USDC_MINT]: { symbol: "USDC", issuer: "Circle" },
@@ -27,6 +30,10 @@ export const CANONICAL_PROTECTED_SYMBOLS: Record<string, string> = {
   JUP: JUP_MINT,
   BONK: BONK_MINT,
   WIF: WIF_MINT,
+  ETH: WORMHOLE_ETH_MINT,
+  WETH: WORMHOLE_ETH_MINT,
+  BTC: WORMHOLE_BTC_MINT,
+  WBTC: WORMHOLE_BTC_MINT,
 };
 
 export const SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";

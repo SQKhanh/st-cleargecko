@@ -241,6 +241,8 @@ export interface WalletHoldingRisk {
   mintAuthorityActive: boolean | null;
   freezeAuthorityActive: boolean | null;
   program: "Native SOL" | "SPL Token" | "Token-2022";
+  quarantined?: boolean;
+  quarantineReason?: string | null;
 }
 
 export interface WalletTokenPnlStat {
@@ -284,6 +286,9 @@ export interface WalletSafetyReport {
   dustFlaggedCount: number;
   safeSharePct: number;
   holdings: WalletHoldingRisk[];
+  quarantinedCount: number;
+  quarantinedPaperUsd: number;
+  quarantinedHoldings: WalletHoldingRisk[];
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   provenance: string[];

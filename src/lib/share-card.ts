@@ -1,5 +1,8 @@
-import { formatCompactUsd } from "./shield-score";
-import type { TokenShieldReport } from "./types";
+import {
+  formatCompactFiat,
+  formatFiatValue,
+} from "./shield-score";
+import type { FiatCurrency, TokenShieldReport } from "./types";
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -18,7 +21,10 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-export function downloadShieldCardPng(report: TokenShieldReport): void {
+export function downloadShieldCardPng(
+  report: TokenShieldReport,
+  currency: FiatCurrency = "usd"
+): void {
   const canvas = document.createElement("canvas");
   canvas.width = 1200;
   canvas.height = 630;
@@ -37,10 +43,19 @@ export function downloadShieldCardPng(report: TokenShieldReport): void {
   ctx.strokeStyle = "#E2E8F0";
   ctx.stroke();
 
-  // Top Header brand
+  // Top Header brand & UTC timestamp
   ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 26px Inter, system-ui, sans-serif";
-  ctx.fillText("ClearGecko · Solana Pre-Swap Safety Report", 86, 102);
+  ctx.font = "bold 24px Inter, system-ui, sans-serif";
+  ctx.fillText("ClearGecko · Verified Solana Safety Receipt", 86, 100);
+  ctx.fillStyle = "#64748B";
+  ctx.font = "500 15px Inter, system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(
+    `${new Date(report.fetchedAt).toUTCString().replace(" GMT", " UTC")} · 0% Fee`,
+    1114,
+    100
+  );
+  ctx.textAlign = "left";
 
   // Verdict badge color
   const theme =
@@ -51,7 +66,7 @@ export function downloadShieldCardPng(report: TokenShieldReport): void {
         : { bg: "#FFF1F2", fg: "#E11D48", border: "#FECDD3" };
 
   // Verdict Banner inside card
-  drawRoundedRect(ctx, 84, 134, 1032, 132, 24);
+  drawRoundedRect(ctx, 84, 130, 1032, 134, 24);
   ctx.fillStyle = theme.bg;
   ctx.fill();
   ctx.strokeStyle = theme.border;
@@ -59,61 +74,86 @@ export function downloadShieldCardPng(report: TokenShieldReport): void {
 
   // Token Name & Symbol
   ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 42px Inter, system-ui, sans-serif";
-  ctx.fillText(`${report.name} (${report.symbol})`, 116, 196);
+  ctx.font = "bold 40px Inter, system-ui, sans-serif";
+  const heading =
+    report.symbol.toLowerCase() === report.name.toLowerCase()
+      ? report.name
+      : `${report.name} (${report.symbol})`;
+  ctx.fillText(heading, 116, 192);
 
   ctx.fillStyle = "#475569";
-  ctx.font = "500 20px monospace";
-  ctx.fillText(
-    `${report.mint.slice(0, 12)}...${report.mint.slice(-10)} · ${report.onchain.tokenProgram}`,
-    116,
-    236
-  );
+  ctx.font = "500 18px monospace";
+  const subParts = [
+    `${report.mint.slice(0, 10)}...${report.mint.slice(-8)}`,
+    report.onchain.tokenProgram,
+    report.equitySession ? report.equitySession.label : null,
+  ].filter(Boolean);
+  ctx.fillText(subParts.join(" · "), 116, 232);
 
   // Score Circle
   ctx.beginPath();
-  ctx.arc(930, 200, 44, 0, Math.PI * 2);
+  ctx.arc(832, 197, 40, 0, Math.PI * 2);
   ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 9;
   ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(
-    930,
-    200,
-    44,
+    832,
+    197,
+    40,
     -Math.PI / 2,
     -Math.PI / 2 + (Math.PI * 2 * report.score) / 100
   );
   ctx.strokeStyle = theme.fg;
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 9;
   ctx.lineCap = "round";
   ctx.stroke();
 
   ctx.fillStyle = "#0F172A";
-  ctx.font = "bold 28px Inter, system-ui, sans-serif";
+  ctx.font = "bold 25px Inter, system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(String(report.score), 930, 209);
+  ctx.fillText(String(report.score), 832, 206);
   ctx.textAlign = "left";
 
-  // Verdict text
+  // Verdict text (with safe right padding inside 1118px box edge)
   ctx.fillStyle = theme.fg;
-  ctx.font = "bold 24px Inter, system-ui, sans-serif";
-  ctx.fillText(report.verdictLabel, 992, 196);
+  ctx.font = "bold 19px Inter, system-ui, sans-serif";
+  ctx.fillText(report.verdictLabel, 890, 192, 212);
   ctx.fillStyle = "#334155";
   ctx.font = "600 18px Inter, system-ui, sans-serif";
-  ctx.fillText(`Price: $${report.priceUsd.toPrecision(4)}`, 992, 226);
+  ctx.fillText(
+    formatFiatValue(report.priceUsd, currency, report.fiatRates),
+    890,
+    224,
+    212
+  );
 
-  // 4 quick stat boxes
+  // 4 quick stat boxes (Wise Reality Receipt)
+  const cashOutStr =
+    report.roundTrip250?.sellBackUsd !== null &&
+    report.roundTrip250?.sellBackUsd !== undefined
+      ? `${formatFiatValue(report.roundTrip250.sellBackUsd, currency, report.fiatRates)} (-${(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)`
+      : "No Exit Route";
+
   const stats = [
+    {
+      label: `${formatFiatValue(250, currency, report.fiatRates)} Cash-Out`,
+      val: cashOutStr,
+    },
     {
       label: "Mint & Freeze",
       val:
         !report.onchain.mintAuthority && !report.onchain.freezeAuthority
-          ? "Locked"
-          : "Active / Regulated",
+          ? "Locked (Safe)"
+          : report.assetBadge
+            ? "Verified Issuer"
+            : "Active Control",
     },
-    { label: "Pool Liquidity", val: formatCompactUsd(report.totalReserveUsd) },
+    {
+      label: "Pool Liquidity",
+      val: formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates),
+    },
     {
       label: "Top 10 Holders",
       val:
@@ -121,19 +161,11 @@ export function downloadShieldCardPng(report: TokenShieldReport): void {
           ? `${report.holders.top10Pct.toFixed(1)}%`
           : "Indexing",
     },
-    {
-      label: "$250 Round-Trip Loss",
-      val:
-        report.roundTrip250?.roundTripLossPct !== null &&
-        report.roundTrip250?.roundTripLossPct !== undefined
-          ? `${report.roundTrip250.roundTripLossPct.toFixed(2)}%`
-          : "N/A",
-    },
   ];
 
   stats.forEach((s, i) => {
     const bx = 84 + i * 264;
-    drawRoundedRect(ctx, bx, 294, 244, 96, 18);
+    drawRoundedRect(ctx, bx, 290, 244, 96, 18);
     ctx.fillStyle = "#F8FAFC";
     ctx.fill();
     ctx.strokeStyle = "#E2E8F0";
@@ -141,37 +173,37 @@ export function downloadShieldCardPng(report: TokenShieldReport): void {
     ctx.stroke();
 
     ctx.fillStyle = "#64748B";
-    ctx.font = "600 16px Inter, system-ui, sans-serif";
-    ctx.fillText(s.label, bx + 20, 330);
+    ctx.font = "600 15px Inter, system-ui, sans-serif";
+    ctx.fillText(s.label, bx + 18, 326);
 
     ctx.fillStyle = "#0F172A";
-    ctx.font = "bold 24px Inter, system-ui, sans-serif";
-    ctx.fillText(s.val, bx + 20, 368);
+    ctx.font = "bold 20px Inter, system-ui, sans-serif";
+    ctx.fillText(s.val.slice(0, 20), bx + 18, 364);
   });
 
   // Plain-English takeaways
   ctx.fillStyle = "#475569";
-  ctx.font = "bold 16px Inter, system-ui, sans-serif";
-  ctx.fillText("PLAIN-ENGLISH VERDICT SUMMARY", 86, 434);
+  ctx.font = "bold 15px Inter, system-ui, sans-serif";
+  ctx.fillText("PLAIN-ENGLISH VERDICT SUMMARY", 86, 430);
 
   ctx.fillStyle = "#1E293B";
-  ctx.font = "500 18px Inter, system-ui, sans-serif";
+  ctx.font = "500 17px Inter, system-ui, sans-serif";
   report.plainEnglishBullets.slice(0, 2).forEach((b, idx) => {
-    const clean = b.length > 98 ? `${b.slice(0, 95)}...` : b;
-    ctx.fillText(`•  ${clean}`, 86, 468 + idx * 32);
+    const clean = b.length > 100 ? `${b.slice(0, 97)}...` : b;
+    ctx.fillText(`•  ${clean}`, 86, 464 + idx * 32);
   });
 
   // Footer attribution
   ctx.fillStyle = "#64748B";
-  ctx.font = "500 16px Inter, system-ui, sans-serif";
+  ctx.font = "500 15px Inter, system-ui, sans-serif";
   ctx.fillText(
-    "Data powered by CoinGecko Analyst API · Solana Mainnet RPC · Jupiter v1",
+    "Data provided by CoinGecko API · Solana Mainnet RPC · Jupiter v1 (Independent ClearGecko Score)",
     86,
     556
   );
 
   const link = document.createElement("a");
-  link.download = `cleargecko-${report.symbol.toLowerCase().replace(/[^a-z0-9]/g, "") || "token"}.png`;
+  link.download = `cleargecko-${report.symbol.toLowerCase().replace(/[^a-z0-9]/g, "") || "token"}-receipt.png`;
   link.href = canvas.toDataURL("image/png");
   link.click();
 }

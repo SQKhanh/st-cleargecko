@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { sanitizePublicError } from "@/lib/security";
 import {
   checkUsEquitySession,
+  classifyPhantomSpoofAirdrop,
   computePayTokenQuantity,
   computeShieldScore,
+  detectSpoofSymbol,
   formatCompactFiat,
   formatCompactUsd,
   formatFiatValue,
@@ -11,6 +13,11 @@ import {
   formatSignedCompactFiat,
   type ShieldScoringInput,
 } from "@/lib/shield-score";
+import {
+  buildWatchlistEntryFromReport,
+  sanitizeWatchlistItems,
+  toggleWatchlistItem,
+} from "@/lib/watchlist";
 import type { FiatCurrency } from "@/lib/types";
 
 const BASE_SAFE_INPUT: ShieldScoringInput = {
@@ -385,5 +392,81 @@ describe("multi-currency Solana Pay calculations", () => {
         "Safe fallback"
       )
     ).toBe("Invalid Solana recipient address. Please verify.");
+  });
+
+  it("defends canonical ETH spoof despite $101M wash-LP fake reserve when 24h volume < $10K", () => {
+    const spoofWarn = detectSpoofSymbol({
+      mint: "HVsTZQBmomA6PvRbHfqFs897ApeLTdjKDE41CDNx6Pxk",
+      symbol: "ETH",
+      coingeckoCoinId: null,
+      totalReserveUsd: 101_260_000,
+      volume24hUsd: 0,
+    });
+    expect(spoofWarn).toContain('Uses "ETH" symbol without matching');
+
+    // Genuine canonical Wormhole ETH matches canonical mint and clears check
+    const legitWarn = detectSpoofSymbol({
+      mint: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+      symbol: "ETH",
+      coingeckoCoinId: "ethereum-wormhole",
+      totalReserveUsd: 10_000_000,
+      volume24hUsd: 5_000_000,
+    });
+    expect(legitWarn).toBeNull();
+  });
+
+  it("quarantines phantom $171M spoof airdrops while keeping listed illiquid rugs (LIBRA) visible for haircut auditing", () => {
+    const spoofQuarantine = classifyPhantomSpoofAirdrop({
+      symbol: "ETH",
+      listed: false,
+      valueUsd: 171_056_254,
+      reserveUsd: 101_260_000,
+      volume24hUsd: 0,
+      sellable: false,
+      spoofWarning: 'Ticker Impersonation Risk: Uses "ETH" symbol without matching...',
+    });
+    expect(spoofQuarantine.quarantined).toBe(true);
+    expect(spoofQuarantine.reason).toContain("Ticker Impersonation");
+
+    const libraKeep = classifyPhantomSpoofAirdrop({
+      symbol: "LIBRA",
+      listed: true,
+      valueUsd: 1200,
+      reserveUsd: 328_370,
+      volume24hUsd: 142.9,
+      sellable: false,
+      spoofWarning: null,
+    });
+    expect(libraKeep.quarantined).toBe(false);
+  });
+
+  it("sanitizes and toggles personal Watchlist entries cleanly without duplicates", () => {
+    const item = buildWatchlistEntryFromReport({
+      mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      symbol: "BONK",
+      name: "Bonk",
+      score: 90,
+      verdict: "SAFE_TO_SWAP",
+      verdictColor: "emerald",
+      verdictLabel: "SAFE TO SWAP",
+      priceUsd: 0.000012,
+      priceChange24hPct: 4.2,
+    });
+    const added = toggleWatchlistItem([], item);
+    expect(added.added).toBe(true);
+    expect(added.next).toHaveLength(1);
+
+    const removed = toggleWatchlistItem(added.next, item);
+    expect(removed.added).toBe(false);
+    expect(removed.next).toHaveLength(0);
+
+    const cleaned = sanitizeWatchlistItems([
+      item,
+      item,
+      { broken: true },
+      { mint: "x", symbol: "BAD", name: "NaN", score: Number.NaN, priceUsd: 1 },
+    ]);
+    expect(cleaned).toHaveLength(1);
+    expect(cleaned[0].symbol).toBe("BONK");
   });
 });

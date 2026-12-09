@@ -14,7 +14,12 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const metadataBaseUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : "https://st-cleargecko.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(metadataBaseUrl),
   title: "ClearGecko — Know Before You Swap on Solana",
   description:
     "Instant pre-swap rug check, plain-English risk verdict, round-trip exit simulator, multi-currency Solana Pay QR, and 1-tap Solana Blinks powered by CoinGecko Analyst API, Solana RPC & Jupiter.",

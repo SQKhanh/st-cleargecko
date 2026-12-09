@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live Integration Verification against running GeckoShield v2.0 server (port 3001).
+ * Live Integration Verification against running ClearGecko v6.0 server (port 3001).
  * Usage: node scripts/verify_live.mjs [baseUrl]
  */
 
@@ -23,6 +23,7 @@ async function main() {
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
   const rugWallet = "2bFsDxjvowTmknymHx4y4rriLnW1EYhvmFcLm9jftLeW";
   const traderWallet = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
+  const spoofEthWallet = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 
   await check("GET / (SSR auto-loaded BONK, security headers & zero 'localhost')", async () => {
     const r = await fetch(`${base}/`);
@@ -274,6 +275,41 @@ async function main() {
     const j = await r.json();
     assert.equal(j.type, "transaction");
     assert.ok(typeof j.transaction === "string" && j.transaction.length > 100);
+  });
+
+  await check("RED-TEAM: GET /api/wallet/[spoof ETH wallet] quarantines phantom ETH out of clean NAV", async () => {
+    const r = await fetch(`${base}/api/wallet/${spoofEthWallet}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.walletAddress, spoofEthWallet);
+    assert.ok(j.quarantinedCount >= 1, `Expected quarantinedCount >= 1, got ${j.quarantinedCount}`);
+    assert.ok(j.quarantinedPaperUsd > 1_000_000, `Expected fake >$1M quarantinedPaperUsd, got ${j.quarantinedPaperUsd}`);
+    assert.ok(j.totalValueUsd < 50_000, `Clean NAV (${j.totalValueUsd}) must exclude fake $171M spoof airdrop`);
+    assert.ok(j.hygieneScore >= 85, `Expected clean hygieneScore >= 85, got ${j.hygieneScore}`);
+  });
+
+  await check("GET /opengraph-image (Dynamic 1200x630 Brand PNG)", async () => {
+    const r = await fetch(`${base}/opengraph-image`);
+    assert.equal(r.status, 200);
+    assert.ok((r.headers.get("content-type") || "").includes("image/png"));
+    const buf = await r.arrayBuffer();
+    assert.ok(buf.byteLength > 5_000, "OpenGraph PNG too small");
+  });
+
+  await check("GET /shield/[BONK]/opengraph-image (Dynamic Live Shield PNG)", async () => {
+    const r = await fetch(`${base}/shield/${bonk}/opengraph-image`);
+    assert.equal(r.status, 200);
+    assert.ok((r.headers.get("content-type") || "").includes("image/png"));
+    const buf = await r.arrayBuffer();
+    assert.ok(buf.byteLength > 10_000, "Dynamic BONK Shield OpenGraph PNG too small");
+  });
+
+  await check("GET /manifest.webmanifest (PWA Manifest)", async () => {
+    const r = await fetch(`${base}/manifest.webmanifest`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.short_name, "ClearGecko");
+    assert.equal(j.display, "standalone");
   });
 
   console.log("\nALL LIVE INTEGRATION CHECKS PASSED 100%!");

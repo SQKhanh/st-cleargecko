@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Database,
   ExternalLink,
@@ -16,6 +17,7 @@ import {
 import {
   DEFAULT_SAMPLE_WALLET,
   RUG_TRAP_WALLET,
+  SPOOF_ETH_DEMO_WALLET,
   TRADER_SAMPLE_WALLET,
 } from "@/lib/constants";
 import {
@@ -51,12 +53,14 @@ export function WalletView({
   const [copiedDigest, setCopiedDigest] = useState<boolean>(false);
   const [hideDust, setHideDust] = useState<boolean>(false);
   const [sourcesOpen, setSourcesOpen] = useState<boolean>(false);
+  const [quarantineOpen, setQuarantineOpen] = useState<boolean>(false);
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
     if (!clean) return;
     setLoading(true);
     setError(null);
+    setQuarantineOpen(false);
     try {
       const res = await fetch(`/api/wallet/${encodeURIComponent(clean)}`);
       const json = await res.json();
@@ -114,12 +118,16 @@ export function WalletView({
       currency,
       report.fiatRates
     );
-    const line2 =
+    const baseLine2 =
       report.flaggedCount === 0
         ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
         : report.materialFlaggedCount === 0
           ? `${report.safeSharePct.toFixed(1)}% of your real portfolio value sits in verified safe assets. ${report.dustFlaggedCount} item(s) are harmless < ${dustThresholdStr} spam/airdrop dust — safe to ignore.`
           : `${report.materialFlaggedCount} token(s) worth ${flaggedFiatStr} show thin exit liquidity, spoofed names, or active creator authority${report.dustFlaggedCount > 0 ? ` (plus ${report.dustFlaggedCount} < ${dustThresholdStr} dust item(s))` : ""} — tap any row below to inspect.`;
+    const line2 =
+      report.quarantinedCount > 0
+        ? `${baseLine2} Also quarantined ${report.quarantinedCount} fake/unsellable phantom airdrop(s) (${formatCompactFiat(report.quarantinedPaperUsd, currency, report.fiatRates)} fake paper value excluded from your clean net worth).`
+        : baseLine2;
 
     const line3 =
       report.pnl &&
@@ -221,6 +229,20 @@ export function WalletView({
               }`}
             >
               Trader Wallet ($5.0M PnL)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddress(SPOOF_ETH_DEMO_WALLET);
+                void scanWallet(SPOOF_ETH_DEMO_WALLET);
+              }}
+              className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                address === SPOOF_ETH_DEMO_WALLET
+                  ? "border-amber-600 bg-amber-50 text-amber-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              Spoof $171M ETH
             </button>
           </div>
         </div>
@@ -536,6 +558,97 @@ export function WalletView({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Phantom Airdrop Quarantine Banner */}
+          {report.quarantinedCount > 0 && (
+            <div
+              data-testid="quarantine-banner"
+              className="rounded-3xl border border-amber-200 bg-amber-50/75 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-xl bg-amber-100 p-2 text-amber-700">
+                    <ShieldAlert className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-amber-950">
+                        Scam Airdrop Quarantined
+                      </h3>
+                      <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-900 tabular-nums">
+                        {report.quarantinedCount} hidden ·{" "}
+                        {formatCompactFiat(
+                          report.quarantinedPaperUsd,
+                          currency,
+                          report.fiatRates
+                        )}{" "}
+                        fake paper value
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-amber-900/90">
+                      ClearGecko detected unsellable phantom/spoof airdrops and excluded{" "}
+                      <strong>
+                        {formatFiatValue(
+                          report.quarantinedPaperUsd,
+                          currency,
+                          report.fiatRates
+                        )}
+                      </strong>{" "}
+                      from your net worth and Wallet Hygiene Score so wash-LP tricks do not
+                      distort your real cash-out NAV.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQuarantineOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100/60"
+                >
+                  {quarantineOpen ? "Hide Details" : "Inspect Quarantined"}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      quarantineOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {quarantineOpen && (
+                <div className="mt-3 divide-y divide-amber-200/70 rounded-2xl border border-amber-200/80 bg-white/90">
+                  {report.quarantinedHoldings.map((qh) => (
+                    <button
+                      key={qh.mint}
+                      type="button"
+                      onClick={() => onInspectToken(qh.mint)}
+                      className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-amber-50/50"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">
+                            {qh.name} ({qh.symbol})
+                          </span>
+                          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                            QUARANTINED
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-600">
+                          {qh.quarantineReason || qh.riskNote}
+                        </p>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className="text-xs font-bold text-slate-400 line-through">
+                          {formatFiatValue(qh.valueUsd, currency, report.fiatRates)}
+                        </div>
+                        <div className="text-[11px] font-semibold text-rose-700">
+                          {formatFiatValue(0, currency, report.fiatRates)} real exit
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               )}
             </div>

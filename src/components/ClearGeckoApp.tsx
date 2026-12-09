@@ -10,6 +10,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  Star,
   Wallet,
   X,
 } from "lucide-react";
@@ -23,6 +24,13 @@ import {
 } from "@/lib/constants";
 import { formatCompactFiat } from "@/lib/shield-score";
 import { isValidSolanaAddress } from "@/lib/solana";
+import {
+  buildWatchlistEntryFromReport,
+  loadWatchlist,
+  saveWatchlist,
+  toggleWatchlistItem,
+  type WatchlistItem,
+} from "@/lib/watchlist";
 import type {
   DiscoveryPoolItem,
   FiatCurrency,
@@ -99,13 +107,16 @@ export function ClearGeckoApp({
   const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
   const [tourOpen, setTourOpen] = useState<boolean>(false);
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(false);
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const latestReqRef = useRef<number>(0);
+  const suppressedDropdownQueryRef = useRef<string>("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       setAppOrigin(window.location.origin);
+      setWatchlist(loadWatchlist());
       try {
         if (window.localStorage.getItem("cleargecko_tour_seen") === "1") {
           setTourHintDismissed(true);
@@ -114,6 +125,25 @@ export function ClearGeckoApp({
         // ignore storage errors
       }
     }
+  }, []);
+
+  const handleToggleWatchlist = useCallback((targetReport: TokenShieldReport) => {
+    setWatchlist((prev) => {
+      const { next } = toggleWatchlistItem(
+        prev,
+        buildWatchlistEntryFromReport(targetReport)
+      );
+      saveWatchlist(next);
+      return next;
+    });
+  }, []);
+
+  const handleRemoveWatchlistMint = useCallback((mintToRemove: string) => {
+    setWatchlist((prev) => {
+      const next = prev.filter((item) => item.mint !== mintToRemove);
+      saveWatchlist(next);
+      return next;
+    });
   }, []);
 
   const dismissTourHint = () => {
@@ -173,6 +203,7 @@ export function ClearGeckoApp({
 
   // Debounced live CoinGecko search
   useEffect(() => {
+    let cancelled = false;
     const trimmed = query.trim();
     if (trimmed.length < 2 || isValidSolanaAddress(trimmed)) {
       setSearchResults([]);
@@ -180,24 +211,32 @@ export function ClearGeckoApp({
       setSearching(false);
       return;
     }
+    if (suppressedDropdownQueryRef.current === trimmed) {
+      return;
+    }
 
     const handle = setTimeout(async () => {
       setSearching(true);
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-        if (res.ok) {
+        if (!cancelled && res.ok) {
           const json = (await res.json()) as { results?: SearchResultItem[] };
-          setSearchResults(json.results || []);
-          setDropdownOpen(true);
+          if (!cancelled && suppressedDropdownQueryRef.current !== trimmed) {
+            setSearchResults(json.results || []);
+            setDropdownOpen(true);
+          }
         }
       } catch {
         // ignore transient search errors
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
     }, 280);
 
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [query]);
 
   // Close search dropdown on outside click
@@ -217,6 +256,7 @@ export function ClearGeckoApp({
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
+    suppressedDropdownQueryRef.current = trimmed;
     setDropdownOpen(false);
     setErrorMsg(null);
     if (!trimmed) {
@@ -479,6 +519,7 @@ export function ClearGeckoApp({
                       type="text"
                       value={query}
                       onChange={(e) => {
+                        suppressedDropdownQueryRef.current = "";
                         setQuery(e.target.value);
                         setSearchResults([]);
                         setErrorMsg(null);
@@ -493,6 +534,7 @@ export function ClearGeckoApp({
                       <button
                         type="button"
                         onClick={() => {
+                          suppressedDropdownQueryRef.current = "";
                           setQuery("");
                           setSearchResults([]);
                           setErrorMsg(null);
@@ -600,7 +642,10 @@ export function ClearGeckoApp({
                   <button
                     type="button"
                     aria-label="Dismiss search error"
-                    onClick={() => setErrorMsg(null)}
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setDropdownOpen(false);
+                    }}
                     className="rounded-full p-1 text-rose-600 hover:bg-rose-100"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -643,6 +688,61 @@ export function ClearGeckoApp({
                   );
                 })}
               </div>
+
+              {watchlist.length > 0 && (
+                <div
+                  data-testid="watchlist-bar"
+                  className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 sm:gap-2"
+                >
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                    <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                    Watchlist:
+                  </span>
+                  {watchlist.map((item) => {
+                    const isActive = report?.mint === item.mint;
+                    const badgeTone =
+                      item.verdictColor === "emerald"
+                        ? "text-emerald-700"
+                        : item.verdictColor === "amber"
+                          ? "text-amber-700"
+                          : "text-rose-700";
+                    return (
+                      <div
+                        key={item.mint}
+                        className={`inline-flex items-center rounded-full border text-xs font-semibold transition ${
+                          isActive
+                            ? "border-amber-400 bg-amber-50 text-slate-900"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery("");
+                            setSearchResults([]);
+                            setDropdownOpen(false);
+                            void loadTokenReport(item.mint);
+                          }}
+                          className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1.5"
+                        >
+                          <span className="max-w-[84px] truncate">{item.symbol}</span>
+                          <span className={`font-mono text-[10px] ${badgeTone}`}>
+                            {item.score}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.symbol} from watchlist`}
+                          onClick={() => handleRemoveWatchlistMint(item.mint)}
+                          className="mr-1 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
 
             {/* Report Content */}
@@ -670,6 +770,8 @@ export function ClearGeckoApp({
                   appOrigin={appOrigin}
                   connectedWallet={connectedWallet}
                   onConnectWallet={() => handleConnectWallet(false)}
+                  isWatchlisted={watchlist.some((w) => w.mint === report.mint)}
+                  onToggleWatchlist={() => handleToggleWatchlist(report)}
                 />
               </div>
             ) : null}
@@ -730,7 +832,7 @@ export function ClearGeckoApp({
             </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            ClearGecko v5.1 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+            ClearGecko v6.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
           </div>
         </div>
       </footer>

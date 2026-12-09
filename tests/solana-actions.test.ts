@@ -132,7 +132,7 @@ describe("Solana Actions v2 & Address Validation", () => {
   it("protects users with explicit confirmRisk=true action for HIGH_RUG_RISK tokens", () => {
     const payload = buildShieldActionGetPayload(
       makeReport("HIGH_RUG_RISK"),
-      "https://geckoshield.vercel.app"
+      "https://st-cleargecko.vercel.app"
     );
     expect(payload.title).toContain("WARNING HIGH RUG RISK");
     expect(payload.links.actions).toHaveLength(1);
