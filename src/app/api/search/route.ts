@@ -19,7 +19,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ results: [] }, { status: 200 });
     }
 
-    const results = await fetchCgSearchPools(q);
+    // Prevent upstream CoinGecko 408 timeouts on malformed hyphenated/punctuation junk queries
+    if (!isValidSolanaAddress(q) && q.length >= 14 && /[^a-zA-Z0-9\s.$]/.test(q)) {
+      return NextResponse.json({ results: [] }, { status: 200 });
+    }
+
+    let results: Awaited<ReturnType<typeof fetchCgSearchPools>> = [];
+    try {
+      results = await fetchCgSearchPools(q);
+    } catch {
+      results = [];
+    }
 
     // If user pasted an exact valid mint that wasn't returned by search/pools, expose direct mint fallback
     if (results.length === 0 && isValidSolanaAddress(q)) {

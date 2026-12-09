@@ -1,25 +1,25 @@
-# ClearGecko v8.0 — Know Before You Swap on Solana
+# ClearGecko v9.0 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Dual Light/Obsidian Dark Theme (`WCAG 2.1 AA`), MEV Safe-Slippage Guard (`30–300 bps`), Offline Transaction Instruction Intent Decoder, Full Token-2022 (`Pausable` / `ScaledUiAmount` / `TransferHook`) & LP Burn/Lock Parity, Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Quarantine, Address Poisoning Vanity Screen, 30D `$100` Counterfactual, and Guarded Solana Pay QR (`#FFFFFF` Quiet Zone).*
+> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Dual Light/Obsidian Dark Theme (`WCAG 2.1 AA`, `>= 44px` Mobile Tap Targets), MEV Safe-Slippage Guard (`30–300 bps`), Offline Transaction Instruction Intent Decoder, Full Token-2022 (`Pausable` / `ScaledUiAmount` / `TransferHook`) & LP Burn/Lock Parity, New-Launch `< 24h` Pool Safety Cap (`<= 64/100`), Single-Source Shield/Blink/Pay/OHLCV Parity (`INV-13..INV-16`), Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Quarantine, Address Poisoning Vanity Screen, 30D `$100` Counterfactual, and Guarded Solana Pay QR (`#FFFFFF` Quiet Zone).*
 
-![ClearGecko v8.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v9.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v8.0`)
+## Architecture & Engineering Spec Docs (`ClearGecko v9.0`)
 
 | Spec Document | Purpose |
 |---|---|
 | [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
-| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Pluggable `CacheStore` & Invariants `INV-01..INV-12` |
-| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Calm 4-Zone Disclosure Contract, Semantic Light/Dark Tokens (`anti-FOUC`), QR White Quiet Zone & Mobile `390px` Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math (`0` added `v8.0` calls), Deep Health Checks (`/api/health?mode=deep`) & Failure Playbook |
-| [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | 5-Slice Spec-Driven Refactor Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
+| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Pluggable `CacheStore` & Invariants `INV-01..INV-16` |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Calm 4-Zone Disclosure Contract, Semantic Light/Dark Tokens (`anti-FOUC`), QR White Quiet Zone & Mobile `>= 44px` Touch Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, Deep Health Checks (`/api/health?mode=deep`, `version: 9.0.0`, `commitSha`) & Failure Playbook |
+| [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
 
@@ -29,7 +29,7 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 
 **ClearGecko** answers **"Is this safe to buy — and how much real cash do I hold back if I exit right now?"** in **under 2 seconds**:
 
-- **Wise-Style Pre-Swap Verdict + Hard Exit-Liquidity Gates:** Scores **0–100** (`SAFE TO SWAP` 75–100 · `PROCEED WITH CAUTION` 45–74 · `HIGH RUG RISK` 0–44) across 6 transparent pillars, while hard-capping un-exitable liquidity collapses (`<= 28/100`), extreme insider concentration (`top 10 > 90%`, `<= 30/100`), active freeze authorities (`<= 30/100`), honeypots (`<= 15/100`), and Unicode homoglyph ticker spoofs (`<= 20/100`).
+- **Wise-Style Pre-Swap Verdict + Transparent Hard Safety Caps:** Scores **0–100** (`SAFE TO SWAP` 75–100 · `PROCEED WITH CAUTION` 45–74 · `HIGH RUG RISK` 0–44) across 6 transparent pillars, while hard-capping and explicitly displaying `Raw -> Capped` reasoning for un-exitable collapses (`<= 28/100`), extreme concentration / active freeze (`<= 30/100`), unregulated Permanent Delegate / Transfer Hook or `< $5,000` liquidity (`<= 35/100`), honeypots (`<= 15/100`), lookalike ticker spoofs (`<= 20/100`), active unregulated mint (`<= 55/100`), newly launched `< 24h` DEX pools (`<= 64/100` — never `SAFE TO SWAP`), and `< 72h` young pools (`<= 72/100`), plus `> 25%` CoinGecko vs live DEX Price Divergence warnings.
 - **Tokenized Stock Market Session Intelligence (`NVDAx`, `TSLAx`, `SPYx`):** Recognizes regulated RWA Token-2022 assets without false red flags AND displays real-time **US Eastern Time (`NYSE / Nasdaq`)** regular, extended, or weekend-closed session status before swaps.
 - **1-Tap `Listen (ELI5)` Audio Briefing + `@floating-ui/react` Portal Tooltips + 5-Step `driver.js` Spotlight Tour:** Accessible plain-English help with zero crypto jargon.
 
@@ -97,8 +97,8 @@ All CoinGecko Analyst API requests execute **exclusively on the server** (`src/a
    - Simulates `$50 / $250 / $1,000` slippage AND executes live **Buy (`USDC → Token`) + Sell (`Token → USDC`) round-trip exit checks** via `https://lite-api.jup.ag/swap/v1/quote`.
    - Values top wallet holdings via live sell quotes (`Token → USDC`) to calculate true **Instant Cash-Out** vs CoinGecko paper value.
    - Verifies USDC settlement liquidity for Solana Pay QR AND builds unsigned Solana `swapTransaction` payloads (`https://lite-api.jup.ag/swap/v1/swap`) with route, worst-case min receive, and network fee metadata.
-3. **Solana Actions & Blinks v2 (`src/app/actions.json/route.ts`, `src/app/api/actions/shield/[mint]/route.ts`):**
-   - Serves `/actions.json` and `GET / POST / OPTIONS /api/actions/shield/[mint]` with CORS + `X-Action-Version: 2.1.3` + `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`.
+3. **Solana Actions & Blinks v2 (`src/app/actions.json/route.ts`, `src/app/.well-known/actions.json/route.ts`, `src/app/api/actions/shield/[mint]/route.ts`):**
+   - Serves `/actions.json`, `/.well-known/actions.json`, and `GET / POST / OPTIONS /api/actions/shield/[mint]` with CORS + `X-Action-Version: 2.1.3` + `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`, using the exact same Shield & authority state as the Web UI.
    - Blocks `HIGH RUG RISK` swaps (`403`) unless explicitly overridden (`?confirmRisk=true`).
 4. **Guarded Solana Pay & Wallet Connect (`src/features/pay/PayView.tsx`, `src/hooks/useWalletSession.ts`):**
    - Generates guarded `solana:` Pay URIs & QRs after passing settlement, typo, and creator safety checks + Phantom/Solflare wallet integration.
@@ -132,7 +132,7 @@ Edit `.env.local` (never commit `.env.local` to git):
 COINGECKO_API_KEY=your_coingecko_key_here
 COINGECKO_API_TIER=pro
 SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-NEXT_PUBLIC_APP_URL=https://st-cleargecko.vercel.app
+NEXT_PUBLIC_APP_URL=http://localhost:3001
 ```
 
 ### 2. Run Development Server (Port `3001`)
@@ -143,7 +143,7 @@ npm run dev
 
 ### 3. Run Architecture Gate, Automated Tests & Production Build
 ```bash
-# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 42 Vitest unit tests)
+# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 46 Vitest unit tests)
 npm run check:arch
 
 # Next.js Production build

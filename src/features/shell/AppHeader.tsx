@@ -31,14 +31,14 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:gap-3 sm:px-6 sm:py-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-xs sm:h-9 sm:w-9">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-3 py-1.5 sm:gap-3 sm:px-6 sm:py-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-xs sm:h-9 sm:w-9">
             <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+              <span className="text-[13px] font-bold tracking-tight text-slate-900 sm:text-base">
                 ClearGecko
               </span>
               <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-block">
@@ -86,12 +86,12 @@ export function AppHeader({
           </button>
         </nav>
 
-        <div className="order-2 flex items-center gap-1.5 sm:order-3 sm:gap-2">
+        <div className="order-2 flex items-center gap-1 sm:order-3 sm:gap-2">
           <ThemeToggle />
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:min-h-0 sm:min-w-0"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:min-h-0 sm:min-w-0 sm:px-2.5"
             title="Open 20-second beginner guide"
           >
             <Compass className="h-3.5 w-3.5 text-emerald-600" />
@@ -102,7 +102,7 @@ export function AppHeader({
             aria-label="Display currency"
             value={currency}
             onChange={(e) => onCurrencyChange(e.target.value as FiatCurrency)}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 sm:min-h-0 sm:px-2.5"
+            className="min-h-[44px] w-[72px] rounded-xl border border-slate-200 bg-white px-1.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none hover:border-slate-300 sm:min-h-0 sm:w-auto sm:px-2.5 sm:text-xs"
           >
             {Object.entries(FIAT_CONFIG).map(([code, cfg]) => (
               <option key={code} value={code}>
@@ -115,7 +115,7 @@ export function AppHeader({
             <button
               type="button"
               onClick={onConnectWallet}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:min-h-0 sm:min-w-0 sm:px-3"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-2 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:min-h-0 sm:min-w-0 sm:px-3"
             >
               <Wallet className="h-3.5 w-3.5 text-emerald-400" />
               <span className="hidden sm:inline">

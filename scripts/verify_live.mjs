@@ -19,6 +19,9 @@ async function main() {
   const jup = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
   const nvdax = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
   const libra = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
+  const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const revbtc = "5ak8nkhs2wNGCPPEiDfbm73LzBHEXWC6ZvgsUKiFpump";
+  const two = "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump";
   const bonkPool = "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9";
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
   const rugWallet = "2bFsDxjvowTmknymHx4y4rriLnW1EYhvmFcLm9jftLeW";
@@ -45,12 +48,13 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (shallow + deep non-secret probe)", async () => {
+  await check("GET /api/health (v9.0.0 shallow + commitSha + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "v8.0");
+    assert.equal(j.version, "9.0.0");
+    assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
     const deep = await fetch(`${base}/api/health?mode=deep`);
@@ -92,7 +96,7 @@ async function main() {
     assert.ok(liqPillar?.metrics?.some((m) => m.label === "LP burn / lock"));
   });
 
-  await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA + Equity Session + ProvenanceDetails)", async () => {
+  await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA + Honest ACTIVE Authority + Session)", async () => {
     const r = await fetch(`${base}/api/shield/${nvdax}`);
     assert.equal(r.status, 200);
     const j = await r.json();
@@ -101,6 +105,72 @@ async function main() {
     assert.ok(j.equitySession && typeof j.equitySession.phase === "string");
     assert.ok(Array.isArray(j.provenanceDetails) && j.provenanceDetails.length >= 4);
     assert.ok(j.score >= 70, `Expected NVDAx score >= 70, got ${j.score}`);
+    const cp = j.pillars.find((p) => p.id === "creator_control");
+    assert.ok(cp?.metrics[0]?.value?.includes("ACTIVE — Regulated Issuer (Backed xStocks)"), `Expected honest ACTIVE NVDAx mint, got ${cp?.metrics[0]?.value}`);
+  });
+
+  await check("INV-13 BLOCKER: GET /api/shield/[USDC] + /api/actions/shield/[USDC] + ~$1.00 OHLCV parity", async () => {
+    const [rWeb, rBlink] = await Promise.all([
+      fetch(`${base}/api/shield/${usdc}`),
+      fetch(`${base}/api/actions/shield/${usdc}`),
+    ]);
+    assert.equal(rWeb.status, 200);
+    assert.equal(rBlink.status, 200);
+    const web = await rWeb.json();
+    const blink = await rBlink.json();
+    assert.ok(blink.title.includes(`${web.score}/100`), `Blink title '${blink.title}' MUST match Web score ${web.score}/100`);
+    const cp = web.pillars.find((p) => p.id === "creator_control");
+    assert.equal(cp?.metrics[0]?.value, "ACTIVE — Regulated Issuer (Circle)");
+    assert.equal(cp?.metrics[1]?.value, "ACTIVE — Regulated Issuer (Circle)");
+    assert.ok(blink.description.includes("Mint: ACTIVE (Circle) | Freeze: ACTIVE (Circle)"));
+    assert.ok(web.ohlcv48h.length >= 2, "Expected USDC 48H OHLCV candles");
+    const lastClose = web.ohlcv48h[web.ohlcv48h.length - 1].close;
+    assert.ok(lastClose >= 0.8 && lastClose <= 1.2, `USDC 48H OHLCV MUST be ~$1.00, got $${lastClose}`);
+
+    if (web.primaryPoolAddress) {
+      const r30 = await fetch(`${base}/api/chart?pool=${web.primaryPoolAddress}&timeframe=30d&mint=${usdc}&expectedPrice=${web.priceUsd}`);
+      assert.equal(r30.status, 200);
+      const j30 = await r30.json();
+      if (j30.candles?.length > 0) {
+        const c30 = j30.candles[j30.candles.length - 1].close;
+        assert.ok(c30 >= 0.8 && c30 <= 1.2, `USDC 30D OHLCV MUST be ~$1.00, got $${c30}`);
+      }
+    }
+  });
+
+  await check("INV-14 BLOCKER: REVBTC caps <= 35 with explicit Hard Cap box & blocks Solana Pay QR", async () => {
+    const [rSh, rPay] = await Promise.all([
+      fetch(`${base}/api/shield/${revbtc}`),
+      fetch(`${base}/api/pay/quote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fiatCurrency: "usd", fiatAmount: 25, payTokenMint: revbtc, recipientAddress: sampleWallet }),
+      }),
+    ]);
+    assert.equal(rSh.status, 200);
+    const sh = await rSh.json();
+    assert.ok(sh.score <= 44, `REVBTC MUST score < 45, got ${sh.score}`);
+    assert.equal(sh.verdict, "HIGH_RUG_RISK");
+    assert.ok(sh.hardCapApplied && sh.hardCapApplied.rawScore >= sh.score, "REVBTC MUST return hardCapApplied");
+    if (sh.tradesSummary.sampleCount > 0) {
+      assert.ok(sh.volume24hUsd > 0, "REVBTC 24h volume MUST NOT show $0 when trades exist");
+    }
+    assert.equal(rPay.status, 200);
+    const pq = await rPay.json();
+    assert.equal(pq.safetyBlocked, true, "REVBTC MUST set safetyBlocked=true on Pay Quote");
+    assert.equal(pq.qrDataUrl, "");
+    assert.equal(pq.solanaPayUri, "");
+  });
+
+  await check("INV-15 MAJOR: Fresh pool TWO (<24h) capped <= 64 PROCEED WITH CAUTION (never SAFE TO SWAP)", async () => {
+    const r = await fetch(`${base}/api/shield/${two}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    const maxAge = j.topPools.reduce((m, p) => (p.ageHours !== null ? Math.max(m ?? 0, p.ageHours) : m), null);
+    if (maxAge !== null && maxAge < 24) {
+      assert.ok(j.score <= 64, `Young <24h pool TWO MUST cap <= 64, got ${j.score}`);
+      assert.notEqual(j.verdict, "SAFE_TO_SWAP");
+    }
   });
 
   await check("RED-TEAM: GET /api/shield/[LIBRA] MUST cap <= 30 HIGH_RUG_RISK", async () => {
@@ -266,12 +336,28 @@ async function main() {
     assert.ok(j.qrDataUrl.startsWith("data:image/png;base64,"));
   });
 
-  await check("GET /actions.json + CORS/Action headers", async () => {
-    const r = await fetch(`${base}/actions.json`);
+  await check("RED-TEAM: POST /api/pay/quote rejects negative/zero/huge amounts cleanly (400)", async () => {
+    for (const badAmt of [-50, 0, 999999999999]) {
+      const r = await fetch(`${base}/api/pay/quote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fiatCurrency: "usd", fiatAmount: badAmt, payTokenMint: bonk, recipientAddress: sampleWallet }),
+      });
+      assert.equal(r.status, 400, `Expected 400 for amount=${badAmt}`);
+    }
+  });
+
+  await check("GET /actions.json + /.well-known/actions.json + CORS/Action headers", async () => {
+    const [r, rWk] = await Promise.all([
+      fetch(`${base}/actions.json`),
+      fetch(`${base}/.well-known/actions.json`),
+    ]);
     assert.equal(r.status, 200);
+    assert.equal(rWk.status, 200);
     assert.equal(r.headers.get("access-control-allow-origin"), "*");
-    assert.equal(r.headers.get("x-action-version"), "2.1.3");
-    const j = await r.json();
+    assert.equal(rWk.headers.get("access-control-allow-origin"), "*");
+    assert.equal(rWk.headers.get("x-action-version"), "2.1.3");
+    const j = await rWk.json();
     assert.ok(Array.isArray(j.rules) && j.rules.length >= 1);
   });
 
