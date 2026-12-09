@@ -1,5 +1,6 @@
 # GeckoShield — Know Before You Swap on Solana
 
+> **Live Demo:** https://st-geckoshield.vercel.app  
 > **Built from scratch (December 2026)** for **Long Tail: Consumer Apps with CoinGecko Data**  
 > *Instant Pre-Swap Rug Shield, Plain-English Risk Verdict, Multi-Currency Solana Pay QR & 1-Tap Solana Blink for 51M+ Solana Tokens.*
 
