@@ -13,7 +13,7 @@ function resolveOrigin(req: Request): string {
   const fwdProto = req.headers.get("x-forwarded-proto") || "https";
   if (fwdHost) return `${fwdProto}://${fwdHost}`;
   if (url.origin && url.origin !== "null") return url.origin;
-  return process.env.NEXT_PUBLIC_APP_URL || "https://st-geckoshield.vercel.app";
+  return process.env.NEXT_PUBLIC_APP_URL || "https://st-cleargecko.vercel.app";
 }
 
 export async function OPTIONS() {

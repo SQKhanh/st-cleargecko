@@ -1,5 +1,6 @@
 # ClearGecko v2.0 — Know Before You Swap on Solana
 
+> **Live Demo:** https://st-cleargecko.vercel.app  
 > **Built from scratch (December 2026)** for **Long Tail: Consumer Apps with CoinGecko Data**  
 > *Instant Pre-Swap Rug Check, Beginner Guided Tour & Plain-English Tooltips, Live Buy→Exit Round-Trip Simulator, Spoof & Tokenized Stock Protection, Multi-Currency Solana Pay QR & 1-Tap Solana Blinks.*
 
@@ -27,9 +28,9 @@ Crypto beginners lose money every day to tokens with active freeze/mint authorit
 - Automatically locks the swap action behind an explicit risk acknowledgement checkbox on `HIGH RUG RISK` tokens.
 
 <p align="center">
-  <img src="docs/screenshots/01-shield-check-desktop.png" alt="GeckoShield Safe Verdict (BONK)" width="42%" />
-  <img src="docs/screenshots/05-risk-warning-shield.png" alt="GeckoShield High Rug Risk Detection" width="42%" />
-  <img src="docs/screenshots/04-shield-check-mobile.png" alt="GeckoShield Mobile Responsive View" width="14%" />
+  <img src="docs/screenshots/01-shield-check-desktop.png" alt="ClearGecko Safe Verdict (BONK)" width="42%" />
+  <img src="docs/screenshots/05-risk-warning-shield.png" alt="ClearGecko High Rug Risk Detection" width="42%" />
+  <img src="docs/screenshots/04-shield-check-mobile.png" alt="ClearGecko Mobile Responsive View" width="14%" />
 </p>
 
 ### 2. Interactive Buy→Exit Round-Trip Simulator, Multi-Timeframe Chart & Side-by-Side Compare
