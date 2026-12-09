@@ -332,9 +332,10 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(out.plainEnglishBullets[0]).toMatch(/Exit|No clean|Extreme/i);
   });
 
-  it("formats currency-consistent compact & signed fiat values across VND and EUR", () => {
+  it("formats currency-consistent compact & signed fiat values across VND and EUR (including T ₫ trillions)", () => {
     expect(formatSignedCompactFiat(5_036_306, "vnd", rates)).toBe("+125.91B ₫");
     expect(formatSignedCompactFiat(-3_510_461, "vnd", rates)).toBe("-87.76B ₫");
+    expect(formatCompactFiat(171_056_254, "vnd", rates)).toBe("4.28T ₫");
     expect(formatCompactFiat(1_000_000, "eur", rates)).toBe("€900.0K");
     expect(formatCompactFiat(5.51, "vnd", rates)).toBe("137,750 ₫");
   });

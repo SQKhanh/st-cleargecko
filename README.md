@@ -1,12 +1,12 @@
-# ClearGecko v6.0 — Know Before You Swap on Solana
+# ClearGecko v6.1 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Anti-Spoof $171M Phantom Airdrop Quarantine, Hard Safety Gates Blocking Dead/Un-Exitables, Tokenized Stock US Market Session Notice, 30-Day Holder Momentum, Dynamic Live OpenGraph Cards & Safety Receipt PNG, Personal Watchlist, Wallet Realized/Unrealized PnL in Local Fiat, Pre-Sign Swap Tx Preview, and Guarded Solana Pay QR.*
+> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Anti-Spoof $171M Phantom Airdrop Quarantine, Hard Safety Gates Blocking Dead/Un-Exitables, Tokenized Stock US Market Session Notice, 30-Day Holder Momentum, Dynamic Live OpenGraph Cards & Safety Receipt PNG, Personal Live-Price Watchlist, Wallet Realized/Unrealized PnL in Local Fiat (including `T ₫` Trillions), Pre-Sign Swap Tx Preview, and Guarded Solana Pay QR.*
 
-![ClearGecko v6.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v6.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
@@ -29,7 +29,7 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 ### 1. Pre-Sign Swap Preview Modal, Dynamic OpenGraph & Safety Receipt PNG
 - **Swap Safely (`SwapPreviewModal`):** Displays a read-only `$0.00` fee receipt (`You Pay` → `Estimated Receive` → `Instant Cash-Out Back` → `Best DEX Route`) and builds a verifiable unsigned Jupiter Solana transaction via `POST /api/actions/shield/[mint]` (supporting both connected wallets and dry-run preview inspection with route, worst-case min receive, and network fee).
 - **Dynamic Live OpenGraph Previews (`/opengraph-image` & `/shield/[mint]/opengraph-image`) + `Save Receipt PNG`:** Server-rendered `1200×630` CoinGecko-backed preview cards for every shared `/shield/[mint]` link plus 1-tap Wise-style Safety Receipt PNG downloads (`$250 Cash-Out`, Mint/Freeze locks, Pool Liquidity, Top 10 Holders).
-- **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting saved tokens locally in `localStorage` across mobile & desktop without sign-in.
+- **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting saved tokens locally in `localStorage` with live fiat price & 24h `%` change indicator across mobile & desktop without sign-in.
 - **30-Day Holder Momentum (`HolderTrendCard`):** Plots 30-day wallet growth (`/holders_chart`) with honest Y-axis bounds and date lows/peaks.
 - **Verify Live Sources:** Opens an HTTP & latency receipt (`200 OK`, `ms` timing, cache age, Solscan/GeckoTerminal verification links).
 

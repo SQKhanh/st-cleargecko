@@ -1,4 +1,4 @@
-# ClearGecko v6.0 — Video Demo Scripts & Social Launch Kit
+# ClearGecko v6.1 — Video Demo Scripts & Social Launch Kit
 
 ---
 
@@ -8,9 +8,9 @@
 **Setup Before Recording:** Open live deployment URL (`https://st-cleargecko.vercel.app` or `http://localhost:3001`) at `1440×900`.
 
 ### 0:00 – 0:30 | Hook, 2-Second Verdict, Watchlist & Pre-Sign Swap Preview (`BONK`)
-- **Visual:** Land on **ClearGecko v6.0**. `BONK` loads immediately with **`SAFE TO SWAP`**, localized **`$250 Cash-Out`**, `30-Day Holder Momentum` curve, and **`Listen (ELI5)`**. Tap **`Watch`** (appears in Personal Watchlist) and **`Save Receipt PNG`** (Wise-style safety receipt), then click **`Swap Safely`** -> click **`Build Blink Swap Tx`** -> show the verified Solana Transaction receipt (`Worst-Case Min Receive`, `ClearGecko fee $0.00`).
+- **Visual:** Land on **ClearGecko v6.1**. `BONK` loads immediately with **`SAFE TO SWAP`**, localized **`$250 Cash-Out`**, `30-Day Holder Momentum` curve, and **`Listen (ELI5)`**. Tap **`Watch`** (appears in Personal Watchlist with live price & 24h `%`) and **`Save Receipt PNG`** (Wise-style safety receipt), then click **`Swap Safely`** -> click **`Build Blink Swap Tx`** -> show the verified Solana Transaction receipt (`Worst-Case Min Receive`, `ClearGecko fee $0.00`).
 - **Voiceover:**
-  > *"Most Solana tools bury newcomers in raw mint flags and still fail the Wise/Stripe consumer question: if I swap $250 now, how much cash can I actually pull back out? **ClearGecko v6.0** gives a calm plain-English verdict in 2 seconds, saves shareable Safety Receipts & Watchlist tokens with zero login, and builds a read-only $0-fee swap preview powered by CoinGecko Analyst API and Jupiter."*
+  > *"Most Solana tools bury newcomers in raw mint flags and still fail the Wise/Stripe consumer question: if I swap $250 now, how much cash can I actually pull back out? **ClearGecko v6.1** gives a calm plain-English verdict in 2 seconds, saves shareable Safety Receipts & live-price Watchlist tokens with zero login, and builds a read-only $0-fee swap preview powered by CoinGecko Analyst API and Jupiter."*
 
 ### 0:30 – 1:15 | Hard Safety Gates Against Dead Rugs (`LIBRA`) & Guarded Solana Pay
 - **Visual:**
@@ -41,9 +41,9 @@
 **Thời lượng mục tiêu:** `1:45 – 1:55` (dưới 2 phút)
 
 ### 0:00 – 0:30 | Khởi đầu kiểu Wise, Watchlist, Receipt PNG & Hóa đơn Trước Ký (`BONK`)
-- **Hình ảnh:** Mở **ClearGecko v6.0** tải sẵn `BONK`, bấm **`Watch`** lưu vào Watchlist, **`Save Receipt PNG`** tải biên lai an toàn, bấm **`Listen (ELI5)`**, mở **`Swap Safely`** -> bấm **`Build Blink Swap Tx`** hiện rõ **`Worst-Case Min Receive`** và **`ClearGecko fee $0.00`**.
+- **Hình ảnh:** Mở **ClearGecko v6.1** tải sẵn `BONK`, bấm **`Watch`** lưu vào Watchlist (hiển thị giá live & biến động 24h `%`), **`Save Receipt PNG`** tải biên lai an toàn, bấm **`Listen (ELI5)`**, mở **`Swap Safely`** -> bấm **`Build Blink Swap Tx`** hiện rõ **`Worst-Case Min Receive`** và **`ClearGecko fee $0.00`**.
 - **Lời thoại:**
-  > *"Người mới trên Solana không thiếu công cụ soi flag — họ thiếu một lớp bảo vệ kiểu Wise/Stripe cho biết rõ bỏ $250 vào thì rút ra được bao nhiêu tiền thật. Đây là **ClearGecko v6.0**: tóm tắt tiếng người, lưu Watchlist không cần đăng nhập, xuất biên lai an toàn PNG và dựng trước giao dịch Jupiter không phụ phí trước khi ký."*
+  > *"Người mới trên Solana không thiếu công cụ soi flag — họ thiếu một lớp bảo vệ kiểu Wise/Stripe cho biết rõ bỏ $250 vào thì rút ra được bao nhiêu tiền thật. Đây là **ClearGecko v6.1**: tóm tắt tiếng người, lưu Watchlist giá sống không cần đăng nhập, xuất biên lai an toàn PNG và dựng trước giao dịch Jupiter không phụ phí trước khi ký."*
 
 ### 0:30 – 1:10 | Khiên Cứng Diệt Bẫy `LIBRA`, Chặn QR Thanh Toán & Cổ Phiếu `NVDAx`
 - **Hình ảnh:** Dán mint `LIBRA` -> chấm **`28/100 HIGH RUG RISK`**, khóa Swap; bấm **`Use in Solana Pay`** -> **`Solana Pay Blocked`** (cấm tạo QR, bấm 1 chạm đổi sang `BONK` thanh toán **`500,000 VND`**); chuyển nhanh sang **`NVDAx`** chỉ hộp trạng thái giờ mở cửa sàn Mỹ (`NYSE/Nasdaq`).

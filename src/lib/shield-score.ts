@@ -156,6 +156,9 @@ export function formatCompactFiat(
   const abs = Math.abs(converted);
 
   if (currency === "vnd") {
+    if (abs >= 1_000_000_000_000) {
+      return `${sign}${(abs / 1_000_000_000_000).toFixed(2)}T ₫`;
+    }
     if (abs >= 1_000_000_000) {
       return `${sign}${(abs / 1_000_000_000).toFixed(2)}B ₫`;
     }

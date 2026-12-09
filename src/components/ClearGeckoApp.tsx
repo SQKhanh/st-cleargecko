@@ -22,7 +22,7 @@ import {
   NVDAX_MINT,
   WIF_MINT,
 } from "@/lib/constants";
-import { formatCompactFiat } from "@/lib/shield-score";
+import { formatCompactFiat, formatFiatValue } from "@/lib/shield-score";
 import { isValidSolanaAddress } from "@/lib/solana";
 import {
   buildWatchlistEntryFromReport,
@@ -72,6 +72,16 @@ const FALLBACK_PRESETS: PresetItem[] = [
   { id: "trending", label: "Trending #1", tag: "Trending", mint: BONK_MINT },
   { id: "new_pool", label: "New Pool", tag: "Rug Test", mint: WIF_MINT },
 ];
+
+const FALLBACK_FIAT_RATES: Record<FiatCurrency, number> = {
+  usd: 1,
+  vnd: 25950,
+  eur: 0.92,
+  gbp: 0.77,
+  cad: 1.43,
+  aud: 1.52,
+  php: 64.2,
+};
 
 export function ClearGeckoApp({
   initialReport,
@@ -137,6 +147,28 @@ export function ClearGeckoApp({
       return next;
     });
   }, []);
+
+  // Keep watched tokens synced with latest live CoinGecko spot, 24h delta & score
+  useEffect(() => {
+    if (!report) return;
+    setWatchlist((prev) => {
+      const idx = prev.findIndex((item) => item.mint === report.mint);
+      if (idx === -1) return prev;
+      const cur = prev[idx];
+      if (
+        cur.priceUsd === report.priceUsd &&
+        cur.priceChange24hPct === report.priceChange24hPct &&
+        cur.score === report.score &&
+        cur.verdictColor === report.verdictColor
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      next[idx] = buildWatchlistEntryFromReport(report);
+      saveWatchlist(next);
+      return next;
+    });
+  }, [report]);
 
   const handleRemoveWatchlistMint = useCallback((mintToRemove: string) => {
     setWatchlist((prev) => {
@@ -600,15 +632,7 @@ export function ClearGeckoApp({
                               ? `Liq ${formatCompactFiat(
                                   item.reserveUsd,
                                   currency,
-                                  report?.fiatRates ?? {
-                                    usd: 1,
-                                    vnd: 25950,
-                                    eur: 0.92,
-                                    gbp: 0.77,
-                                    cad: 1.43,
-                                    aud: 1.52,
-                                    php: 64.2,
-                                  }
+                                  report?.fiatRates ?? FALLBACK_FIAT_RATES
                                 )}`
                               : "Direct Mint"}
                           </div>
@@ -706,10 +730,25 @@ export function ClearGeckoApp({
                         : item.verdictColor === "amber"
                           ? "text-amber-700"
                           : "text-rose-700";
+                    const activeRates = report?.fiatRates ?? FALLBACK_FIAT_RATES;
+                    const priceText = formatFiatValue(
+                      item.priceUsd,
+                      currency,
+                      activeRates
+                    );
+                    const pct = item.priceChange24hPct;
+                    const pctText =
+                      pct !== null && Number.isFinite(pct)
+                        ? `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`
+                        : null;
+                    const pctTone =
+                      pct !== null && pct >= 0
+                        ? "text-emerald-600"
+                        : "text-rose-600";
                     return (
                       <div
                         key={item.mint}
-                        className={`inline-flex items-center rounded-full border text-xs font-semibold transition ${
+                        className={`inline-flex max-w-full items-center rounded-full border text-xs font-semibold transition ${
                           isActive
                             ? "border-amber-400 bg-amber-50 text-slate-900"
                             : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
@@ -723,12 +762,20 @@ export function ClearGeckoApp({
                             setDropdownOpen(false);
                             void loadTokenReport(item.mint);
                           }}
-                          className="inline-flex items-center gap-1.5 py-1 pl-2.5 pr-1.5"
+                          className="inline-flex min-w-0 items-center gap-1.5 py-1 pl-2.5 pr-1.5"
                         >
-                          <span className="max-w-[84px] truncate">{item.symbol}</span>
+                          <span className="max-w-[72px] truncate">{item.symbol}</span>
                           <span className={`font-mono text-[10px] ${badgeTone}`}>
                             {item.score}
                           </span>
+                          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                            {priceText}
+                          </span>
+                          {pctText && (
+                            <span className={`text-[10px] font-semibold tabular-nums ${pctTone}`}>
+                              {pctText}
+                            </span>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -832,7 +879,7 @@ export function ClearGeckoApp({
             </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            ClearGecko v6.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+            ClearGecko v6.1 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
           </div>
         </div>
       </footer>

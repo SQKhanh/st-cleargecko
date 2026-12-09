@@ -108,7 +108,13 @@ export function WalletView({
     if (!report) return [];
     const paperStr = formatFiatValue(report.totalValueUsd, currency, report.fiatRates);
     const cashOutStr = formatFiatValue(report.realCashOutUsd, currency, report.fiatRates);
-    const usdNote = currency !== "usd" ? ` ($${report.totalValueUsd.toFixed(2)} USD)` : "";
+    const usdNote =
+      currency !== "usd"
+        ? ` ($${report.totalValueUsd.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} USD)`
+        : "";
 
     const line1 = `Your wallet holds ${report.holdingsCount} assets across SPL/Token-2022 + SOL worth ${paperStr}${usdNote}; live Jupiter quotes show ${cashOutStr} instant cash-out (${report.liquidityHaircutPct.toFixed(1)}% liquidity haircut).`;
 
@@ -447,7 +453,7 @@ export function WalletView({
                     }}
                     className="font-semibold text-emerald-700 underline underline-offset-2"
                   >
-                    Trader Wallet ($5.0M PnL)
+                    Inspect Trader Wallet
                   </button>{" "}
                   or{" "}
                   <button
@@ -458,7 +464,7 @@ export function WalletView({
                     }}
                     className="font-semibold text-rose-700 underline underline-offset-2"
                   >
-                    Rug Haircut Test
+                    Inspect Rug Haircut Test
                   </button>{" "}
                   to inspect multi-token PnL &amp; exit liquidity haircuts.
                 </p>
