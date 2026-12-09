@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { getCacheSnapshot } from "./cache";
 import {
   fetchCgBatchTokenPrices,
   fetchCgCoinProfile,
@@ -28,8 +29,10 @@ import {
   simulateRoundTripTrade,
 } from "./jupiter";
 import {
+  checkUsEquitySession,
   computePayTokenQuantity,
   computeShieldScore,
+  detectSpoofSymbol,
   formatCompactUsd,
 } from "./shield-score";
 import {
@@ -40,10 +43,32 @@ import {
 import type {
   FiatCurrency,
   PayQuoteResult,
+  ProvenanceItem,
   TokenShieldReport,
   WalletHoldingRisk,
   WalletSafetyReport,
 } from "./types";
+
+function buildProvenanceEntry(
+  cacheKey: string,
+  provider: ProvenanceItem["provider"],
+  label: string,
+  endpoint: string,
+  outerCacheHit: boolean,
+  verifyUrl?: string
+): ProvenanceItem {
+  const snap = getCacheSnapshot(cacheKey);
+  return {
+    provider,
+    label,
+    endpoint,
+    httpStatus: snap.httpStatus,
+    latencyMs: snap.latencyMs,
+    cacheHit: outerCacheHit || snap.ageSeconds > 2,
+    ageSeconds: snap.ageSeconds,
+    verifyUrl,
+  };
+}
 
 export async function buildTokenShieldReport(mintInput: string): Promise<TokenShieldReport> {
   const mint = mintInput.trim();
@@ -147,9 +172,73 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     pools,
     trades,
     slippageTiers,
+    roundTrip250,
   });
 
   const priceChange24hPct = pools[0]?.priceChange24hPct ?? null;
+  const equitySession = scoring.assetBadge?.includes("Tokenized Stock")
+    ? checkUsEquitySession()
+    : null;
+  const encodedMint = encodeURIComponent(mint);
+  const solscanUrl = `https://solscan.io/token/${mint}`;
+  const gtUrl = primaryPoolAddress
+    ? `https://www.geckoterminal.com/solana/pools/${primaryPoolAddress}`
+    : `https://www.geckoterminal.com/solana/tokens/${mint}`;
+
+  const provenanceDetails: ProvenanceItem[] = [
+    buildProvenanceEntry(
+      `cg:/onchain/networks/solana/tokens/${encodedMint}?include=top_pools`,
+      "CoinGecko",
+      "Token Overview & Pools",
+      `/onchain/networks/solana/tokens/${mint.slice(0, 6)}..`,
+      overviewRes.cacheHit,
+      gtUrl
+    ),
+    buildProvenanceEntry(
+      `cg:/onchain/networks/solana/tokens/${encodedMint}/info`,
+      "CoinGecko",
+      "Security & Social Info",
+      `/onchain/networks/solana/tokens/${mint.slice(0, 6)}../info`,
+      overviewRes.cacheHit,
+      gtUrl
+    ),
+    buildProvenanceEntry(
+      `cg:/onchain/networks/solana/tokens/${encodedMint}/holders_chart?days=30`,
+      "CoinGecko",
+      "30D Holder Momentum",
+      `/onchain/networks/solana/tokens/${mint.slice(0, 6)}../holders_chart`,
+      overviewRes.cacheHit,
+      gtUrl
+    ),
+    buildProvenanceEntry(
+      `cg:/onchain/networks/solana/tokens/${encodedMint}/trades`,
+      "CoinGecko",
+      "300 Live DEX Trades",
+      `/onchain/networks/solana/tokens/${mint.slice(0, 6)}../trades`,
+      overviewRes.cacheHit,
+      gtUrl
+    ),
+    buildProvenanceEntry(
+      `rpc:mint:${mint}`,
+      "Solana RPC",
+      "Mint & Freeze Authorities",
+      "getAccountInfo(jsonParsed)",
+      false,
+      solscanUrl
+    ),
+    ...(mint !== USDC_MINT
+      ? [
+          buildProvenanceEntry(
+            `jup:q:${USDC_MINT}:${mint}:250000000:100`,
+            "Jupiter",
+            "$250 Live Execution & Exit",
+            "GET /swap/v1/quote",
+            false,
+            `https://jup.ag/swap/USDC-${mint}`
+          ),
+        ]
+      : []),
+  ];
 
   return {
     mint,
@@ -209,6 +298,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       categories: info?.categories ?? [],
     },
     coinProfile,
+    equitySession,
     fiatRates: fiatRes.rates,
     fetchedAt: new Date().toISOString(),
     cacheHit: overviewRes.cacheHit,
@@ -217,6 +307,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       "Solana Mainnet RPC (getAccountInfo jsonParsed)",
       "Jupiter Swap Quote & Round-Trip Exit API v1",
     ],
+    provenanceDetails,
   };
 }
 
@@ -259,24 +350,44 @@ export async function buildWalletSafetyReport(
 
   const candidates = new Map<string, CandidateHolding>();
 
+  let cgSolDeltaUsd = 0;
+
   if (cgBalances && cgBalances.balances.length > 0) {
     for (const item of cgBalances.balances) {
-      const isSol = item.tokenType === "native" || item.address === "11111111111111111111111111111111";
+      const isSol =
+        item.tokenType === "native" ||
+        item.address === "11111111111111111111111111111111" ||
+        item.address === SOL_MINT;
       const mint = isSol ? SOL_MINT : item.address;
       if (!mint || item.balanceUi <= 0) continue;
-      candidates.set(mint, {
-        mint,
-        symbol: item.symbol || (isSol ? "SOL" : "TOKEN"),
-        name: item.name || (isSol ? "Solana" : "Solana Token"),
-        decimals: item.decimals,
-        balanceUi: item.balanceUi,
-        priceUsd: item.priceUsd,
-        valueUsd: item.valueUsd,
-        priceChange24hPct: item.priceChange24hPct,
-        reserveUsd: item.totalReserveUsd,
-        listed: Boolean(item.coingeckoCoinId),
-        program: isSol ? "Native SOL" : rpcProgramMap.get(mint) || "SPL Token",
-      });
+
+      // Keep Native SOL aligned with fresher CoinGecko /simple/price so Paper SOL matches Jupiter live spot
+      const priceUsd =
+        isSol && fiatRes.solPriceUsd > 0 ? fiatRes.solPriceUsd : item.priceUsd;
+      const valueUsd = item.balanceUi * priceUsd;
+      if (isSol) {
+        cgSolDeltaUsd += valueUsd - item.valueUsd;
+      }
+
+      const prev = candidates.get(mint);
+      if (prev) {
+        prev.balanceUi += item.balanceUi;
+        prev.valueUsd += valueUsd;
+      } else {
+        candidates.set(mint, {
+          mint,
+          symbol: item.symbol || (isSol ? "SOL" : "TOKEN"),
+          name: item.name || (isSol ? "Solana" : "Solana Token"),
+          decimals: item.decimals,
+          balanceUi: item.balanceUi,
+          priceUsd,
+          valueUsd,
+          priceChange24hPct: item.priceChange24hPct,
+          reserveUsd: item.totalReserveUsd,
+          listed: Boolean(item.coingeckoCoinId),
+          program: isSol ? "Native SOL" : rpcProgramMap.get(mint) || "SPL Token",
+        });
+      }
     }
   } else {
     // Fallback if CoinGecko /balances unavailable: use RPC + batch token_price
@@ -339,11 +450,11 @@ export async function buildWalletSafetyReport(
   );
   const top12 = sortedAll.slice(0, 12);
 
-  // Wave 2: RPC Mint/Freeze check (top 6 non-native non-stable) + CoinGecko image info (top 6) + Live Jupiter Sell Quotes (top 5 non-USDC >= $1)
+  // Wave 2: RPC Mint/Freeze check (top 6 non-native non-stable) + CoinGecko image info (top 6) + Live Jupiter Sell Quotes (top 8 non-USDC >= $0.50)
   const jupTargets = new Set(
     top12
-      .filter((c) => c.mint !== USDC_MINT && c.valueUsd >= 1)
-      .slice(0, 5)
+      .filter((c) => c.mint !== USDC_MINT && c.valueUsd >= 0.5)
+      .slice(0, 8)
       .map((c) => c.mint)
   );
   const rpcTargets = new Set(
@@ -385,6 +496,7 @@ export async function buildWalletSafetyReport(
 
       let cashOutUsd: number | null = null;
       let exitImpactPct: number | null = null;
+      let quoteFeedDeltaUsd = 0;
       let sellable = true;
 
       if (c.mint === USDC_MINT) {
@@ -394,11 +506,17 @@ export async function buildWalletSafetyReport(
       } else if (jupTargets.has(c.mint)) {
         if (sellQuote && Number(sellQuote.outAmount) > 0) {
           cashOutUsd = Number(sellQuote.outAmount) / 1_000_000;
-          exitImpactPct =
-            c.valueUsd > 0
-              ? Math.max(0, ((c.valueUsd - cashOutUsd) / c.valueUsd) * 100)
+          quoteFeedDeltaUsd = cashOutUsd > c.valueUsd ? cashOutUsd - c.valueUsd : 0;
+          const rawImpact = Math.abs(Number(sellQuote.priceImpactPct ?? 0)) * 100;
+          const slipDropPct =
+            c.valueUsd > 0 && cashOutUsd < c.valueUsd
+              ? ((c.valueUsd - cashOutUsd) / c.valueUsd) * 100
               : 0;
-          sellable = true;
+          exitImpactPct = Math.max(
+            Number.isFinite(rawImpact) ? rawImpact : 0,
+            slipDropPct
+          );
+          sellable = cashOutUsd > 0 && exitImpactPct <= 75;
         } else {
           cashOutUsd = 0;
           exitImpactPct = 100;
@@ -414,6 +532,16 @@ export async function buildWalletSafetyReport(
         sellable = false;
       }
 
+      const spoofWarning = !isSol && !regulatedStable
+        ? detectSpoofSymbol({
+            mint: c.mint,
+            symbol: c.symbol,
+            name: c.name,
+            coingeckoCoinId: c.listed ? "listed" : null,
+            totalReserveUsd: c.reserveUsd,
+          })
+        : null;
+
       let riskTag: "SAFE" | "CAUTION" | "UNVERIFIED" = "SAFE";
       let riskNote = isSol
         ? "Native Solana gas & settlement asset."
@@ -421,14 +549,23 @@ export async function buildWalletSafetyReport(
           ? `Regulated stablecoin (${regulatedStable.issuer}) with verified CoinGecko market.`
           : "Mint & freeze locked with verified CoinGecko market.";
 
-      if (c.priceUsd === 0 || (!c.listed && c.reserveUsd < 10_000) || (jupTargets.has(c.mint) && !sellable)) {
+      if (spoofWarning) {
+        riskTag = "UNVERIFIED";
+        riskNote = spoofWarning;
+      } else if (
+        c.priceUsd === 0 ||
+        (!c.listed && c.reserveUsd < 10_000) ||
+        (jupTargets.has(c.mint) && (!sellable || (exitImpactPct ?? 0) > 25))
+      ) {
         riskTag = "UNVERIFIED";
         riskNote =
           jupTargets.has(c.mint) && !sellable
-            ? "No executable Jupiter sell route back to USDC — illiquid exit risk."
-            : c.priceUsd === 0
-              ? "No active market price on CoinGecko — likely airdrop dust or illiquid token."
-              : `Thin pool liquidity (${formatCompactUsd(c.reserveUsd)}) and unlisted on CoinGecko.`;
+            ? "No executable Jupiter sell route back to USDC — illiquid exit trap."
+            : jupTargets.has(c.mint) && (exitImpactPct ?? 0) > 25
+              ? `Severe DEX exit loss (-${(exitImpactPct ?? 0).toFixed(1)}%) on Jupiter sell quote.`
+              : c.priceUsd === 0
+                ? "No active market price on CoinGecko — likely airdrop dust or illiquid token."
+                : `Thin pool liquidity (${formatCompactUsd(c.reserveUsd)}) and unlisted on CoinGecko.`;
       } else if (
         mintActive ||
         freezeActive ||
@@ -455,6 +592,7 @@ export async function buildWalletSafetyReport(
         valueUsd: c.valueUsd,
         cashOutUsd,
         exitImpactPct,
+        quoteFeedDeltaUsd,
         sellable,
         priceChange24hPct: c.priceChange24hPct,
         riskTag,
@@ -466,12 +604,20 @@ export async function buildWalletSafetyReport(
     })
   );
 
-  const inspectedPaperSum = holdings.reduce((s, h) => s + h.valueUsd, 0);
-  const totalValueUsd =
-    cgBalances && cgBalances.totalValueUsd > 0
-      ? cgBalances.totalValueUsd
-      : inspectedPaperSum;
-  const realCashOutUsd = holdings.reduce((s, h) => s + (h.cashOutUsd ?? 0), 0);
+  const inspectedPaperUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
+  const adjustedCgTotal = cgBalances
+    ? Math.max(0, cgBalances.totalValueUsd + cgSolDeltaUsd)
+    : 0;
+  const totalValueUsd = Math.max(inspectedPaperUsd, adjustedCgTotal);
+  const uninspectedTailUsd = Math.max(0, totalValueUsd - inspectedPaperUsd);
+
+  // Sum per-holding withdrawable value, capping each holding at its own Paper value so spot feed timing
+  // jitter on deep assets (like SOL) never masks an illiquid haircut on rugged holdings.
+  const realCashOutUsd = holdings.reduce(
+    (s, h) => s + (h.cashOutUsd !== null ? Math.min(h.valueUsd, h.cashOutUsd) : 0),
+    0
+  );
+  const feedDeltaUsd = holdings.reduce((s, h) => s + h.quoteFeedDeltaUsd, 0);
   const liquidityHaircutUsd = Math.max(0, totalValueUsd - realCashOutUsd);
   const liquidityHaircutPct =
     totalValueUsd > 0 ? (liquidityHaircutUsd / totalValueUsd) * 100 : 0;
@@ -483,14 +629,15 @@ export async function buildWalletSafetyReport(
   const flaggedCount = flaggedList.length;
   const dustList = flaggedList.filter((h) => h.valueUsd < 0.05);
   const materialList = flaggedList.filter((h) => h.valueUsd >= 0.05);
-  const flaggedUsd = flaggedList.reduce((s, h) => s + h.valueUsd, 0);
+  const materialFlaggedUsd = materialList.reduce((s, h) => s + h.valueUsd, 0);
 
   const safeShare =
-    inspectedPaperSum > 0
+    inspectedPaperUsd > 0
       ? holdings
           .filter((h) => h.riskTag === "SAFE")
-          .reduce((s, h) => s + h.valueUsd, 0) / inspectedPaperSum
+          .reduce((s, h) => s + h.valueUsd, 0) / inspectedPaperUsd
       : 1;
+  const safeSharePct = safeShare * 100;
 
   const hygieneScore = Math.max(
     15,
@@ -515,15 +662,43 @@ export async function buildWalletSafetyReport(
 
   const totalAssetsCount = cgBalances?.totalHoldings || sortedAll.length;
   const plainEnglishDigest: string[] = [
-    `Paper value is ${formatCompactUsd(totalValueUsd)} across ${totalAssetsCount} asset(s); live Jupiter quotes show ${formatCompactUsd(realCashOutUsd)} instant cash-out value (${liquidityHaircutPct.toFixed(1)}% liquidity haircut).`,
+    `Paper value is ${formatCompactUsd(totalValueUsd)} across ${totalAssetsCount} asset(s); live Jupiter quotes show ${formatCompactUsd(realCashOutUsd)} instant cash-out (${liquidityHaircutPct.toFixed(1)}% liquidity haircut).`,
     flaggedCount === 0
       ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
       : materialList.length === 0
-        ? `${(safeShare * 100).toFixed(1)}% of your real dollar value sits in verified safe assets. ${dustList.length} inspected item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore.`
-        : `${materialList.length} token(s) worth ${formatCompactUsd(flaggedUsd)} show thin liquidity or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
+        ? `${safeSharePct.toFixed(1)}% of your real dollar value sits in verified safe assets. ${dustList.length} inspected item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore.`
+        : `${materialList.length} token(s) worth ${formatCompactUsd(materialFlaggedUsd)} show thin liquidity, spoofed names, or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
     pnl && (pnl.totalRealizedPnlUsd !== 0 || pnl.totalUnrealizedPnlUsd !== 0)
       ? `CoinGecko historical PnL across ${pnl.totalTokensTraded.toLocaleString("en-US")} traded tokens: ${pnl.totalRealizedPnlUsd >= 0 ? "+" : ""}${formatCompactUsd(pnl.totalRealizedPnlUsd)} realized.`
       : "No realized DEX trading PnL recorded on CoinGecko for this wallet address yet.",
+  ];
+
+  const encodedWallet = encodeURIComponent(walletAddress);
+  const provenanceDetails: ProvenanceItem[] = [
+    buildProvenanceEntry(
+      `cg:/onchain/wallets/${encodedWallet}/balances?networks=solana`,
+      "CoinGecko",
+      "Wallet Token Balances",
+      `/onchain/wallets/${walletAddress.slice(0, 6)}../balances`,
+      false,
+      `https://solscan.io/account/${walletAddress}`
+    ),
+    buildProvenanceEntry(
+      `cg:/onchain/wallets/${encodedWallet}/pnl?networks=solana`,
+      "CoinGecko",
+      "Historical Wallet DEX PnL",
+      `/onchain/wallets/${walletAddress.slice(0, 6)}../pnl`,
+      false,
+      `https://solscan.io/account/${walletAddress}`
+    ),
+    buildProvenanceEntry(
+      `rpc:wallet:${walletAddress}`,
+      "Solana RPC",
+      "SPL & Token-2022 Accounts",
+      "getTokenAccountsByOwner",
+      false,
+      `https://solscan.io/account/${walletAddress}`
+    ),
   ];
 
   return {
@@ -531,15 +706,22 @@ export async function buildWalletSafetyReport(
     solBalance,
     solPriceUsd: fiatRes.solPriceUsd,
     totalValueUsd,
+    inspectedPaperUsd,
+    uninspectedTailUsd,
     realCashOutUsd,
     liquidityHaircutUsd,
     liquidityHaircutPct,
+    feedDeltaUsd,
     pnl,
     hygieneScore,
     hygieneVerdict,
     plainEnglishDigest,
     holdingsCount: totalAssetsCount,
     flaggedCount,
+    materialFlaggedCount: materialList.length,
+    materialFlaggedUsd,
+    dustFlaggedCount: dustList.length,
+    safeSharePct,
     holdings,
     fiatRates: fiatRes.rates,
     fetchedAt: new Date().toISOString(),
@@ -548,6 +730,7 @@ export async function buildWalletSafetyReport(
       "Solana Mainnet RPC (getBalance, getTokenAccountsByOwner, getAccountInfo)",
       "Jupiter Quote API v1 (Live Exit Cash-Out Valuation)",
     ],
+    provenanceDetails,
   };
 }
 
@@ -561,23 +744,40 @@ export async function buildPayQuote(params: {
   const currency: FiatCurrency = FIAT_CONFIG[params.fiatCurrency]
     ? params.fiatCurrency
     : "usd";
-  const fiatAmount =
-    Number.isFinite(params.fiatAmount) && params.fiatAmount > 0
-      ? params.fiatAmount
-      : 25;
-  const recipientAddress =
-    params.recipientAddress && isValidSolanaAddress(params.recipientAddress)
-      ? params.recipientAddress.trim()
-      : DEFAULT_DEMO_MERCHANT;
-  const payTokenMint = isValidSolanaAddress(params.payTokenMint)
-    ? params.payTokenMint.trim()
-    : USDC_MINT;
+  if (!Number.isFinite(params.fiatAmount) || params.fiatAmount <= 0 || params.fiatAmount > 100_000_000) {
+    throw new Error("Invalid invoice amount. Enter an amount between 0.01 and 100,000,000.");
+  }
+  const fiatAmount = params.fiatAmount;
 
-  const [fiatRes, overviewRes] = await Promise.all([
+  const trimmedRecipient = params.recipientAddress?.trim() || "";
+  if (trimmedRecipient.length > 0 && !isValidSolanaAddress(trimmedRecipient)) {
+    throw new Error(
+      "Invalid Solana recipient address. ClearGecko never defaults away a typo — please verify the wallet address."
+    );
+  }
+  const recipientAddress = trimmedRecipient || DEFAULT_DEMO_MERCHANT;
+
+  const trimmedMint = params.payTokenMint?.trim() || "";
+  if (trimmedMint.length > 0 && !isValidSolanaAddress(trimmedMint)) {
+    throw new Error("Invalid Solana payment token mint address.");
+  }
+  const payTokenMint = trimmedMint || USDC_MINT;
+  const skipDeepTokenSafety = payTokenMint === SOL_MINT || payTokenMint === USDC_MINT;
+
+  const [fiatRes, overviewRes, tokenInfo, onchainSec, topHolders] = await Promise.all([
     fetchCgFiatRates(),
     payTokenMint === SOL_MINT
       ? Promise.resolve({ overview: null, cacheHit: false })
       : fetchCgTokenOverview(payTokenMint),
+    skipDeepTokenSafety
+      ? Promise.resolve(null)
+      : fetchCgTokenInfo(payTokenMint).catch(() => null),
+    skipDeepTokenSafety
+      ? Promise.resolve(null)
+      : fetchSolanaMintSecurity(payTokenMint).catch(() => null),
+    skipDeepTokenSafety
+      ? Promise.resolve([])
+      : fetchCgTopHolders(payTokenMint).catch(() => []),
   ]);
 
   const presetOpt = PAY_TOKEN_OPTIONS.find((o) => o.mint === payTokenMint);
@@ -614,17 +814,50 @@ export async function buildPayQuote(params: {
       ? 100_000_000
       : overviewRes.overview?.totalReserveUsd ?? 0;
 
+  const regulatedStable = REGULATED_STABLECOINS[payTokenMint];
+  const isVerifiedRwa =
+    Boolean(tokenInfo?.coingeckoCoinId) &&
+    Boolean(tokenInfo?.gtVerified) &&
+    (tokenInfo?.categories || []).some((c) =>
+      /tokenized|real world asset|rwa|xstock/i.test(c)
+    );
+  const isRegulatedEntity =
+    payTokenMint === SOL_MINT || Boolean(regulatedStable) || isVerifiedRwa;
+
+  const spoofWarning = !isRegulatedEntity
+    ? detectSpoofSymbol({
+        mint: payTokenMint,
+        symbol: payTokenSymbol,
+        name: payTokenName,
+        coingeckoCoinId: tokenInfo?.coingeckoCoinId ?? overviewRes.overview?.coingeckoCoinId ?? null,
+        totalReserveUsd: poolReserveUsd,
+      })
+    : null;
+
+  const top1Pct = topHolders[0]?.percentage ?? null;
+  const computedTop10 =
+    topHolders.length > 0
+      ? topHolders.reduce((sum, h) => sum + h.percentage, 0)
+      : null;
+  const top10Pct = tokenInfo?.top10DistributionPct ?? computedTop10;
+  const freezeActive =
+    !isRegulatedEntity &&
+    Boolean(onchainSec?.rpcVerified && onchainSec.freezeAuthority !== null);
+  const extremeConcentration =
+    !isRegulatedEntity &&
+    ((top10Pct !== null && top10Pct > 90) || (top1Pct !== null && top1Pct > 60));
+
   // Verify live settlement liquidity to USDC via Jupiter
   let jupiterPriceImpactPct: number | null = 0;
   let liquiditySufficient = true;
-  let liquidityMessage = `Clean settlement: 100% backed by deep liquidity (${formatCompactUsd(poolReserveUsd)}).`;
+  let liquidityMessage = "Clean settlement: 100% backed by deep liquidity.";
 
   if (payTokenMint !== USDC_MINT) {
     const rawAtomic = Math.max(
       1,
       Math.round(tokenAmount * Math.pow(10, payTokenDecimals))
     );
-    const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 100);
+    const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 150);
     if (!jupQuote) {
       liquiditySufficient = false;
       jupiterPriceImpactPct = null;
@@ -633,15 +866,45 @@ export async function buildPayQuote(params: {
     } else {
       const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
       jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
-      if (jupiterPriceImpactPct > 3 || poolReserveUsd < usdEquivalent * 5) {
+      if (
+        jupiterPriceImpactPct > 5 ||
+        poolReserveUsd < Math.max(5_000, usdEquivalent * 5)
+      ) {
         liquiditySufficient = false;
-        liquidityMessage = `Thin settlement liquidity (${jupiterPriceImpactPct.toFixed(2)}% price impact) — choose SOL, USDC, BONK, or JUP instead.`;
+        liquidityMessage = `Severe settlement loss (${jupiterPriceImpactPct.toFixed(1)}% price impact) — unsafe for merchant settlement.`;
       } else {
-        liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact, ${formatCompactUsd(poolReserveUsd)} pool depth).`;
+        liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
       }
     }
   }
 
+  let blockedHeadline: string | null = null;
+  let blockedGuidance: string | null = null;
+  let trustScore: number | null = payTokenMint === SOL_MINT || payTokenMint === USDC_MINT ? 98 : null;
+
+  if (spoofWarning) {
+    blockedHeadline = `Blocked ${payTokenSymbol}: Lookalike ticker spoof detected.`;
+    blockedGuidance = `${spoofWarning} No payment invoice QR was created — switch to USDC, SOL, or BONK to settle safely.`;
+    trustScore = 15;
+  } else if (tokenInfo?.isHoneypot === "yes") {
+    blockedHeadline = `Blocked ${payTokenSymbol}: Confirmed honeypot safety flag.`;
+    blockedGuidance = "Receivers may be unable to sell this asset. No payment QR was generated — switch to USDC, SOL, or BONK.";
+    trustScore = 15;
+  } else if (freezeActive) {
+    blockedHeadline = `Blocked ${payTokenSymbol}: Active Freeze Authority can lock funds.`;
+    blockedGuidance = "The creator can freeze buyer/merchant token accounts at any time. ClearGecko blocked QR creation — select USDC, SOL, or BONK instead.";
+    trustScore = 30;
+  } else if (!liquiditySufficient) {
+    blockedHeadline = `Blocked ${payTokenSymbol}: Un-settleable liquidity or extreme slippage.`;
+    blockedGuidance = `${liquidityMessage} Your funds stay untouched — switch payment token to USDC, SOL, or BONK to protect settlement.`;
+    trustScore = 25;
+  } else if (extremeConcentration) {
+    blockedHeadline = `Blocked ${payTokenSymbol}: Extreme insider concentration (${(top10Pct ?? top1Pct ?? 90).toFixed(1)}% held by top wallets).`;
+    blockedGuidance = "One whale sell can wipe out merchant proceeds before settlement. No QR was generated — use USDC, SOL, or BONK.";
+    trustScore = 30;
+  }
+
+  const safetyBlocked = blockedHeadline !== null;
   const amountStr = Number(tokenAmount.toFixed(Math.min(6, payTokenDecimals))).toString();
   const cleanNote = params.memoNote?.trim() || "";
   const label = encodeURIComponent("ClearGecko Pay");
@@ -650,16 +913,19 @@ export async function buildPayQuote(params: {
       ? `${cleanNote} — ${fiatAmount} ${currency.toUpperCase()} via ${payTokenSymbol}`
       : `Pay ${fiatAmount} ${currency.toUpperCase()} (~$${usdEquivalent.toFixed(2)}) via ${payTokenSymbol}`
   );
-  const solanaPayUri =
-    payTokenMint === SOL_MINT
+  const solanaPayUri = safetyBlocked
+    ? ""
+    : payTokenMint === SOL_MINT
       ? `solana:${recipientAddress}?amount=${amountStr}&label=${label}&message=${message}`
       : `solana:${recipientAddress}?amount=${amountStr}&spl-token=${payTokenMint}&label=${label}&message=${message}`;
 
-  const qrDataUrl = await QRCode.toDataURL(solanaPayUri, {
-    width: 280,
-    margin: 2,
-    color: { dark: "#0F172A", light: "#FFFFFF" },
-  });
+  const qrDataUrl = safetyBlocked
+    ? ""
+    : await QRCode.toDataURL(solanaPayUri, {
+        width: 280,
+        margin: 2,
+        color: { dark: "#0F172A", light: "#FFFFFF" },
+      });
 
   return {
     fiatCurrency: currency,
@@ -675,6 +941,10 @@ export async function buildPayQuote(params: {
     jupiterPriceImpactPct,
     liquiditySufficient,
     liquidityMessage,
+    safetyBlocked,
+    blockedHeadline,
+    blockedGuidance,
+    trustScore,
     recipientAddress,
     memoNote: cleanNote || null,
     solanaPayUri,

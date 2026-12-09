@@ -10,6 +10,7 @@ export const WIF_MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
 export const NVDAX_MINT = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
 export const TSLAX_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
 export const SPYX_MINT = "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W";
+export const LIBRA_MINT = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
 
 export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
   [USDC_MINT]: { symbol: "USDC", issuer: "Circle" },
@@ -33,6 +34,7 @@ export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
 export const DEFAULT_DEMO_MERCHANT = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
 export const DEFAULT_SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+export const RUG_TRAP_WALLET = "2bFsDxjvowTmknymHx4y4rriLnW1EYhvmFcLm9jftLeW";
 export const TRADER_SAMPLE_WALLET = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
 
 export const CORE_PRESET_TOKENS = [

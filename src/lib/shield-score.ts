@@ -4,6 +4,7 @@ import {
   REGULATED_STABLECOINS,
 } from "./constants";
 import type {
+  EquitySessionNotice,
   FiatCurrency,
   PillarStatus,
   PoolSummary,
@@ -52,6 +53,11 @@ export interface ShieldScoringInput {
     largestSellUsd: number;
   };
   slippageTiers: SlippageTier[];
+  roundTrip250?: {
+    sellable: boolean;
+    roundTripLossPct: number | null;
+    sellBackUsd: number | null;
+  } | null;
 }
 
 export interface ShieldScoreOutput {
@@ -102,6 +108,121 @@ export function formatCompactUsd(value: number | null | undefined): string {
   return `${sign}$${abs.toFixed(4)}`;
 }
 
+export function formatCompactFiat(
+  usdValue: number | null | undefined,
+  currency: FiatCurrency,
+  fiatRates: Record<FiatCurrency, number>
+): string {
+  if (usdValue === null || usdValue === undefined || !Number.isFinite(usdValue)) {
+    return "N/A";
+  }
+  const cfg = FIAT_CONFIG[currency] || FIAT_CONFIG.usd;
+  const rate = fiatRates[currency] || 1;
+  const converted = usdValue * rate;
+  if (!Number.isFinite(converted) || converted === 0) {
+    return currency === "vnd" ? "0 ₫" : `${cfg.symbol}0`;
+  }
+  const sign = converted < 0 ? "-" : "";
+  const abs = Math.abs(converted);
+
+  if (currency === "vnd") {
+    if (abs >= 1_000_000_000) {
+      return `${sign}${(abs / 1_000_000_000).toFixed(2)}B ₫`;
+    }
+    if (abs >= 1_000_000) {
+      return `${sign}${(abs / 1_000_000).toFixed(1)}M ₫`;
+    }
+    return `${sign}${Math.round(abs).toLocaleString("en-US")} ₫`;
+  }
+
+  if (abs >= 1_000_000_000) {
+    return `${sign}${cfg.symbol}${(abs / 1_000_000_000).toFixed(2)}B`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}${cfg.symbol}${(abs / 1_000_000).toFixed(2)}M`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}K`;
+  }
+  if (abs >= 1) {
+    return `${sign}${cfg.symbol}${abs.toFixed(2)}`;
+  }
+  return `${sign}${cfg.symbol}${abs.toFixed(4)}`;
+}
+
+export function formatSignedCompactFiat(
+  usdValue: number | null | undefined,
+  currency: FiatCurrency,
+  fiatRates: Record<FiatCurrency, number>
+): string {
+  if (usdValue === null || usdValue === undefined || !Number.isFinite(usdValue)) {
+    return "N/A";
+  }
+  const formatted = formatCompactFiat(usdValue, currency, fiatRates);
+  return usdValue > 0 ? `+${formatted}` : formatted;
+}
+
+/**
+ * Evaluates US equity regular/extended/weekend hours (Eastern Time) so tokenized
+ * stock holders know when TradFi underlying markets are closed while Solana DEXs stay 24/7.
+ */
+export function checkUsEquitySession(now: Date = new Date()): EquitySessionNotice {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const weekday = parts.find((p) => p.type === "weekday")?.value || "Mon";
+  const hourNum = Number(parts.find((p) => p.type === "hour")?.value || "12") % 24;
+  const minNum = Number(parts.find((p) => p.type === "minute")?.value || "0");
+  const totalMins = hourNum * 60 + minNum;
+  const etClock = `${String(hourNum).padStart(2, "0")}:${String(minNum).padStart(2, "0")} ET (${weekday})`;
+
+  if (weekday === "Sat" || weekday === "Sun") {
+    return {
+      phase: "MARKET_CLOSED",
+      label: "US Stock Market Closed (Weekend)",
+      etClock,
+      guidance:
+        "NYSE & Nasdaq are closed for the weekend. Onchain xStock DEX pools continue trading 24/7, but prices can drift from Friday's stock close.",
+    };
+  }
+
+  if (totalMins >= 9 * 60 + 30 && totalMins < 16 * 60) {
+    return {
+      phase: "REGULAR_OPEN",
+      label: "NYSE / Nasdaq Regular Session Open",
+      etClock,
+      guidance:
+        "US equity markets are live — Solana xStock liquidity tightly arbitrages official Wall Street quotes.",
+    };
+  }
+
+  if (
+    (totalMins >= 4 * 60 && totalMins < 9 * 60 + 30) ||
+    (totalMins >= 16 * 60 && totalMins < 20 * 60)
+  ) {
+    return {
+      phase: "EXTENDED",
+      label: "US Extended / Overnight Trading Hours",
+      etClock,
+      guidance:
+        "Wall Street regular trading is paused (pre/after-hours session). Expect slightly wider DEX spreads vs official close.",
+    };
+  }
+
+  return {
+    phase: "MARKET_CLOSED",
+    label: "US Equities Overnight Closed",
+    etClock,
+    guidance:
+      "NYSE & Nasdaq reopen at 09:30 ET. Onchain pools trade 24/7 — verify $250 round-trip spread before swapping large sizes.",
+  };
+}
+
 export function formatAgeHours(hours: number | null): string {
   if (hours === null || !Number.isFinite(hours)) return "Unknown";
   if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} mins`;
@@ -121,11 +242,15 @@ export function formatFiatValue(
   const converted = usdAmount * rate;
   if (!Number.isFinite(converted)) return `${cfg.symbol}0`;
 
-  if (currency === "vnd") {
-    return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(converted)} ₫`;
-  }
-
   const abs = Math.abs(converted);
+  if (currency === "vnd") {
+    if (abs >= 1 || abs === 0) {
+      return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(converted)} ₫`;
+    }
+    return `${Number(converted.toPrecision(3)).toFixed(
+      Math.min(8, Math.max(2, Math.ceil(-Math.log10(abs)) + 2))
+    )} ₫`;
+  }
   if (abs > 0 && abs < 0.0001) {
     return `${cfg.symbol}${Number(converted.toPrecision(3)).toFixed(
       Math.min(10, Math.max(6, Math.ceil(-Math.log10(abs)) + 2))
@@ -442,13 +567,33 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   });
 
   // 5. Real Swap Slippage (max 15)
+  const tier50 = input.slippageTiers.find((t) => t.usdAmount === 50);
   const tier250 = input.slippageTiers.find((t) => t.usdAmount === 250) || input.slippageTiers[0];
   let slipScore = 0;
   let slipStatus: PillarStatus = "fail";
   let slipSummary =
     "Jupiter could not find a clean swap route — you may not be able to exit easily.";
 
-  if (tier250 && tier250.available) {
+  const severeExitLoss =
+    !isRegulatedEntity &&
+    ((input.roundTrip250?.sellable === false) ||
+      (input.roundTrip250?.roundTripLossPct !== null &&
+        input.roundTrip250?.roundTripLossPct !== undefined &&
+        input.roundTrip250.roundTripLossPct > 25) ||
+      (tier50?.available === true && (tier50.priceImpactPct ?? 0) > 25));
+
+  if (severeExitLoss) {
+    slipScore = 0;
+    slipStatus = "fail";
+    slipSummary =
+      input.roundTrip250?.sellable === false
+        ? "Critical Exit Trap: Jupiter found no clean round-trip exit route back to USDC at $250."
+        : `Critical Liquidity Collapse: Swapping loses >25% immediately to price impact (${(
+            input.roundTrip250?.roundTripLossPct ??
+            tier50?.priceImpactPct ??
+            99
+          ).toFixed(1)}%).`;
+  } else if (tier250 && tier250.available) {
     const impact = tier250.priceImpactPct ?? 0;
     if (impact <= 0.5) {
       slipScore = 15;
@@ -458,10 +603,14 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
       slipScore = 10;
       slipStatus = "warn";
       slipSummary = `Buying $250 moves the market by ${impact.toFixed(2)}% — keep trade sizes small.`;
-    } else {
+    } else if (impact <= 25) {
       slipScore = 4;
       slipStatus = "fail";
       slipSummary = `Heavy slippage warning: buying $250 loses ~${impact.toFixed(2)}% to price impact.`;
+    } else {
+      slipScore = 0;
+      slipStatus = "fail";
+      slipSummary = `Extreme slippage collapse: buying $250 loses ${impact.toFixed(1)}% to illiquid pools.`;
     }
   }
 
@@ -534,14 +683,25 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   // Aggregate & Hard Safety Caps
   let totalScore = pillars.reduce((acc, p) => acc + p.score, 0);
 
+  const extremeConcentration =
+    !isRegulatedEntity &&
+    ((input.top10Pct !== null && input.top10Pct > 90) ||
+      (input.top1Pct !== null && input.top1Pct > 60));
+
+  const unexitableOrNoRoute =
+    !isRegulatedEntity &&
+    (severeExitLoss || (tier250 !== undefined && !tier250.available));
+
   if (spoofWarning) totalScore = Math.min(totalScore, 20);
   if (input.isHoneypot === "yes") totalScore = Math.min(totalScore, 15);
+  if (unexitableOrNoRoute) totalScore = Math.min(totalScore, 28);
+  if (extremeConcentration) totalScore = Math.min(totalScore, 30);
   if (!isRegulatedEntity && input.hasPermanentDelegate) {
     totalScore = Math.min(totalScore, 35);
   }
-  if (freezeActive) totalScore = Math.min(totalScore, 42);
+  if (freezeActive) totalScore = Math.min(totalScore, 30);
   if (mintActive) totalScore = Math.min(totalScore, 55);
-  if (input.totalReserveUsd < 5_000) totalScore = Math.min(totalScore, 40);
+  if (input.totalReserveUsd < 5_000) totalScore = Math.min(totalScore, 35);
 
   totalScore = Math.max(0, Math.min(100, Math.round(totalScore)));
 
@@ -568,15 +728,22 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
         : null;
 
   // Pick 3 crisp human bullets prioritizing highest-signal warnings first, then strengths
+  const criticalWarnings: string[] = [];
+  if (spoofWarning) criticalWarnings.push(spoofWarning);
+  if (unexitableOrNoRoute) criticalWarnings.push(slipSummary);
+  if (extremeConcentration) criticalWarnings.push(whaleSummary);
+
   const baseBullets = [
     ...pillars.filter((p) => p.status === "fail"),
     ...pillars.filter((p) => p.status === "warn"),
     ...pillars.filter((p) => p.status === "pass"),
   ].map((p) => p.plainSummary);
 
-  const sortedBullets = spoofWarning
-    ? [spoofWarning, ...baseBullets].slice(0, 3)
-    : baseBullets.slice(0, 3);
+  const uniqueBullets: string[] = [];
+  for (const b of [...criticalWarnings, ...baseBullets]) {
+    if (!uniqueBullets.includes(b)) uniqueBullets.push(b);
+  }
+  const sortedBullets = uniqueBullets.slice(0, 3);
 
   return {
     score: totalScore,

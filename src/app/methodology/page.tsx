@@ -157,14 +157,17 @@ export default function MethodologyPage() {
 
         <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
           <h2 className="text-sm font-bold text-rose-950">
-            Hard Safety Caps & Spoof Protection
+            Hard Safety Caps, Fund Protection &amp; Spoof Defense
           </h2>
           <ul className="mt-2 space-y-1.5 text-xs text-rose-900">
             <li>• Honeypot flag detected → capped at ≤ 15/100 (HIGH RUG RISK).</li>
             <li>• Unicode homoglyph / lookalike spoof ticker → capped at ≤ 20/100.</li>
-            <li>• Unregulated Permanent Delegate extension → capped at ≤ 35/100.</li>
-            <li>• Active Freeze Authority or Liquidity &lt; $5,000 → capped at ≤ 42/100.</li>
+            <li>• No executable $250 exit route or &gt;25% round-trip slippage collapse → capped at ≤ 28/100 (HIGH RUG RISK).</li>
+            <li>• Extreme non-regulated insider concentration (Top 10 &gt; 90% or Top 1 &gt; 60%) or Active Freeze Authority → capped at ≤ 30/100 (HIGH RUG RISK).</li>
+            <li>• Unregulated Permanent Delegate extension or Liquidity &lt; $5,000 → capped at ≤ 35/100.</li>
             <li>• Active Mint Authority → capped at ≤ 55/100 (never rated SAFE TO SWAP).</li>
+            <li>• Solana Pay Guardrails → Hard-blocks QR creation for un-settleable, frozen, spoofed, or extreme-concentration tokens, and never falls back silently on an invalid recipient address.</li>
+            <li>• Zero-Fee Read-Only Guarantee → ClearGecko charges 0% swap/pay fees and never requests blind off-chain signatures.</li>
           </ul>
         </section>
 

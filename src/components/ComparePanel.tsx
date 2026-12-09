@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeftRight, Loader2, Trophy, X } from "lucide-react";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/lib/constants";
-import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
+import {
+  formatCompactFiat,
+  formatFiatValue,
+} from "@/lib/shield-score";
 import type { FiatCurrency, TokenShieldReport } from "@/lib/types";
 import { TokenAvatar } from "./TokenAvatar";
 
@@ -107,8 +110,8 @@ export function ComparePanel({
               <span>
                 <strong>{winner.symbol}</strong> leads in Shield Score ({winner.score}/100 vs{" "}
                 {winner.mint === primary.mint ? secondary.score : primary.score}/100) — compare pool liquidity (
-                {formatCompactUsd(primary.totalReserveUsd)} vs{" "}
-                {formatCompactUsd(secondary.totalReserveUsd)}) and round-trip exit spread below.
+                {formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)} vs{" "}
+                {formatCompactFiat(secondary.totalReserveUsd, currency, primary.fiatRates)}) and round-trip exit spread below.
               </span>
             </div>
           )}
@@ -154,14 +157,16 @@ export function ComparePanel({
                 <tr>
                   <td className="py-2.5 pr-4 text-slate-500">Pool Liquidity</td>
                   <td className="py-2.5 px-4 font-semibold">
-                    {formatCompactUsd(primary.totalReserveUsd)}
+                    {formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)}
                   </td>
                   <td className="py-2.5 pl-4 font-semibold">
-                    {formatCompactUsd(secondary.totalReserveUsd)}
+                    {formatCompactFiat(secondary.totalReserveUsd, currency, primary.fiatRates)}
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-2.5 pr-4 text-slate-500">$250 Round-Trip Loss</td>
+                  <td className="py-2.5 pr-4 text-slate-500">
+                    {formatFiatValue(250, currency, primary.fiatRates)} Round-Trip Loss
+                  </td>
                   <td className="py-2.5 px-4 font-semibold">
                     {primary.roundTrip250?.roundTripLossPct !== null &&
                     primary.roundTrip250?.roundTripLossPct !== undefined

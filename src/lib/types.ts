@@ -93,6 +93,24 @@ export interface CoinMarketProfile {
   shortDescription: string | null;
 }
 
+export interface ProvenanceItem {
+  provider: "CoinGecko" | "Solana RPC" | "Jupiter";
+  label: string;
+  endpoint: string;
+  httpStatus: number;
+  latencyMs: number;
+  cacheHit: boolean;
+  ageSeconds: number;
+  verifyUrl?: string;
+}
+
+export interface EquitySessionNotice {
+  phase: "REGULAR_OPEN" | "EXTENDED" | "MARKET_CLOSED";
+  label: string;
+  etClock: string;
+  guidance: string;
+}
+
 export interface TokenShieldReport {
   mint: string;
   name: string;
@@ -166,10 +184,12 @@ export interface TokenShieldReport {
     categories: string[];
   };
   coinProfile: CoinMarketProfile | null;
+  equitySession: EquitySessionNotice | null;
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   cacheHit: boolean;
   provenance: string[];
+  provenanceDetails: ProvenanceItem[];
 }
 
 export interface DiscoveryPoolItem {
@@ -212,6 +232,7 @@ export interface WalletHoldingRisk {
   valueUsd: number;
   cashOutUsd: number | null;
   exitImpactPct: number | null;
+  quoteFeedDeltaUsd: number;
   sellable: boolean;
   priceChange24hPct: number | null;
   riskTag: "SAFE" | "CAUTION" | "UNVERIFIED";
@@ -245,19 +266,27 @@ export interface WalletSafetyReport {
   solBalance: number;
   solPriceUsd: number;
   totalValueUsd: number;
+  inspectedPaperUsd: number;
+  uninspectedTailUsd: number;
   realCashOutUsd: number;
   liquidityHaircutUsd: number;
   liquidityHaircutPct: number;
+  feedDeltaUsd: number;
   pnl: WalletPnlSummary | null;
   hygieneScore: number;
   hygieneVerdict: RiskVerdict;
   plainEnglishDigest: string[];
   holdingsCount: number;
   flaggedCount: number;
+  materialFlaggedCount: number;
+  materialFlaggedUsd: number;
+  dustFlaggedCount: number;
+  safeSharePct: number;
   holdings: WalletHoldingRisk[];
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   provenance: string[];
+  provenanceDetails: ProvenanceItem[];
 }
 
 export interface PayQuoteResult {
@@ -274,6 +303,10 @@ export interface PayQuoteResult {
   jupiterPriceImpactPct: number | null;
   liquiditySufficient: boolean;
   liquidityMessage: string;
+  safetyBlocked: boolean;
+  blockedHeadline: string | null;
+  blockedGuidance: string | null;
+  trustScore: number | null;
   recipientAddress: string;
   memoNote: string | null;
   solanaPayUri: string;

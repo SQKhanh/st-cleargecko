@@ -204,7 +204,7 @@ export function TradeSimulator({
           >
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-500">
-                ${tier.usdAmount} Tier
+                {formatFiatValue(tier.usdAmount, currency, fiatRates)} Tier
               </span>
               <span
                 className={`font-bold tabular-nums ${

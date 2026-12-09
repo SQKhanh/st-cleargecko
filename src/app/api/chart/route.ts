@@ -1,14 +1,23 @@
 import { NextResponse } from "next/server";
 import { fetchCgPoolOhlcv } from "@/lib/coingecko";
+import { checkRateLimit, sanitizePublicError } from "@/lib/security";
 import { isValidSolanaAddress } from "@/lib/solana";
 
+const VALID_TF = new Set(["24h", "48h", "30d"]);
+
 export async function GET(req: Request) {
+  const limit = checkRateLimit(req, "api:chart");
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const url = new URL(req.url);
     const pool = (url.searchParams.get("pool") || "").trim();
-    const tfRaw = (url.searchParams.get("timeframe") || "48h").toLowerCase();
-    const timeframe =
-      tfRaw === "24h" ? "24h" : tfRaw === "30d" ? "30d" : "48h";
+    const tfRaw = (url.searchParams.get("timeframe") || "48h").toLowerCase().trim();
 
     if (!isValidSolanaAddress(pool)) {
       return NextResponse.json(
@@ -16,11 +25,18 @@ export async function GET(req: Request) {
         { status: 400 }
       );
     }
+    if (!VALID_TF.has(tfRaw)) {
+      return NextResponse.json(
+        { error: "Invalid timeframe. Use 24h, 48h, or 30d." },
+        { status: 400 }
+      );
+    }
 
+    const timeframe = tfRaw as "24h" | "48h" | "30d";
     const candles = await fetchCgPoolOhlcv(pool, timeframe);
     return NextResponse.json({ pool, timeframe, candles }, { status: 200 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to fetch chart.";
+    const message = sanitizePublicError(err, "Failed to fetch chart.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

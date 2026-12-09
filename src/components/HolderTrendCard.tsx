@@ -24,20 +24,29 @@ export function HolderTrendCard({
   const chart = useMemo(() => {
     if (points.length < 2) return null;
     const width = 440;
-    const height = 108;
+    const height = 112;
     const padX = 10;
     const padY = 14;
 
     const vals = points.map((p) => p.holders);
     const min = Math.min(...vals);
     const max = Math.max(...vals);
-    const range = max - min || Math.max(1, min * 0.01);
+    const mid = (min + max) / 2;
+    // Enforce >= ±4% scale floor so small +/-1% changes render as calm, honest slopes instead of fake crashes
+    const rawSpan = max - min;
+    const minHonestSpan = Math.max(1, mid * 0.08);
+    const span = Math.max(rawSpan, minHonestSpan);
+    const scaleMin = Math.max(0, mid - span / 2);
+    const scaleMax = mid + span / 2;
+    const scaleRange = Math.max(1, scaleMax - scaleMin);
 
     const pts = points.map((p, idx) => {
       const x =
         padX + (idx / Math.max(1, points.length - 1)) * (width - padX * 2);
       const y =
-        height - padY - ((p.holders - min) / range) * (height - padY * 2);
+        height -
+        padY -
+        ((p.holders - scaleMin) / scaleRange) * (height - padY * 2);
       return { x, y, point: p };
     });
 
@@ -53,15 +62,30 @@ export function HolderTrendCard({
 
   if (!chart) return null;
 
+  const pct = changePct30d ?? 0;
+  const isStable = Math.abs(pct) < 2;
   const growing = (delta30d ?? 0) >= 0;
-  const stroke = growing ? "#059669" : "#D97706";
-  const fill = growing ? "rgba(16, 185, 129, 0.14)" : "rgba(217, 119, 6, 0.14)";
+  const stroke = growing ? "#059669" : isStable ? "#64748B" : "#D97706";
+  const fill = growing
+    ? "rgba(16, 185, 129, 0.12)"
+    : isStable
+      ? "rgba(100, 116, 139, 0.10)"
+      : "rgba(217, 119, 6, 0.14)";
+
   const activePt =
     hoverIdx !== null && chart.pts[hoverIdx]
       ? chart.pts[hoverIdx]
       : chart.pts[chart.pts.length - 1];
 
   const dateLabel = new Date(activePt.point.timestamp).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  const startLabel = new Date(points[0].timestamp).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  const endLabel = new Date(points[points.length - 1].timestamp).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
@@ -93,9 +117,12 @@ export function HolderTrendCard({
               className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
                 growing
                   ? "bg-emerald-50 text-emerald-700"
-                  : "bg-amber-50 text-amber-800"
+                  : isStable
+                    ? "bg-slate-100 text-slate-700"
+                    : "bg-amber-50 text-amber-800"
               }`}
             >
+              {isStable ? "Stable " : ""}
               {delta30d >= 0 ? "+" : ""}
               {delta30d.toLocaleString("en-US")} ({changePct30d >= 0 ? "+" : ""}
               {changePct30d.toFixed(1)}%)
@@ -118,6 +145,15 @@ export function HolderTrendCard({
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
         </defs>
+        <line
+          x1={10}
+          y1={chart.height / 2}
+          x2={chart.width - 10}
+          y2={chart.height / 2}
+          stroke="#E2E8F0"
+          strokeDasharray="3 3"
+          strokeWidth="1"
+        />
         <path d={chart.areaPath} fill="url(#cgHolderFill)" />
         <path
           d={chart.linePath}
@@ -148,9 +184,13 @@ export function HolderTrendCard({
         ))}
       </svg>
 
-      <div className="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
-        <span>30d Low: {chart.min.toLocaleString("en-US")}</span>
-        <span>Current: {latestHolders.toLocaleString("en-US")}</span>
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
+        <span>
+          {startLabel}: {chart.min.toLocaleString("en-US")} low
+        </span>
+        <span>
+          {endLabel}: {chart.max.toLocaleString("en-US")} peak · Now {latestHolders.toLocaleString("en-US")}
+        </span>
       </div>
     </div>
   );

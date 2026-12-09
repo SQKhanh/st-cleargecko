@@ -84,6 +84,7 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
       categories: [],
     },
     coinProfile: null,
+    equitySession: null,
     fiatRates: {
       usd: 1,
       vnd: 25000,
@@ -96,6 +97,7 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
     fetchedAt: new Date().toISOString(),
     cacheHit: false,
     provenance: ["CoinGecko Analyst API"],
+    provenanceDetails: [],
   };
 }
 

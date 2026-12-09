@@ -17,6 +17,7 @@ export interface RawJupiterQuote {
   outputMint: string;
   inAmount: string;
   outAmount: string;
+  otherAmountThreshold?: string;
   priceImpactPct?: string | number;
   routePlan?: { swapInfo?: { label?: string } }[];
 }
@@ -155,7 +156,14 @@ export async function buildJupiterSwapTransaction(params: {
   userPublicKey: string;
   outputMint: string;
   usdcAmount: number;
-}): Promise<{ swapTransaction: string; outAmount: string; priceImpactPct: number }> {
+}): Promise<{
+  swapTransaction: string;
+  outAmount: string;
+  minOutAmount: string;
+  priceImpactPct: number;
+  routeSummary: string;
+  networkFeeSol: number;
+}> {
   const inputMint = params.outputMint === USDC_MINT ? SOL_MINT : USDC_MINT;
   const atomicIn =
     inputMint === USDC_MINT
@@ -178,6 +186,7 @@ export async function buildJupiterSwapTransaction(params: {
           wrapAndUnwrapSol: true,
           dynamicComputeUnitLimit: true,
         }),
+        signal: AbortSignal.timeout(5000),
       });
       if (res.ok) {
         const json = (await res.json()) as { swapTransaction?: string };
@@ -186,7 +195,10 @@ export async function buildJupiterSwapTransaction(params: {
           return {
             swapTransaction: json.swapTransaction,
             outAmount: quote.outAmount,
+            minOutAmount: quote.otherAmountThreshold || quote.outAmount,
             priceImpactPct: Number.isFinite(imp) ? Math.abs(imp) * 100 : 0,
+            routeSummary: summarizeRoute(quote) || "Jupiter Direct",
+            networkFeeSol: 0.000005,
           };
         }
       }

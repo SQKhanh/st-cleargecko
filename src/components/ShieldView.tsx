@@ -8,6 +8,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Clock,
   Code2,
   Copy,
   Database,
@@ -23,7 +24,12 @@ import {
   Zap,
 } from "lucide-react";
 import { downloadShieldCardPng } from "@/lib/share-card";
-import { formatAgeHours, formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
+import {
+  formatAgeHours,
+  formatCompactFiat,
+  formatCompactUsd,
+  formatFiatValue,
+} from "@/lib/shield-score";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/lib/types";
 import { ComparePanel } from "./ComparePanel";
 import { ExplainTip, type GlossaryTerm } from "./ExplainTip";
@@ -228,9 +234,12 @@ export function ShieldView({
                   <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                     {report.name}
                   </h2>
-                  <span className="rounded-lg bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200/80">
-                    {report.symbol}
-                  </span>
+                  {report.symbol.trim().toLowerCase() !==
+                    report.name.trim().toLowerCase() && (
+                    <span className="rounded-lg bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200/80">
+                      {report.symbol}
+                    </span>
+                  )}
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide ${verdictTheme.pill}`}
                   >
@@ -327,16 +336,19 @@ export function ShieldView({
                   {report.coinProfile.athUsd !== null && (
                     <span className="inline-flex items-center">
                       ATH:
-                      <ExplainTip term="ath" />{" "}
+                      <ExplainTip term="ath" />
                       <strong className="ml-1 text-slate-900">
                         {formatFiatValue(
                           report.coinProfile.athUsd,
                           currency,
                           report.fiatRates
                         )}
-                      </strong>{" "}
-                      {report.coinProfile.athChangePct !== null &&
-                        `(${report.coinProfile.athChangePct.toFixed(1)}%)`}
+                      </strong>
+                      {report.coinProfile.athChangePct !== null && (
+                        <span className="ml-1">
+                          ({report.coinProfile.athChangePct.toFixed(1)}%)
+                        </span>
+                      )}
                     </span>
                   )}
                   {report.coinProfile.change7dPct !== null && (
@@ -362,6 +374,28 @@ export function ShieldView({
                       </strong>
                     </span>
                   )}
+                </div>
+              )}
+              {report.equitySession && (
+                <div
+                  className={`mt-3 flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
+                    report.equitySession.phase === "REGULAR_OPEN"
+                      ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                      : "border-amber-200 bg-amber-50/80 text-amber-950"
+                  }`}
+                >
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-700" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span>{report.equitySession.label}</span>
+                      <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                        {report.equitySession.etClock}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                      {report.equitySession.guidance}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -434,7 +468,7 @@ export function ShieldView({
                     <ExplainTip term="liquidity" />
                   </div>
                   <div className="font-semibold text-slate-800 tabular-nums">
-                    {formatCompactUsd(report.totalReserveUsd)}
+                    {formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)}
                   </div>
                 </div>
                 <div className="text-right">
@@ -443,14 +477,14 @@ export function ShieldView({
                     <ExplainTip term="volume_24h" />
                   </div>
                   <div className="font-semibold text-slate-800 tabular-nums">
-                    {formatCompactUsd(report.volume24hUsd)}
+                    {formatCompactFiat(report.volume24hUsd, currency, report.fiatRates)}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px]">
                 <span className="inline-flex items-center font-medium text-slate-600">
-                  $250 Instant Cash-Out
+                  {formatFiatValue(250, currency, report.fiatRates)} Cash-Out
                   <ExplainTip term="round_trip" />
                 </span>
                 {report.roundTrip250?.sellBackUsd !== null &&
@@ -464,8 +498,12 @@ export function ShieldView({
                           : "text-rose-700"
                     }`}
                   >
-                    ${report.roundTrip250.sellBackUsd.toFixed(2)} (-
-                    {(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)
+                    {formatFiatValue(
+                      report.roundTrip250.sellBackUsd,
+                      currency,
+                      report.fiatRates
+                    )}{" "}
+                    (-{(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)
                   </span>
                 ) : (
                   <span className="font-semibold text-rose-700">No Exit Route</span>
@@ -541,19 +579,67 @@ export function ShieldView({
             {sourcesOpen && (
               <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-900">
-                  <span>Live Data Provenance (Zero Mock Data)</span>
+                  <span>Live Data Provenance (HTTP &amp; Latency Proof)</span>
                   <span className="font-mono text-[10px] text-slate-500">
-                    Fetched: {new Date(report.fetchedAt).toUTCString()} ·{" "}
-                    {report.cacheHit ? "TTL Cached (<60s)" : "Fresh Live Call"}
+                    {new Date(report.fetchedAt).toUTCString()}
                   </span>
                 </div>
-                <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
-                  {report.provenance.map((src) => (
-                    <li key={src} className="font-mono">
-                      ✓ {src}
-                    </li>
-                  ))}
-                </ul>
+
+                {report.provenanceDetails && report.provenanceDetails.length > 0 ? (
+                  <div className="mt-2.5 divide-y divide-slate-200/70 rounded-xl border border-slate-200/80 bg-white">
+                    {report.provenanceDetails.map((item) => (
+                      <div
+                        key={`${item.provider}-${item.label}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-900">
+                            {item.provider}
+                          </span>
+                          <span className="mx-1.5 text-slate-300">·</span>
+                          <span className="text-slate-700">{item.label}</span>
+                          <div className="truncate font-mono text-[10px] text-slate-400">
+                            {item.endpoint}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                              item.httpStatus >= 200 && item.httpStatus < 400
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {item.httpStatus} OK
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {item.latencyMs}ms ·{" "}
+                            {item.cacheHit ? `Cached ${item.ageSeconds}s` : "Live"}
+                          </span>
+                          {item.verifyUrl && (
+                            <a
+                              href={item.verifyUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 font-semibold text-emerald-700 hover:underline"
+                            >
+                              Open <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                    {report.provenance.map((src) => (
+                      <li key={src} className="font-mono">
+                        ✓ {src}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
                 <p className="mt-2.5 border-t border-slate-200/80 pt-2 text-[11px] text-slate-500">
                   CoinGecko provides live market &amp; onchain token data; the 0–100 Shield Score and verdicts are computed independently by ClearGecko.
                 </p>
@@ -764,40 +850,42 @@ export function ShieldView({
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
                 <button
                   type="button"
                   onClick={() => void copyText(blinkApiUrl, "blink")}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 >
                   {copiedBlink ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       Copied Blink URL
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
                       Copy Blink URL
                     </>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void handleTestLiveBlink()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                >
-                  <Code2 className="h-3.5 w-3.5" />
-                  {testingBlink ? "Testing..." : blinkPayloadPreview ? "Hide JSON" : "Test Blink"}
-                </button>
-                <a
-                  href={dialToUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                >
-                  dial.to <ExternalLink className="h-3 w-3" />
-                </a>
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  <button
+                    type="button"
+                    onClick={() => void handleTestLiveBlink()}
+                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                  >
+                    <Code2 className="h-3.5 w-3.5 shrink-0" />
+                    {testingBlink ? "Testing..." : blinkPayloadPreview ? "Hide JSON" : "Test Blink"}
+                  </button>
+                  <a
+                    href={dialToUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                  >
+                    dial.to <ExternalLink className="h-3 w-3 shrink-0" />
+                  </a>
+                </div>
               </div>
 
               {blinkPayloadPreview && (
@@ -1006,7 +1094,7 @@ export function ShieldView({
                     </span>
                   </div>
                   <div className="truncate text-xs text-slate-500 tabular-nums">
-                    Liq {formatCompactUsd(item.reserveUsd)} · Age{" "}
+                    Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)} · Age{" "}
                     {formatAgeHours(item.ageHours)}
                   </div>
                 </div>

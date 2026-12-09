@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { buildJupiterSwapTransaction } from "@/lib/jupiter";
+import { sanitizePublicError } from "@/lib/security";
 import { buildTokenShieldReport } from "@/lib/shield-service";
 import { isValidSolanaAddress } from "@/lib/solana";
 import {
@@ -92,17 +93,30 @@ export async function POST(
       usdcAmount,
     });
 
+    const outUi = Number(swap.outAmount) / Math.pow(10, report.decimals);
+    const minOutUi = Number(swap.minOutAmount) / Math.pow(10, report.decimals);
+
     return NextResponse.json(
       {
         type: "transaction",
         transaction: swap.swapTransaction,
-        message: `ClearGecko ${report.score}/100 (${report.verdictLabel}): Swapping $${usdcAmount} USDC → ${report.symbol} via Jupiter (${swap.priceImpactPct.toFixed(2)}% impact).`,
+        message: `ClearGecko ${report.score}/100 (${report.verdictLabel}): Swapping $${usdcAmount} USDC → ${report.symbol} via ${swap.routeSummary} (${swap.priceImpactPct.toFixed(2)}% impact).`,
+        meta: {
+          routeSummary: swap.routeSummary,
+          expectedOutUi: Number.isFinite(outUi) ? outUi : null,
+          minOutUi: Number.isFinite(minOutUi) ? minOutUi : null,
+          priceImpactPct: swap.priceImpactPct,
+          networkFeeSol: swap.networkFeeSol,
+          txBytes: swap.swapTransaction.length,
+        },
       },
       { status: 200, headers: SOLANA_ACTION_HEADERS }
     );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to construct Blink swap transaction.";
+    const message = sanitizePublicError(
+      err,
+      "Failed to construct Blink swap transaction."
+    );
     return NextResponse.json(
       { message },
       { status: 400, headers: SOLANA_ACTION_HEADERS }

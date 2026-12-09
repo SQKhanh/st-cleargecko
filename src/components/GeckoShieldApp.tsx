@@ -174,8 +174,9 @@ export function GeckoShieldApp({
   // Debounced live CoinGecko search
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 2 || isValidSolanaAddress(trimmed)) {
       setSearchResults([]);
+      setDropdownOpen(false);
       setSearching(false);
       return;
     }
@@ -216,6 +217,7 @@ export function GeckoShieldApp({
   const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
+    setDropdownOpen(false);
     if (!trimmed) return;
     if (isValidSolanaAddress(trimmed)) {
       await loadTokenReport(trimmed);
@@ -672,7 +674,7 @@ export function GeckoShieldApp({
             </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            ClearGecko v4.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently.
+            ClearGecko v5.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
           </div>
         </div>
       </footer>

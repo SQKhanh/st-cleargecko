@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { fetchCgSearchPools } from "@/lib/coingecko";
+import { checkRateLimit, sanitizePublicError } from "@/lib/security";
 import { isValidSolanaAddress } from "@/lib/solana";
 
 export async function GET(req: Request) {
+  const limit = checkRateLimit(req, "api:search");
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const url = new URL(req.url);
-    const q = (url.searchParams.get("q") || "").trim();
+    const q = (url.searchParams.get("q") || "").trim().slice(0, 100);
     if (!q) {
       return NextResponse.json({ results: [] }, { status: 200 });
     }
@@ -34,7 +43,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ results }, { status: 200 });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Search failed.";
+    const message = sanitizePublicError(err, "Search failed.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

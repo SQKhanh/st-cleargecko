@@ -8,14 +8,18 @@ import {
   ExternalLink,
   Loader2,
   QrCode,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import {
+  BONK_MINT,
   DEFAULT_DEMO_MERCHANT,
   FIAT_CONFIG,
   PAY_TOKEN_OPTIONS,
+  SOL_MINT,
+  USDC_MINT,
 } from "@/lib/constants";
-import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
+import { formatCompactFiat, formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, PayQuoteResult } from "@/lib/types";
 import { ExplainTip } from "./ExplainTip";
 
@@ -84,6 +88,19 @@ export function PayView({
   };
 
   useEffect(() => {
+    const defaults = new Set(["25", "500000", "1500"]);
+    setFiatAmount((prev) =>
+      defaults.has(prev)
+        ? currency === "vnd"
+          ? "500000"
+          : currency === "php"
+            ? "1500"
+            : "25"
+        : prev
+    );
+  }, [currency]);
+
+  useEffect(() => {
     if (initialPayMint) {
       setPayTokenMint(initialPayMint);
       if (!PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint)) {
@@ -102,6 +119,14 @@ export function PayView({
     const num = Number(fiatAmount);
     if (!Number.isFinite(num) || num <= 0) {
       setError("Enter an amount greater than 0.");
+      return;
+    }
+    const cleanRecipient = recipient.trim();
+    if (cleanRecipient && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(cleanRecipient)) {
+      setQuote(null);
+      setError(
+        "Invalid Solana recipient address. ClearGecko never defaults away a typo — please verify the wallet address."
+      );
       return;
     }
     const reqId = ++latestQuoteReqRef.current;
@@ -127,6 +152,7 @@ export function PayView({
       setQuote(json as PayQuoteResult);
     } catch (e) {
       if (reqId !== latestQuoteReqRef.current) return;
+      setQuote(null);
       setError(e instanceof Error ? e.message : "Quote error.");
     } finally {
       if (reqId === latestQuoteReqRef.current) {
@@ -365,87 +391,149 @@ export function PayView({
           </a>
         </div>
 
-        {quote ? (
-          <div className="mt-5 flex flex-col items-center">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-              <img
-                src={quote.qrDataUrl}
-                alt="Solana Pay QR Code"
-                className="h-56 w-56 rounded-lg"
-              />
+        {error ? (
+          <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/80 p-5 text-xs text-rose-950">
+            <div className="flex items-center gap-2 font-bold text-rose-800">
+              <ShieldAlert className="h-4 w-4 text-rose-600" />
+              <span>Invoice Paused for Address Safety</span>
             </div>
-
-            <div className="mt-4 w-full rounded-2xl bg-slate-50 p-4 text-center">
-              {quote.memoNote && (
-                <div className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
-                  {quote.memoNote}
-                </div>
-              )}
-              <div className="text-xs text-slate-500">Customer Pays Exactly</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-                {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)}{" "}
-                {quote.payTokenSymbol}
-              </div>
-              <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                {quote.fiatAmount.toLocaleString("en-US")}{" "}
-                {quote.fiatCurrency.toUpperCase()} ≈ ${quote.usdEquivalent.toFixed(2)}{" "}
-                USD (1 {quote.payTokenSymbol} ={" "}
-                {formatFiatValue(quote.payTokenPriceUsd, "usd", quote.fiatRates)})
-              </div>
-            </div>
-
-            <div
-              className={`mt-3 flex w-full items-start gap-2.5 rounded-xl border p-3 text-xs ${
-                quote.liquiditySufficient
-                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-                  : "border-amber-200 bg-amber-50/80 text-amber-900"
-              }`}
-            >
-              {quote.liquiditySufficient ? (
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              )}
-              <div>
-                <div className="font-semibold">
-                  {quote.liquiditySufficient
-                    ? "Settlement Liquidity Verified"
-                    : "Low Liquidity Warning"}
-                </div>
-                <div className="mt-0.5 text-[11px] opacity-90">
-                  {quote.liquidityMessage} Pool depth:{" "}
-                  {formatCompactUsd(quote.poolReserveUsd)}.
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 flex w-full gap-2">
-              <button
-                type="button"
-                onClick={() => void copyUri()}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                {copiedUri ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    Copied URI
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy Solana Pay URI
-                  </>
-                )}
-              </button>
-
-              <a
-                href={quote.solanaPayUri}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-              >
-                Open Wallet <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
+            <p className="mt-2 leading-relaxed">{error}</p>
+            <p className="mt-1.5 text-[11px] text-rose-800/90">
+              Your funds remain untouched — ClearGecko refuses to generate a Solana Pay QR unless your destination wallet address is valid.
+            </p>
           </div>
+        ) : quote ? (
+          quote.safetyBlocked ? (
+            <div className="mt-5 space-y-4">
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/85 p-5 text-xs text-rose-950">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    Solana Pay Blocked
+                  </span>
+                  {quote.trustScore !== null && (
+                    <span className="font-bold text-rose-800 tabular-nums">
+                      Safety Score: {quote.trustScore}/100
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-3 space-y-2.5">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      1. What Happened
+                    </div>
+                    <p className="mt-0.5 text-sm font-bold text-rose-950">
+                      {quote.blockedHeadline}
+                    </p>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      2. Your Money Stays Safe
+                    </div>
+                    <p className="mt-0.5 leading-relaxed text-rose-900">
+                      {quote.blockedGuidance}
+                    </p>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      3. Next Step — Switch to a Safe Settlement Token
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPayTokenMint(USDC_MINT)}
+                        className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                      >
+                        Switch to USDC
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayTokenMint(SOL_MINT)}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                      >
+                        Switch to SOL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayTokenMint(BONK_MINT)}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                      >
+                        Switch to BONK
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-5 flex flex-col items-center">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+                <img
+                  src={quote.qrDataUrl}
+                  alt="Solana Pay QR Code"
+                  className="h-56 w-56 rounded-lg"
+                />
+              </div>
+
+              <div className="mt-4 w-full rounded-2xl bg-slate-50 p-4 text-center">
+                {quote.memoNote && (
+                  <div className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
+                    {quote.memoNote}
+                  </div>
+                )}
+                <div className="text-xs text-slate-500">Customer Pays Exactly</div>
+                <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
+                  {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)}{" "}
+                  {quote.payTokenSymbol}
+                </div>
+                <div className="mt-1 text-xs text-slate-500 tabular-nums">
+                  {quote.fiatAmount.toLocaleString("en-US")}{" "}
+                  {quote.fiatCurrency.toUpperCase()} ≈ ${quote.usdEquivalent.toFixed(2)}{" "}
+                  USD (1 {quote.payTokenSymbol} ={" "}
+                  {formatFiatValue(quote.payTokenPriceUsd, currency, quote.fiatRates)})
+                </div>
+              </div>
+
+              <div className="mt-3 flex w-full items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <div>
+                  <div className="font-semibold">Settlement Liquidity Verified</div>
+                  <div className="mt-0.5 text-[11px] opacity-90">
+                    {quote.liquidityMessage} Pool depth:{" "}
+                    {formatCompactFiat(quote.poolReserveUsd, currency, quote.fiatRates)} · ClearGecko 0% fee.
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex w-full gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyUri()}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  {copiedUri ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied URI
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Solana Pay URI
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={quote.solanaPayUri}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                >
+                  Open Wallet <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+          )
         ) : (
           <div className="flex h-72 items-center justify-center text-xs text-slate-400">
             Computing live Solana Pay QR...

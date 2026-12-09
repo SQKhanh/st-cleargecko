@@ -18,13 +18,18 @@ async function main() {
   const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
   const jup = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
   const nvdax = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
+  const libra = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
   const bonkPool = "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9";
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+  const rugWallet = "2bFsDxjvowTmknymHx4y4rriLnW1EYhvmFcLm9jftLeW";
   const traderWallet = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
 
-  await check("GET / (SSR auto-loaded BONK & zero 'localhost' leak)", async () => {
+  await check("GET / (SSR auto-loaded BONK, security headers & zero 'localhost')", async () => {
     const r = await fetch(`${base}/`);
     assert.equal(r.status, 200);
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(r.headers.get("x-frame-options"), "DENY");
+    assert.equal(r.headers.get("x-powered-by"), null, "X-Powered-By must be disabled");
     const html = await r.text();
     assert.ok(html.includes("ClearGecko"));
     assert.ok(html.includes("Bonk"));
@@ -63,13 +68,23 @@ async function main() {
     assert.ok(typeof j.holders.holders30dDelta === "number");
   });
 
-  await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA)", async () => {
+  await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA + Equity Session + ProvenanceDetails)", async () => {
     const r = await fetch(`${base}/api/shield/${nvdax}`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.symbol, "NVDAx");
     assert.equal(j.assetBadge, "Tokenized Stock · RWA");
+    assert.ok(j.equitySession && typeof j.equitySession.phase === "string");
+    assert.ok(Array.isArray(j.provenanceDetails) && j.provenanceDetails.length >= 4);
     assert.ok(j.score >= 70, `Expected NVDAx score >= 70, got ${j.score}`);
+  });
+
+  await check("RED-TEAM: GET /api/shield/[LIBRA] MUST cap <= 30 HIGH_RUG_RISK", async () => {
+    const r = await fetch(`${base}/api/shield/${libra}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.ok(j.score <= 30, `Expected LIBRA score <= 30, got ${j.score}`);
+    assert.equal(j.verdict, "HIGH_RUG_RISK");
   });
 
   await check("GET /api/shield/[JUP]", async () => {
@@ -150,16 +165,61 @@ async function main() {
     assert.ok(typeof j.liquidityHaircutPct === "number");
   });
 
-  await check("GET /api/wallet/[trader sample] (CG Balances + PnL + Jupiter Cash-Out)", async () => {
+  await check("GET /api/wallet/[trader sample] (Synced SOL, Cash-Out <= Paper & PnL)", async () => {
     const r = await fetch(`${base}/api/wallet/${traderWallet}`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.walletAddress, traderWallet);
     assert.ok(j.holdings.length >= 2);
     assert.ok(j.totalValueUsd > 0);
+    assert.ok(j.realCashOutUsd <= j.totalValueUsd + 0.01, `Cash-Out (${j.realCashOutUsd}) must never exceed Paper (${j.totalValueUsd})`);
+    assert.ok(j.liquidityHaircutUsd >= 0);
     assert.ok(j.pnl && j.pnl.totalRealizedPnlUsd > 1_000_000, "Expected >$1M realized PnL");
     assert.ok(j.pnl.totalTokensTraded > 100);
-    assert.ok(typeof j.realCashOutUsd === "number" && j.realCashOutUsd > 0);
+  });
+
+  await check("RED-TEAM: GET /api/wallet/[rug trap bagholder] exposes >50% Liquidity Haircut", async () => {
+    const r = await fetch(`${base}/api/wallet/${rugWallet}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.walletAddress, rugWallet);
+    assert.ok(j.totalValueUsd > 500);
+    assert.ok(j.liquidityHaircutPct >= 50, `Expected severe haircut >= 50%, got ${j.liquidityHaircutPct}%`);
+    assert.ok(j.realCashOutUsd < j.totalValueUsd * 0.5);
+  });
+
+  await check("RED-TEAM: POST /api/pay/quote on LIBRA MUST block QR generation", async () => {
+    const r = await fetch(`${base}/api/pay/quote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fiatCurrency: "usd",
+        fiatAmount: 50,
+        payTokenMint: libra,
+        recipientAddress: sampleWallet,
+      }),
+    });
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.safetyBlocked, true, "LIBRA Solana Pay MUST set safetyBlocked=true");
+    assert.equal(j.qrDataUrl, "", "Blocked token MUST NOT emit QR data URL");
+    assert.equal(j.solanaPayUri, "", "Blocked token MUST NOT emit solana: URI");
+  });
+
+  await check("RED-TEAM: POST /api/pay/quote refuses typo recipient (400 zero silent fallback)", async () => {
+    const r = await fetch(`${base}/api/pay/quote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fiatCurrency: "usd",
+        fiatAmount: 25,
+        payTokenMint: bonk,
+        recipientAddress: "invalid-wallet-typo-123",
+      }),
+    });
+    assert.equal(r.status, 400);
+    const j = await r.json();
+    assert.ok(j.error && /recipient/i.test(j.error));
   });
 
   await check("POST /api/pay/quote (500,000 VND in BONK with memoNote)", async () => {

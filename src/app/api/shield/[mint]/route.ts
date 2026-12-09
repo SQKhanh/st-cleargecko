@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, sanitizePublicError } from "@/lib/security";
 import { buildTokenShieldReport } from "@/lib/shield-service";
 import { isValidSolanaAddress } from "@/lib/solana";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
+  const limit = checkRateLimit(req, "api:shield");
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const { mint } = await context.params;
     if (!isValidSolanaAddress(mint)) {
@@ -17,9 +26,8 @@ export async function GET(
     const report = await buildTokenShieldReport(mint);
     return NextResponse.json(report, { status: 200 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to inspect Solana token.";
-    const status = /not found/i.test(message) ? 404 : 500;
+    const message = sanitizePublicError(err, "Failed to inspect Solana token.");
+    const status = /not found/i.test(message) ? 404 : /Invalid|Please enter/i.test(message) ? 400 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

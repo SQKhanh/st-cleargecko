@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { sanitizePublicError } from "@/lib/security";
 import {
+  checkUsEquitySession,
   computePayTokenQuantity,
   computeShieldScore,
+  formatCompactFiat,
   formatCompactUsd,
   formatFiatValue,
+  formatSignedCompactFiat,
   type ShieldScoringInput,
 } from "@/lib/shield-score";
 import type { FiatCurrency } from "@/lib/types";
@@ -201,8 +205,9 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(res.tokenAmount).toBeCloseTo(0.2, 6);
   });
 
-  it("formats VND without fractional decimals, USD with cents, and micro-prices accurately", () => {
+  it("formats VND without fractional decimals, VND micro-prices cleanly, and USD accurately", () => {
     expect(formatFiatValue(10, "vnd", rates)).toContain("250,000");
+    expect(formatFiatValue(0.000002, "vnd", rates)).toBe("0.0500 ₫");
     expect(formatFiatValue(12.5, "usd", rates)).toBe("$12.50");
     expect(formatFiatValue(0.00000189, "usd", rates)).toBe("$0.00000189");
   });
@@ -275,5 +280,77 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(formatCompactUsd(-42_500)).toBe("-$42.5K");
     expect(formatCompactUsd(0)).toBe("$0");
     expect(formatCompactUsd(null)).toBe("N/A");
+  });
+
+  it("blocks dead/un-sellable concentrated rugs (LIBRA pattern) <= 28 HIGH_RUG_RISK", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU",
+      symbol: "LIBRA",
+      totalReserveUsd: 328_370,
+      coingeckoCoinId: "libra-5",
+      gtVerified: false,
+      gtScore: 42.8,
+      top10Pct: 98.8,
+      top1Pct: 65,
+      roundTrip250: {
+        sellable: false,
+        roundTripLossPct: null,
+        sellBackUsd: null,
+      },
+      slippageTiers: [
+        {
+          usdAmount: 50,
+          expectedTokensUi: 1000,
+          priceImpactPct: 99.5,
+          effectivePriceUsd: 0.05,
+          spreadVsCoingeckoPct: 90,
+          routeSummary: "PumpSwap",
+          available: true,
+        },
+        {
+          usdAmount: 250,
+          expectedTokensUi: null,
+          priceImpactPct: null,
+          effectivePriceUsd: null,
+          spreadVsCoingeckoPct: null,
+          routeSummary: null,
+          available: false,
+        },
+      ],
+    });
+    expect(out.score).toBeLessThanOrEqual(28);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+    expect(out.plainEnglishBullets[0]).toMatch(/Exit|No clean|Extreme/i);
+  });
+
+  it("formats currency-consistent compact & signed fiat values across VND and EUR", () => {
+    expect(formatSignedCompactFiat(5_036_306, "vnd", rates)).toBe("+125.91B ₫");
+    expect(formatSignedCompactFiat(-3_510_461, "vnd", rates)).toBe("-87.76B ₫");
+    expect(formatCompactFiat(1_000_000, "eur", rates)).toBe("€900.0K");
+  });
+
+  it("classifies NYSE/Nasdaq Regular, Extended, and Weekend sessions accurately", () => {
+    // 2026-12-09 16:00 UTC = 11:00 AM ET Wed (Open)
+    expect(checkUsEquitySession(new Date("2026-12-09T16:00:00Z")).phase).toBe("REGULAR_OPEN");
+    // 2026-12-09 22:00 UTC = 17:00 PM ET Wed (After-hours Extended)
+    expect(checkUsEquitySession(new Date("2026-12-09T22:00:00Z")).phase).toBe("EXTENDED");
+    // 2026-12-12 16:00 UTC = Saturday ET (Weekend Closed)
+    expect(checkUsEquitySession(new Date("2026-12-12T16:00:00Z")).phase).toBe("MARKET_CLOSED");
+  });
+
+  it("redacts URLs and API keys while preserving explicit user validation guidance", () => {
+    expect(
+      sanitizePublicError(
+        new Error("Upstream https://pro-api.coingecko.com failed key=CG-SecretKey123456"),
+        "Safe fallback"
+      )
+    ).toBe("Upstream [upstream] failed key=[redacted]");
+    expect(
+      sanitizePublicError(
+        new Error("Invalid Solana recipient address. Please verify."),
+        "Safe fallback"
+      )
+    ).toBe("Invalid Solana recipient address. Please verify.");
   });
 });
