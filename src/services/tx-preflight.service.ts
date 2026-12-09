@@ -1,4 +1,4 @@
-import { rpcCall, simulateSolanaTransaction } from "@/adapters/solana";
+import { decodeSolanaTransactionIntent, rpcCall, simulateSolanaTransaction } from "@/adapters/solana";
 import { LAMPORTS_PER_SOL } from "@/domain/constants";
 import type { SimulatePreFlightResult } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
@@ -51,6 +51,8 @@ export async function runSolanaTxPreflight(params: {
     simulateSolanaTransaction(base64, validOwner ? [params.ownerAddress] : []).catch(() => null),
   ]);
 
+  const decodedIntent = decodeSolanaTransactionIntent(base64);
+
   if (!sim) {
     return {
       ok: false,
@@ -61,6 +63,7 @@ export async function runSolanaTxPreflight(params: {
       tokenDeltaUi: null,
       outputMint: params.outputMint ?? null,
       verifiedAt: nowIso,
+      decodedIntent,
     };
   }
 
@@ -81,5 +84,6 @@ export async function runSolanaTxPreflight(params: {
     tokenDeltaUi: null,
     outputMint: params.outputMint ?? null,
     verifiedAt: nowIso,
+    decodedIntent,
   };
 }

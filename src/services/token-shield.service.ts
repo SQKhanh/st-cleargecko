@@ -17,6 +17,7 @@ import {
 import { fetchSolanaMintSecurity } from "@/adapters/solana";
 import { getRegulatedAssetByMint, SOL_MINT } from "@/domain/constants";
 import { checkUsEquitySession } from "@/domain/scoring/equity-session";
+import { computeMevSlippageGuide } from "@/domain/scoring/mev-slippage";
 import { computeShieldScore } from "@/domain/scoring/safety-caps";
 import type { TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
@@ -103,9 +104,14 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     transferFeeBps: onchain.transferFeeBps,
     hasPermanentDelegate: onchain.hasPermanentDelegate,
     hasTransferHook: onchain.hasTransferHook,
+    transferHookAuthority: onchain.transferHookAuthority,
     hasDefaultFrozen: onchain.hasDefaultFrozen,
     hasMintCloseAuthority: onchain.hasMintCloseAuthority,
     isNonTransferable: onchain.isNonTransferable,
+    isPaused: onchain.isPaused,
+    hasPauseAuthority: onchain.hasPauseAuthority,
+    scaledUiMultiplier: onchain.scaledUiMultiplier,
+    isInterestBearing: onchain.isInterestBearing,
     cgMintAuthorityFlag: info?.mintAuthorityFlag ?? null,
     cgFreezeAuthorityFlag: info?.freezeAuthorityFlag ?? null,
     isHoneypot: info?.isHoneypot ?? null,
@@ -132,6 +138,15 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
   const isVerifiedStock =
     regAsset?.kind === "tokenized_stock" || scoring.assetBadge?.includes("Tokenized Stock") === true;
   const equitySession = isVerifiedStock ? checkUsEquitySession() : null;
+  const mevSlippageGuide = computeMevSlippageGuide({
+    totalReserveUsd,
+    roundTrip250,
+    ohlcv48h,
+  });
+  const lockedValues = pools
+    .map((p) => p.lockedLiquidityPct)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  const lpLockedPct = lockedValues.length > 0 ? Math.max(...lockedValues) : null;
 
   const encMint = encodeURIComponent(mint);
   const solscanTokenUrl = `https://solscan.io/token/${mint}`;
@@ -218,9 +233,14 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       transferFeeBps: onchain.transferFeeBps,
       hasPermanentDelegate: onchain.hasPermanentDelegate,
       hasTransferHook: onchain.hasTransferHook,
+      transferHookAuthority: onchain.transferHookAuthority,
       hasDefaultFrozen: onchain.hasDefaultFrozen,
       hasMintCloseAuthority: onchain.hasMintCloseAuthority,
       isNonTransferable: onchain.isNonTransferable,
+      isPaused: onchain.isPaused,
+      hasPauseAuthority: onchain.hasPauseAuthority,
+      scaledUiMultiplier: onchain.scaledUiMultiplier,
+      isInterestBearing: onchain.isInterestBearing,
       rpcVerified: onchain.rpcVerified,
     },
     holders: {
@@ -260,6 +280,8 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     },
     coinProfile,
     equitySession,
+    lpLockedPct,
+    mevSlippageGuide,
     fiatRates: fiatRes.rates,
     fetchedAt: new Date().toISOString(),
     cacheHit: overviewRes.cacheHit,

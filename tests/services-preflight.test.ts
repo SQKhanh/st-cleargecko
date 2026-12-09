@@ -1,5 +1,6 @@
-import { Transaction } from "@solana/web3.js";
+import { type Blockhash, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decodeSolanaTransactionIntent } from "@/adapters/solana/tx-decoder";
 import {
   DEFAULT_SAMPLE_WALLET,
   LEGACY_ATA_RENT_LAMPORTS,
@@ -15,6 +16,16 @@ vi.mock("@/adapters/coingecko", () => ({
 }));
 
 vi.mock("@/adapters/solana", () => ({
+  decodeSolanaTransactionIntent: vi.fn((raw: string) =>
+    raw === "A".repeat(80) ? null : {
+      programLabels: ["SPL Token", "Token-2022"],
+      unknownPrograms: [],
+      instructionCount: 2,
+      hasDangerousAuthorityOp: false,
+      dangerousOps: [],
+      plainEnglishSummary: "2 instruction(s) across SPL Token, Token-2022 · 0 SetAuthority/Approve/Burn ops.",
+    }
+  ),
   fetchLatestBlockhash: vi.fn().mockResolvedValue({
     blockhash: "11111111111111111111111111111111",
     lastValidBlockHeight: 123456,
@@ -94,5 +105,44 @@ describe("Rent Reclaim & Pre-Flight Simulation Services (Slice 3)", () => {
     expect(res.ok).toBe(false);
     expect(res.unitsConsumed).toBe(1850);
     expect(res.errorMessage).toContain("lacks sufficient token balance");
+  });
+
+  it("INV-08: real decodeSolanaTransactionIntent identifies clean CloseAccount vs dangerous SPL SetAuthority opcode", async () => {
+    const owner = new PublicKey(DEFAULT_SAMPLE_WALLET);
+    const dummyBlockhash = "11111111111111111111111111111111" as Blockhash;
+
+    const cleanTx = new Transaction({ blockhash: dummyBlockhash, lastValidBlockHeight: 1, feePayer: owner });
+    cleanTx.add(
+      new TransactionInstruction({
+        programId: new PublicKey(SPL_TOKEN_PROGRAM),
+        keys: [{ pubkey: owner, isSigner: true, isWritable: true }],
+        data: Buffer.from([9]),
+      })
+    );
+    const cleanB64 = Buffer.from(
+      await cleanTx.serialize({ requireAllSignatures: false, verifySignatures: false })
+    ).toString("base64");
+
+    const cleanIntent = decodeSolanaTransactionIntent(cleanB64);
+    expect(cleanIntent).not.toBeNull();
+    expect(cleanIntent?.hasDangerousAuthorityOp).toBe(false);
+    expect(cleanIntent?.programLabels).toContain("SPL Token");
+
+    const evilTx = new Transaction({ blockhash: dummyBlockhash, lastValidBlockHeight: 1, feePayer: owner });
+    evilTx.add(
+      new TransactionInstruction({
+        programId: new PublicKey(SPL_TOKEN_PROGRAM),
+        keys: [{ pubkey: owner, isSigner: true, isWritable: true }],
+        data: Buffer.from([6, 0]),
+      })
+    );
+    const evilB64 = Buffer.from(
+      await evilTx.serialize({ requireAllSignatures: false, verifySignatures: false })
+    ).toString("base64");
+
+    const evilIntent = decodeSolanaTransactionIntent(evilB64);
+    expect(evilIntent).not.toBeNull();
+    expect(evilIntent?.hasDangerousAuthorityOp).toBe(true);
+    expect(evilIntent?.dangerousOps).toContain("SPL SetAuthority");
   });
 });

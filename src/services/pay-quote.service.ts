@@ -153,6 +153,8 @@ export async function buildPayQuote(params: {
     hasTransferHook: Boolean(onchainSec?.hasTransferHook),
     hasDefaultFrozen: Boolean(onchainSec?.hasDefaultFrozen),
     isNonTransferable: Boolean(onchainSec?.isNonTransferable),
+    isPaused: Boolean(onchainSec?.isPaused),
+    hasPauseAuthority: Boolean(onchainSec?.hasPauseAuthority),
     transferFeeBps: onchainSec?.transferFeeBps,
     liquiditySufficient,
     liquidityMessage,

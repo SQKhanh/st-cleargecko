@@ -11,6 +11,10 @@ interface ParsedExtensionEntry {
   extension?: string;
   state?: {
     state?: string;
+    paused?: boolean;
+    authority?: string | null;
+    programId?: string | null;
+    multiplier?: number | string;
     newerTransferFee?: { transferFeeBasisPoints?: number };
     olderTransferFee?: { transferFeeBasisPoints?: number };
   };
@@ -35,9 +39,14 @@ const UNKNOWN_MINT_SEC: OnchainMintSecurity = {
   transferFeeBps: null,
   hasPermanentDelegate: false,
   hasTransferHook: false,
+  transferHookAuthority: null,
   hasDefaultFrozen: false,
   hasMintCloseAuthority: false,
   isNonTransferable: false,
+  isPaused: false,
+  hasPauseAuthority: false,
+  scaledUiMultiplier: null,
+  isInterestBearing: false,
   rpcVerified: false,
 };
 
@@ -87,6 +96,22 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
       typeof defaultFrozenExt?.state?.state === "string" &&
       /frozen/i.test(defaultFrozenExt.state.state);
 
+    const pausableExt = rawExts.find((e) => /^pausable$/i.test(e.extension || ""));
+    const isPaused = Boolean(pausableExt?.state?.paused);
+    const hasPauseAuthority = Boolean(pausableExt?.state?.authority);
+
+    const hookExt = rawExts.find((e) => /^transferHook$/i.test(e.extension || ""));
+    const transferHookAuthority =
+      typeof hookExt?.state?.authority === "string" && hookExt.state.authority.length > 0
+        ? hookExt.state.authority
+        : null;
+
+    const scaledExt = rawExts.find((e) => /^scaledUiAmount$/i.test(e.extension || ""));
+    const rawMult = Number(scaledExt?.state?.multiplier);
+    const scaledUiMultiplier = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : null;
+
+    const isInterestBearing = extensions.some((e) => /interestBearingConfig/i.test(e));
+
     const decimals = typeof info.decimals === "number" ? info.decimals : 6;
     const supplyFormatted =
       typeof info.supply === "string" ? formatBigIntSupply(info.supply, decimals) : null;
@@ -102,9 +127,14 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
       transferFeeBps,
       hasPermanentDelegate: extensions.some((e) => /permanentDelegate/i.test(e)),
       hasTransferHook: extensions.some((e) => /transferHook/i.test(e)),
+      transferHookAuthority,
       hasDefaultFrozen,
       hasMintCloseAuthority: extensions.some((e) => /mintCloseAuthority/i.test(e)),
       isNonTransferable: extensions.some((e) => /nonTransferable/i.test(e)),
+      isPaused,
+      hasPauseAuthority,
+      scaledUiMultiplier,
+      isInterestBearing,
       rpcVerified: true,
     };
   });
