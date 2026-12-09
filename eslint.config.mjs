@@ -25,6 +25,7 @@ const eslintConfig = [
       "src/domain/**/*.{ts,tsx}",
       "src/adapters/**/*.{ts,tsx}",
       "src/infra/**/*.{ts,tsx}",
+      "src/services/**/*.{ts,tsx}",
       "src/app/api/**/*.{ts,tsx}",
     ],
     rules: {

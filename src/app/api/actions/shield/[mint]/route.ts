@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { buildJupiterSwapTransaction } from "@/adapters/jupiter";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { checkRateLimit, sanitizePublicError } from "@/infra/security";
-import { buildTokenShieldReport } from "@/lib/shield-service";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
+import { runSolanaTxPreflight } from "@/services/tx-preflight.service";
 import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
 
 function resolveOrigin(req: Request): string {
@@ -100,6 +101,12 @@ export async function POST(
       usdcAmount,
     });
 
+    const preflight = await runSolanaTxPreflight({
+      serializedTxBase64: swap.swapTransaction,
+      ownerAddress: account,
+      outputMint: mint,
+    }).catch(() => null);
+
     const outUi = Number(swap.outAmount) / Math.pow(10, report.decimals);
     const minOutUi = Number(swap.minOutAmount) / Math.pow(10, report.decimals);
 
@@ -115,6 +122,7 @@ export async function POST(
           priceImpactPct: swap.priceImpactPct,
           networkFeeSol: swap.networkFeeSol,
           txBytes: swap.swapTransaction.length,
+          preflight,
         },
       },
       { status: 200, headers: SOLANA_ACTION_HEADERS }
