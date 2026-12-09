@@ -1,0 +1,37 @@
+"use client";
+
+import React from "react";
+import { Moon, Sun } from "lucide-react";
+import { useThemePreference } from "@/hooks/useThemePreference";
+
+export function ThemeToggle() {
+  const { mounted, theme, toggleTheme } = useThemePreference();
+
+  if (!mounted) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white"
+      />
+    );
+  }
+
+  const isDark = theme === "dark";
+
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      data-testid="theme-toggle"
+      aria-label={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
+      title={isDark ? "Switch to Light Mode" : "Switch to Obsidian Dark Mode"}
+      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600"
+    >
+      {isDark ? (
+        <Sun className="h-4 w-4 text-amber-400" />
+      ) : (
+        <Moon className="h-4 w-4 text-slate-600" />
+      )}
+    </button>
+  );
+}

@@ -7,6 +7,7 @@ import { TokenAvatar } from "@/components/TokenAvatar";
 import { formatCompactFiat } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
+import { useThemePreference } from "@/hooks/useThemePreference";
 import { downloadShieldCardPng } from "@/lib/cards/receipt-canvas";
 
 interface SafeExecutionPanelProps {
@@ -31,6 +32,7 @@ export function SafeExecutionPanel({
   const [blinkPayloadPreview, setBlinkPayloadPreview] = useState<string | null>(null);
   const [testingBlink, setTestingBlink] = useState<boolean>(false);
   const { copy, isCopied } = useClipboardFeedback();
+  const { theme } = useThemePreference();
 
   const isHighRisk = report.verdict === "HIGH_RUG_RISK";
   const canSwap = !isHighRisk || unlockHighRiskSwap;
@@ -126,7 +128,7 @@ export function SafeExecutionPanel({
       <div className="mt-2.5 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => downloadShieldCardPng(report, currency)}
+          onClick={() => downloadShieldCardPng(report, currency, theme)}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
         >
           <Download className="h-3.5 w-3.5 text-emerald-600" />

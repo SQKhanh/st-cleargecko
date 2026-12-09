@@ -94,7 +94,7 @@ export function VerdictHeroCard({
                       report.spoofWarning
                         ? "bg-rose-100 text-rose-800"
                         : isTokenizedStock
-                          ? "bg-slate-900 text-white"
+                          ? "bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100"
                           : isRegulatedStable
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-slate-100 text-slate-700"

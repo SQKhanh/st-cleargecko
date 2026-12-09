@@ -25,7 +25,7 @@ export function ScoreTelemetryCard({
       <div className="flex items-center gap-4">
         <div className="relative h-22 w-22 shrink-0">
           <svg className="h-22 w-22 -rotate-90" viewBox="0 0 88 88">
-            <circle cx="44" cy="44" r={radius} stroke="#E2E8F0" strokeWidth="8" fill="none" />
+            <circle cx="44" cy="44" r={radius} stroke="var(--cg-chart-track)" strokeWidth="8" fill="none" />
             <circle
               cx="44"
               cy="44"

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Compass, LogOut, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { FIAT_CONFIG } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
 
@@ -86,6 +87,7 @@ export function AppHeader({
         </nav>
 
         <div className="order-2 flex items-center gap-1.5 sm:order-3 sm:gap-2">
+          <ThemeToggle />
           <button
             type="button"
             onClick={onOpenGuide}

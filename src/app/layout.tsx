@@ -28,14 +28,34 @@ export const metadata: Metadata = {
   },
 };
 
+const ANTI_FOUC_SCRIPT = `
+try {
+  var t = window.localStorage.getItem("cleargecko_theme");
+  var isDark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  if (isDark) {
+    document.documentElement.classList.add("dark");
+    document.documentElement.style.colorScheme = "dark";
+  } else {
+    document.documentElement.style.colorScheme = "light";
+  }
+} catch (e) {}
+`.trim();
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-[#F8FAFC] text-slate-900 antialiased">
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
+      </head>
+      <body className="min-h-screen antialiased">
         {children}
       </body>
     </html>

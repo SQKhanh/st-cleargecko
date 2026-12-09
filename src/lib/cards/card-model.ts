@@ -11,8 +11,18 @@ export interface VerdictColorTheme {
 }
 
 export function getVerdictTheme(
-  verdictColor?: "emerald" | "amber" | "rose"
+  verdictColor?: "emerald" | "amber" | "rose",
+  themeMode: "light" | "dark" = "light"
 ): VerdictColorTheme {
+  if (themeMode === "dark") {
+    if (verdictColor === "rose") {
+      return { bg: "#2B121D", fg: "#FB7185", border: "#881337" };
+    }
+    if (verdictColor === "amber") {
+      return { bg: "#291E0B", fg: "#FBBF24", border: "#78350F" };
+    }
+    return { bg: "#09261D", fg: "#34D399", border: "#065F46" };
+  }
   if (verdictColor === "rose") {
     return { bg: "#FFF1F2", fg: "#E11D48", border: "#FECDD3" };
   }

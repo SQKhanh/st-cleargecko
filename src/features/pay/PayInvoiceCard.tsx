@@ -123,7 +123,10 @@ export function PayInvoiceCard({
           </div>
         ) : (
           <div className="mt-5 flex flex-col items-center">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+            <div
+              data-qr-quiet-zone="true"
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
+            >
               <img src={quote.qrDataUrl} alt="Solana Pay QR Code" className="h-56 w-56 rounded-lg" />
             </div>
 

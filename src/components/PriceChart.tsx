@@ -271,14 +271,14 @@ export function PriceChart({
             y1={12}
             x2={activePt.x}
             y2={188}
-            stroke="#CBD5E1"
+            stroke="var(--cg-chart-grid)"
             strokeDasharray="3 3"
           />
           <circle
             cx={activePt.x}
             cy={activePt.y}
             r="4.5"
-            fill="#FFFFFF"
+            fill="var(--cg-bg-surface)"
             stroke={strokeColor}
             strokeWidth="2.5"
           />

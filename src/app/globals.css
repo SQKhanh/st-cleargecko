@@ -1,14 +1,40 @@
 @import "tailwindcss";
 @import "driver.js/dist/driver.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --cg-bg-canvas: #f8fafc;
+  --cg-bg-surface: #ffffff;
+  --cg-bg-subtle: #f1f5f9;
+  --cg-border: rgba(226, 232, 240, 0.85);
+  --cg-text-primary: #0f172a;
+  --cg-text-secondary: #475569;
+  --cg-text-muted: #64748b;
+  --cg-chart-grid: #e2e8f0;
+  --cg-chart-track: #e2e8f0;
+}
+
+html.dark {
+  --cg-bg-canvas: #0b0f17;
+  --cg-bg-surface: #111827;
+  --cg-bg-subtle: #1e293b;
+  --cg-border: rgba(148, 163, 184, 0.2);
+  --cg-text-primary: #f8fafc;
+  --cg-text-secondary: #cbd5e1;
+  --cg-text-muted: #94a3b8;
+  --cg-chart-grid: rgba(148, 163, 184, 0.16);
+  --cg-chart-track: #334155;
+}
+
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--cg-bg-canvas);
+  color: var(--cg-text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -16,6 +42,177 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Obsidian Dark Semantic Overrides (WCAG 2.1 AA >= 4.5:1 Contrast) */
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/90,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/75,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/55,
+html.dark .bg-slate-50\/50 {
+  background-color: var(--cg-bg-subtle);
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70 {
+  background-color: var(--cg-bg-surface);
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90,
+html.dark .bg-slate-200 {
+  background-color: #1e293b;
+}
+
+html.dark .from-white {
+  --tw-gradient-from: #111827;
+}
+html.dark .via-white {
+  --tw-gradient-via: #111827;
+}
+html.dark .to-emerald-50\/40 {
+  --tw-gradient-to: rgba(16, 185, 129, 0.12);
+}
+html.dark .to-amber-50\/45 {
+  --tw-gradient-to: rgba(245, 158, 11, 0.12);
+}
+html.dark .to-rose-50\/50 {
+  --tw-gradient-to: rgba(244, 63, 94, 0.14);
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-white:hover {
+  background-color: #273449;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/75,
+html.dark .border-slate-200\/70,
+html.dark .ring-slate-200,
+html.dark .ring-slate-200\/80,
+html.dark .ring-slate-200\/70,
+html.dark .divide-slate-100 > :not(:last-child),
+html.dark .divide-slate-200\/70 > :not(:last-child) {
+  border-color: var(--cg-border);
+  --tw-ring-color: var(--cg-border);
+}
+
+html.dark .text-slate-900 {
+  color: #f8fafc;
+}
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8;
+}
+
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover,
+html.dark .hover\:text-slate-700:hover {
+  color: #f8fafc;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/75,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/55,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/90,
+html.dark .border-emerald-200\/80,
+html.dark .ring-emerald-200,
+html.dark .ring-emerald-200\/80 {
+  border-color: rgba(16, 185, 129, 0.35);
+  --tw-ring-color: rgba(16, 185, 129, 0.35);
+}
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #34d399;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-50\/75,
+html.dark .bg-amber-100,
+html.dark .bg-amber-200\/80 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html.dark .border-amber-200,
+html.dark .border-amber-300,
+html.dark .ring-amber-200\/80,
+html.dark .ring-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35);
+  --tw-ring-color: rgba(245, 158, 11, 0.35);
+}
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fbbf24;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/85,
+html.dark .bg-rose-50\/80,
+html.dark .bg-rose-50\/70,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.15);
+}
+html.dark .border-rose-200,
+html.dark .border-rose-300,
+html.dark .ring-rose-200\/80 {
+  border-color: rgba(244, 63, 94, 0.36);
+  --tw-ring-color: rgba(244, 63, 94, 0.36);
+}
+html.dark .text-rose-950,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700,
+html.dark .text-rose-600 {
+  color: #fb7185;
+}
+
+/* Primary Buttons & Active Nav/Pills visibility in Dark Mode */
+html.dark button.bg-slate-900,
+html.dark a.bg-slate-900 {
+  background-color: #10b981;
+  color: #022c22;
+}
+html.dark button.bg-slate-900:hover,
+html.dark a.bg-slate-900:hover {
+  background-color: #34d399;
+}
+html.dark button.bg-slate-900 svg,
+html.dark a.bg-slate-900 svg {
+  color: #022c22;
+}
+
+/* INV-12 Optical QR Quiet-Zone Guarantee in ALL Themes */
+html.dark [data-qr-quiet-zone="true"],
+[data-qr-quiet-zone="true"] {
+  background-color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
 }
 
 /* ClearGecko Apple/Stripe Driver.js Spotlight Popover Theme */
@@ -29,7 +226,6 @@ body {
   font-family: var(--font-sans);
   max-width: min(360px, calc(100vw - 24px));
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-title {
   display: block;
   margin-right: 40px;
@@ -40,19 +236,16 @@ body {
   letter-spacing: -0.01em;
   line-height: 1.35;
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-description {
   margin-top: 6px;
   font-size: 13px;
   line-height: 1.55;
   color: #475569;
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-footer {
   margin-top: 16px;
   align-items: center;
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-progress-text {
   font-size: 11px;
   font-weight: 600;
@@ -61,7 +254,6 @@ body {
   padding: 3px 9px;
   border-radius: 9999px;
 }
-
 .driver-popover.cleargecko-tour-popover button.driver-popover-next-btn,
 .driver-popover.cleargecko-tour-popover button.driver-popover-prev-btn {
   text-shadow: none;
@@ -71,27 +263,22 @@ body {
   padding: 6px 12px;
   transition: background-color 150ms ease, color 150ms ease;
 }
-
 .driver-popover.cleargecko-tour-popover button.driver-popover-next-btn {
   background-color: #0f172a;
   color: #ffffff;
   border: 1px solid #0f172a;
 }
-
 .driver-popover.cleargecko-tour-popover button.driver-popover-next-btn:hover {
   background-color: #1e293b;
 }
-
 .driver-popover.cleargecko-tour-popover button.driver-popover-prev-btn {
   background-color: #f8fafc;
   color: #334155;
   border: 1px solid #e2e8f0;
 }
-
 .driver-popover.cleargecko-tour-popover button.driver-popover-prev-btn:hover {
   background-color: #f1f5f9;
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-close-btn {
   top: 14px;
   right: 14px;
@@ -103,8 +290,38 @@ body {
   height: 28px;
   border-radius: 9999px;
 }
-
 .driver-popover.cleargecko-tour-popover .driver-popover-close-btn:hover {
   color: #0f172a;
   background-color: #f1f5f9;
+}
+
+html.dark .driver-popover.cleargecko-tour-popover {
+  border-color: rgba(148, 163, 184, 0.25);
+  background-color: #111827;
+  color: #f8fafc;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-title {
+  color: #f8fafc;
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-description {
+  color: #cbd5e1;
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-progress-text {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}
+html.dark .driver-popover.cleargecko-tour-popover button.driver-popover-next-btn {
+  background-color: #10b981;
+  color: #022c22;
+  border-color: #10b981;
+}
+html.dark .driver-popover.cleargecko-tour-popover button.driver-popover-prev-btn {
+  background-color: #1e293b;
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-close-btn:hover {
+  color: #f8fafc;
+  background-color: #1e293b;
 }

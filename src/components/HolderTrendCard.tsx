@@ -170,7 +170,7 @@ export function HolderTrendCard({
           y1={chart.height / 2}
           x2={chart.width - 10}
           y2={chart.height / 2}
-          stroke="#E2E8F0"
+          stroke="var(--cg-chart-grid)"
           strokeDasharray="3 3"
           strokeWidth="1"
         />
@@ -187,7 +187,7 @@ export function HolderTrendCard({
           cx={activePt.x}
           cy={activePt.y}
           r="4"
-          fill="#FFFFFF"
+          fill="var(--cg-bg-surface)"
           stroke={stroke}
           strokeWidth="2.2"
         />

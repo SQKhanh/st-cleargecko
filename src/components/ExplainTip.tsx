@@ -202,18 +202,18 @@ export function ExplainTip({ term }: { term: GlossaryTerm }) {
             id={tooltipId}
             style={floatingStyles}
             {...getFloatingProps()}
-            className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-700/80 bg-slate-900 p-3.5 text-left text-xs leading-relaxed font-normal normal-case tracking-normal text-slate-100 shadow-2xl"
+            className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-700/80 bg-slate-900 p-3.5 text-left text-xs leading-relaxed font-normal normal-case tracking-normal text-slate-100 shadow-2xl dark:border-slate-600 dark:bg-slate-800"
           >
             <FloatingArrow
               ref={arrowRef}
               context={context}
-              fill="#0F172A"
+              className="fill-slate-900 dark:fill-slate-800"
               width={12}
               height={6}
             />
             <div className="font-bold text-emerald-400">{entry.title}</div>
             <p className="mt-1 text-slate-200">{entry.meaning}</p>
-            <p className="mt-2 rounded-lg bg-slate-800/90 px-2.5 py-1.5 text-[11px] text-slate-300">
+            <p className="mt-2 rounded-lg bg-slate-800/90 px-2.5 py-1.5 text-[11px] text-slate-300 dark:bg-slate-900/70">
               <strong className="text-white">Watch for:</strong> {entry.watchFor}
             </p>
           </div>
