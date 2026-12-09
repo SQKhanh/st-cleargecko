@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
-import { buildJupiterSwapTransaction } from "@/lib/jupiter";
-import { sanitizePublicError } from "@/lib/security";
+import { buildJupiterSwapTransaction } from "@/adapters/jupiter";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { checkRateLimit, sanitizePublicError } from "@/infra/security";
 import { buildTokenShieldReport } from "@/lib/shield-service";
-import { isValidSolanaAddress } from "@/lib/solana";
-import {
-  buildShieldActionGetPayload,
-  SOLANA_ACTION_HEADERS,
-} from "@/lib/solana-actions";
+import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
 
 function resolveOrigin(req: Request): string {
   const url = new URL(req.url);
@@ -25,6 +22,14 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
+  const limit = checkRateLimit(req, "api:actions:get", 120);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { message: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429, headers: SOLANA_ACTION_HEADERS }
+    );
+  }
+
   try {
     const { mint } = await context.params;
     if (!isValidSolanaAddress(mint)) {
@@ -38,12 +43,8 @@ export async function GET(
     const payload = buildShieldActionGetPayload(report, resolveOrigin(req));
     return NextResponse.json(payload, { status: 200, headers: SOLANA_ACTION_HEADERS });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Unable to load ClearGecko Blink.";
-    return NextResponse.json(
-      { message },
-      { status: 400, headers: SOLANA_ACTION_HEADERS }
-    );
+    const message = sanitizePublicError(err, "Unable to load ClearGecko Blink.");
+    return NextResponse.json({ message }, { status: 400, headers: SOLANA_ACTION_HEADERS });
   }
 }
 
@@ -51,6 +52,14 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
+  const limit = checkRateLimit(req, "api:actions:post", 60);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { message: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429, headers: SOLANA_ACTION_HEADERS }
+    );
+  }
+
   try {
     const { mint } = await context.params;
     if (!isValidSolanaAddress(mint)) {
@@ -63,9 +72,7 @@ export async function POST(
     const url = new URL(req.url);
     const amountRaw = Number(url.searchParams.get("amount") || "25");
     const usdcAmount =
-      Number.isFinite(amountRaw) && amountRaw > 0 && amountRaw <= 50_000
-        ? amountRaw
-        : 25;
+      Number.isFinite(amountRaw) && amountRaw > 0 && amountRaw <= 50_000 ? amountRaw : 25;
     const confirmRisk = url.searchParams.get("confirmRisk") === "true";
 
     const body = (await req.json().catch(() => ({}))) as { account?: string };
@@ -113,13 +120,7 @@ export async function POST(
       { status: 200, headers: SOLANA_ACTION_HEADERS }
     );
   } catch (err) {
-    const message = sanitizePublicError(
-      err,
-      "Failed to construct Blink swap transaction."
-    );
-    return NextResponse.json(
-      { message },
-      { status: 400, headers: SOLANA_ACTION_HEADERS }
-    );
+    const message = sanitizePublicError(err, "Failed to construct Blink swap transaction.");
+    return NextResponse.json({ message }, { status: 400, headers: SOLANA_ACTION_HEADERS });
   }
 }

@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
-import { fetchCgDiscovery, fetchCgFiatRates } from "@/lib/coingecko";
-import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/lib/constants";
+import { fetchCgDiscovery, fetchCgFiatRates } from "@/adapters/coingecko";
+import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
+import { checkRateLimit, sanitizePublicError } from "@/infra/security";
 
 const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pussy|boob)/i;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const limit = checkRateLimit(req, "api:discover", 120);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
+
   try {
     const [discovery, fiatRes] = await Promise.all([
       fetchCgDiscovery(),
@@ -22,9 +31,8 @@ export async function GET() {
       ) || discovery.trending[0];
 
     const newPoolTop =
-      discovery.newPools.find(
-        (t) => !PROFANE_RE.test(`${t.name} ${t.symbol}`)
-      ) || discovery.newPools[0];
+      discovery.newPools.find((t) => !PROFANE_RE.test(`${t.name} ${t.symbol}`)) ||
+      discovery.newPools[0];
 
     const presets = [
       { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
@@ -56,11 +64,15 @@ export async function GET() {
         solPriceUsd: fiatRes.solPriceUsd,
         fetchedAt: new Date().toISOString(),
       },
-      { status: 200 }
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        },
+      }
     );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to load Solana market discovery.";
+    const message = sanitizePublicError(err, "Failed to load Solana market discovery.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
