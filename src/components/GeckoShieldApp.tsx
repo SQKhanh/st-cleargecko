@@ -239,7 +239,7 @@ export function GeckoShieldApp({
     }
   };
 
-  const handleConnectWallet = async () => {
+  const handleConnectWallet = async (switchToWallet = true): Promise<string | null> => {
     setWalletNotice(null);
     const w = window as unknown as {
       solana?: {
@@ -258,8 +258,8 @@ export function GeckoShieldApp({
         const pk = resp?.publicKey?.toString();
         if (pk) {
           setConnectedWallet(pk);
-          setMode("wallet");
-          return;
+          if (switchToWallet) setMode("wallet");
+          return pk;
         }
       }
       if (w.solflare?.connect) {
@@ -267,16 +267,20 @@ export function GeckoShieldApp({
         const pk = w.solflare.publicKey?.toString();
         if (pk) {
           setConnectedWallet(pk);
-          setMode("wallet");
-          return;
+          if (switchToWallet) setMode("wallet");
+          return pk;
         }
       }
-      setMode("wallet");
-      setWalletNotice(
-        "No Phantom/Solflare extension detected in this browser — paste any Solana address or click 'Try Sample Active Wallet' below."
-      );
+      if (switchToWallet) {
+        setMode("wallet");
+        setWalletNotice(
+          "No Phantom/Solflare extension detected in this browser — paste any Solana address or click 'Clean Retail Wallet' / 'Trader Wallet' below."
+        );
+      }
+      return null;
     } catch {
       setWalletNotice("Wallet connection was cancelled.");
+      return null;
     }
   };
 
@@ -607,6 +611,8 @@ export function GeckoShieldApp({
                     setMode("pay");
                   }}
                   appOrigin={appOrigin}
+                  connectedWallet={connectedWallet}
+                  onConnectWallet={() => handleConnectWallet(false)}
                 />
               </div>
             ) : null}
@@ -666,7 +672,7 @@ export function GeckoShieldApp({
             </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            ClearGecko v3.0 · Consumer Protection for Solana
+            ClearGecko v4.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently.
           </div>
         </div>
       </footer>

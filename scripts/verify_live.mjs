@@ -20,6 +20,7 @@ async function main() {
   const nvdax = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
   const bonkPool = "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9";
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+  const traderWallet = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
 
   await check("GET / (SSR auto-loaded BONK & zero 'localhost' leak)", async () => {
     const r = await fetch(`${base}/`);
@@ -46,7 +47,7 @@ async function main() {
     assert.equal(j.coingeckoConfigured, true);
   });
 
-  await check("GET /api/shield/[BONK] (with CoinProfile & RoundTrip250)", async () => {
+  await check("GET /api/shield/[BONK] (CoinProfile, RoundTrip250 & HoldersChart 30D)", async () => {
     const r = await fetch(`${base}/api/shield/${bonk}`);
     assert.equal(r.status, 200);
     const j = await r.json();
@@ -58,6 +59,8 @@ async function main() {
     assert.equal(j.slippageTiers.length, 3);
     assert.ok(j.roundTrip250 && j.roundTrip250.sellable === true);
     assert.ok(j.coinProfile && j.coinProfile.marketCapRank > 0);
+    assert.ok(Array.isArray(j.holders.holdersChart30d) && j.holders.holdersChart30d.length >= 10);
+    assert.ok(typeof j.holders.holders30dDelta === "number");
   });
 
   await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA)", async () => {
@@ -136,13 +139,27 @@ async function main() {
     assert.ok(Array.isArray(j.results) && j.results.length > 0);
   });
 
-  await check("GET /api/wallet/[sample]", async () => {
+  await check("GET /api/wallet/[clean retail sample]", async () => {
     const r = await fetch(`${base}/api/wallet/${sampleWallet}`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.walletAddress, sampleWallet);
     assert.ok(j.holdings.length >= 2);
     assert.ok(j.totalValueUsd > 0);
+    assert.ok(typeof j.realCashOutUsd === "number" && j.realCashOutUsd >= 0);
+    assert.ok(typeof j.liquidityHaircutPct === "number");
+  });
+
+  await check("GET /api/wallet/[trader sample] (CG Balances + PnL + Jupiter Cash-Out)", async () => {
+    const r = await fetch(`${base}/api/wallet/${traderWallet}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.walletAddress, traderWallet);
+    assert.ok(j.holdings.length >= 2);
+    assert.ok(j.totalValueUsd > 0);
+    assert.ok(j.pnl && j.pnl.totalRealizedPnlUsd > 1_000_000, "Expected >$1M realized PnL");
+    assert.ok(j.pnl.totalTokensTraded > 100);
+    assert.ok(typeof j.realCashOutUsd === "number" && j.realCashOutUsd > 0);
   });
 
   await check("POST /api/pay/quote (500,000 VND in BONK with memoNote)", async () => {

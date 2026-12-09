@@ -33,6 +33,7 @@ export const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 
 export const DEFAULT_DEMO_MERCHANT = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
 export const DEFAULT_SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+export const TRADER_SAMPLE_WALLET = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
 
 export const CORE_PRESET_TOKENS = [
   { id: "bonk", label: "BONK", subtitle: "Community Meme", mint: BONK_MINT },

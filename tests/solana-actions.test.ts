@@ -43,6 +43,9 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
       top1Pct: 10,
       top10Pct: 40,
       devHoldingPct: 0,
+      holders30dDelta: 1200,
+      holders30dChangePct: 1.5,
+      holdersChart30d: [],
       topHolders: [],
     },
     tradesSummary: {

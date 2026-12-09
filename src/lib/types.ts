@@ -78,6 +78,11 @@ export interface OhlcvCandle {
   volume: number;
 }
 
+export interface HolderChartPoint {
+  timestamp: string;
+  holders: number;
+}
+
 export interface CoinMarketProfile {
   marketCapRank: number | null;
   athUsd: number | null;
@@ -124,6 +129,9 @@ export interface TokenShieldReport {
     top1Pct: number | null;
     top10Pct: number | null;
     devHoldingPct: number | null;
+    holders30dDelta: number | null;
+    holders30dChangePct: number | null;
+    holdersChart30d: HolderChartPoint[];
     topHolders: {
       rank: number;
       address: string;
@@ -202,6 +210,9 @@ export interface WalletHoldingRisk {
   balanceUi: number;
   priceUsd: number;
   valueUsd: number;
+  cashOutUsd: number | null;
+  exitImpactPct: number | null;
+  sellable: boolean;
   priceChange24hPct: number | null;
   riskTag: "SAFE" | "CAUTION" | "UNVERIFIED";
   riskNote: string;
@@ -210,11 +221,34 @@ export interface WalletHoldingRisk {
   program: "Native SOL" | "SPL Token" | "Token-2022";
 }
 
+export interface WalletTokenPnlStat {
+  address: string;
+  symbol: string;
+  name: string;
+  realizedPnlUsd: number;
+  unrealizedPnlUsd: number | null;
+  avgBuyPriceUsd: number | null;
+  avgSellPriceUsd: number | null;
+  buyCount: number;
+  sellCount: number;
+}
+
+export interface WalletPnlSummary {
+  totalRealizedPnlUsd: number;
+  totalUnrealizedPnlUsd: number;
+  totalTokensTraded: number;
+  topTokenStats: WalletTokenPnlStat[];
+}
+
 export interface WalletSafetyReport {
   walletAddress: string;
   solBalance: number;
   solPriceUsd: number;
   totalValueUsd: number;
+  realCashOutUsd: number;
+  liquidityHaircutUsd: number;
+  liquidityHaircutPct: number;
+  pnl: WalletPnlSummary | null;
   hygieneScore: number;
   hygieneVerdict: RiskVerdict;
   plainEnglishDigest: string[];
@@ -223,6 +257,7 @@ export interface WalletSafetyReport {
   holdings: WalletHoldingRisk[];
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
+  provenance: string[];
 }
 
 export interface PayQuoteResult {

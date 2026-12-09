@@ -20,11 +20,11 @@ export default function MethodologyPage() {
         "Evaluates total USD liquidity reserve across Solana DEX pools (Orca, Raydium, Meteora, PumpSwap), oldest active pool age, and FDV-to-Liquidity ratio to detect ultra-thin pools prone to sudden price crashes.",
     },
     {
-      name: "3. Whale Concentration",
+      name: "3. Whale Concentration & 30-Day Holder Momentum",
       weight: "15 pts",
-      source: "CoinGecko Analyst API (/tokens/{mint}/top_holders & /info)",
+      source: "CoinGecko Analyst API (/tokens/{mint}/top_holders, /holders_chart & /info)",
       details:
-        "Analyzes Top 1 and Top 10 wallet ownership percentages and total holder count. Unindexed brand-new launches receive a transparent neutral-cautious score rather than fabricated metrics.",
+        "Analyzes Top 1 and Top 10 wallet ownership percentages, total holder count, and 30-day holder growth trend via holders_chart. Unindexed brand-new launches receive a transparent neutral-cautious score rather than fabricated metrics.",
     },
     {
       name: "4. Recent Buy vs Sell Activity",
@@ -134,6 +134,25 @@ export default function MethodologyPage() {
               </div>
             </div>
           ))}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <h2 className="text-sm font-bold text-slate-900">
+            Wallet Paper Value vs Instant Cash-Out &amp; Historical DEX PnL
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            ClearGecko&apos;s Wallet Digest combines CoinGecko&apos;s exclusive Wallet Balances
+            (<code className="font-mono text-[11px]">/onchain/wallets/&#123;address&#125;/balances</code>)
+            and Wallet PnL (<code className="font-mono text-[11px]">/onchain/wallets/&#123;address&#125;/pnl</code>)
+            with Solana Mainnet RPC account verification and live Jupiter v1 sell quotes across
+            your top holdings. Paper valuations that lack DEX exit liquidity are flagged with an
+            explicit liquidity haircut.
+          </p>
+          <p className="mt-2.5 text-[11px] font-medium text-slate-500">
+            Attribution &amp; Independence Notice: CoinGecko provides live market, holder, pool,
+            and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and verdicts are
+            computed independently by ClearGecko.
+          </p>
         </section>
 
         <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">

@@ -1,0 +1,157 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { Users } from "lucide-react";
+import type { HolderChartPoint } from "@/lib/types";
+
+interface HolderTrendCardProps {
+  symbol: string;
+  currentCount: number | null;
+  delta30d: number | null;
+  changePct30d: number | null;
+  points: HolderChartPoint[];
+}
+
+export function HolderTrendCard({
+  symbol,
+  currentCount,
+  delta30d,
+  changePct30d,
+  points,
+}: HolderTrendCardProps) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const chart = useMemo(() => {
+    if (points.length < 2) return null;
+    const width = 440;
+    const height = 108;
+    const padX = 10;
+    const padY = 14;
+
+    const vals = points.map((p) => p.holders);
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const range = max - min || Math.max(1, min * 0.01);
+
+    const pts = points.map((p, idx) => {
+      const x =
+        padX + (idx / Math.max(1, points.length - 1)) * (width - padX * 2);
+      const y =
+        height - padY - ((p.holders - min) / range) * (height - padY * 2);
+      return { x, y, point: p };
+    });
+
+    const linePath = pts
+      .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+      .join(" ");
+    const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(
+      height - padY
+    ).toFixed(1)} L${pts[0].x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
+
+    return { width, height, pts, linePath, areaPath, min, max };
+  }, [points]);
+
+  if (!chart) return null;
+
+  const growing = (delta30d ?? 0) >= 0;
+  const stroke = growing ? "#059669" : "#D97706";
+  const fill = growing ? "rgba(16, 185, 129, 0.14)" : "rgba(217, 119, 6, 0.14)";
+  const activePt =
+    hoverIdx !== null && chart.pts[hoverIdx]
+      ? chart.pts[hoverIdx]
+      : chart.pts[chart.pts.length - 1];
+
+  const dateLabel = new Date(activePt.point.timestamp).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+
+  const latestHolders = currentCount ?? chart.pts[chart.pts.length - 1].point.holders;
+
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-slate-700" />
+            <h3 className="text-sm font-semibold text-slate-900">
+              30-Day Holder Momentum ({symbol})
+            </h3>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
+            {dateLabel}:{" "}
+            <strong className="text-slate-900">
+              {activePt.point.holders.toLocaleString("en-US")}
+            </strong>{" "}
+            wallets
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {changePct30d !== null && delta30d !== null && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                growing
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-800"
+              }`}
+            >
+              {delta30d >= 0 ? "+" : ""}
+              {delta30d.toLocaleString("en-US")} ({changePct30d >= 0 ? "+" : ""}
+              {changePct30d.toFixed(1)}%)
+            </span>
+          )}
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+            CoinGecko 30D
+          </span>
+        </div>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${chart.width} ${chart.height}`}
+        className="h-28 w-full overflow-visible"
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        <defs>
+          <linearGradient id="cgHolderFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={fill} />
+            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+          </linearGradient>
+        </defs>
+        <path d={chart.areaPath} fill="url(#cgHolderFill)" />
+        <path
+          d={chart.linePath}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle
+          cx={activePt.x}
+          cy={activePt.y}
+          r="4"
+          fill="#FFFFFF"
+          stroke={stroke}
+          strokeWidth="2.2"
+        />
+        {chart.pts.map((pt, idx) => (
+          <rect
+            key={pt.point.timestamp}
+            x={Math.max(0, pt.x - chart.width / chart.pts.length / 2)}
+            y={0}
+            width={chart.width / chart.pts.length}
+            height={chart.height}
+            fill="transparent"
+            onMouseEnter={() => setHoverIdx(idx)}
+          />
+        ))}
+      </svg>
+
+      <div className="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
+        <span>30d Low: {chart.min.toLocaleString("en-US")}</span>
+        <span>Current: {latestHolders.toLocaleString("en-US")}</span>
+      </div>
+    </div>
+  );
+}

@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeftRight,
-  ArrowUpRight,
   Building2,
   Check,
   CheckCircle2,
@@ -28,7 +27,10 @@ import { formatAgeHours, formatCompactUsd, formatFiatValue } from "@/lib/shield-
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/lib/types";
 import { ComparePanel } from "./ComparePanel";
 import { ExplainTip, type GlossaryTerm } from "./ExplainTip";
+import { HolderTrendCard } from "./HolderTrendCard";
 import { PriceChart } from "./PriceChart";
+import { SpeechBriefButton } from "./SpeechBriefButton";
+import { SwapPreviewModal } from "./SwapPreviewModal";
 import { TokenAvatar } from "./TokenAvatar";
 import { TradeSimulator } from "./TradeSimulator";
 
@@ -42,6 +44,8 @@ interface ShieldViewProps {
   onSelectMint: (mint: string) => void;
   onUseForPay: (mint: string) => void;
   appOrigin: string;
+  connectedWallet: string | null;
+  onConnectWallet: () => Promise<string | null>;
 }
 
 type RadarTab = "trending" | "safest" | "rwa" | "new";
@@ -56,6 +60,8 @@ export function ShieldView({
   onSelectMint,
   onUseForPay,
   appOrigin,
+  connectedWallet,
+  onConnectWallet,
 }: ShieldViewProps) {
   const [copiedMint, setCopiedMint] = useState(false);
   const [copiedBlink, setCopiedBlink] = useState(false);
@@ -67,10 +73,12 @@ export function ShieldView({
   const [blinkPayloadPreview, setBlinkPayloadPreview] = useState<string | null>(null);
   const [testingBlink, setTestingBlink] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [swapModalOpen, setSwapModalOpen] = useState(false);
 
   useEffect(() => {
     setUnlockHighRiskSwap(false);
     setBlinkPayloadPreview(null);
+    setSwapModalOpen(false);
   }, [report.mint]);
 
   const verdictTheme =
@@ -107,7 +115,6 @@ export function ShieldView({
   const dialToUrl = `https://dial.to/?action=${encodeURIComponent(
     `solana-action:${blinkApiUrl}`
   )}`;
-  const jupSwapUrl = `https://jup.ag/swap/USDC-${report.mint}`;
 
   const copyText = async (val: string, kind: "mint" | "blink" | "summary") => {
     try {
@@ -283,9 +290,17 @@ export function ShieldView({
 
             {/* Plain-English 3 Takeaways */}
             <div className="rounded-2xl bg-white/85 p-4 ring-1 ring-slate-200/70 backdrop-blur-sm">
-              <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                {verdictTheme.icon}
-                <span>Plain-English Safety Summary</span>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {verdictTheme.icon}
+                  <span>Plain-English Safety Summary</span>
+                </div>
+                <SpeechBriefButton
+                  lines={[
+                    `${report.name}, symbol ${report.symbol}. Safety score ${report.score} out of 100. Verdict: ${report.verdictLabel}.`,
+                    ...report.plainEnglishBullets,
+                  ]}
+                />
               </div>
               <ul className="space-y-2">
                 {report.plainEnglishBullets.map((line, i) => (
@@ -353,8 +368,8 @@ export function ShieldView({
           </div>
 
           {/* Right Side: Live Price + Circular Shield Score */}
-          <div className="flex shrink-0 flex-row items-center justify-between gap-6 rounded-2xl bg-white/95 p-5 ring-1 ring-slate-200/80 lg:min-w-[235px] lg:flex-col lg:items-end lg:justify-center">
-            <div className="flex items-center gap-4">
+          <div className="flex shrink-0 flex-col items-stretch justify-between gap-4 rounded-2xl bg-white/95 p-5 ring-1 ring-slate-200/80 lg:min-w-[245px] lg:items-end lg:justify-center">
+            <div className="flex items-center justify-between gap-4 lg:justify-end">
               <div className="relative flex h-24 w-24 items-center justify-center">
                 <svg className="h-24 w-24 -rotate-90" viewBox="0 0 88 88">
                   <circle
@@ -411,24 +426,50 @@ export function ShieldView({
               </div>
             </div>
 
-            <div className="hidden w-full grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs sm:grid">
-              <div>
-                <div className="flex items-center text-slate-400">
-                  Liquidity
-                  <ExplainTip term="liquidity" />
+            <div className="w-full space-y-2.5 border-t border-slate-100 pt-3 text-xs">
+              <div className="hidden grid-cols-2 gap-2 sm:grid">
+                <div>
+                  <div className="flex items-center text-slate-400">
+                    Liquidity
+                    <ExplainTip term="liquidity" />
+                  </div>
+                  <div className="font-semibold text-slate-800 tabular-nums">
+                    {formatCompactUsd(report.totalReserveUsd)}
+                  </div>
                 </div>
-                <div className="font-semibold text-slate-800 tabular-nums">
-                  {formatCompactUsd(report.totalReserveUsd)}
+                <div className="text-right">
+                  <div className="inline-flex items-center justify-end text-slate-400">
+                    24h Volume
+                    <ExplainTip term="volume_24h" />
+                  </div>
+                  <div className="font-semibold text-slate-800 tabular-nums">
+                    {formatCompactUsd(report.volume24hUsd)}
+                  </div>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="inline-flex items-center justify-end text-slate-400">
-                  24h Volume
-                  <ExplainTip term="volume_24h" />
-                </div>
-                <div className="font-semibold text-slate-800 tabular-nums">
-                  {formatCompactUsd(report.volume24hUsd)}
-                </div>
+
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-[11px]">
+                <span className="inline-flex items-center font-medium text-slate-600">
+                  $250 Instant Cash-Out
+                  <ExplainTip term="round_trip" />
+                </span>
+                {report.roundTrip250?.sellBackUsd !== null &&
+                report.roundTrip250?.sellBackUsd !== undefined ? (
+                  <span
+                    className={`font-bold tabular-nums ${
+                      (report.roundTrip250.roundTripLossPct ?? 100) <= 2
+                        ? "text-emerald-700"
+                        : (report.roundTrip250.roundTripLossPct ?? 100) <= 6
+                          ? "text-amber-700"
+                          : "text-rose-700"
+                    }`}
+                  >
+                    ${report.roundTrip250.sellBackUsd.toFixed(2)} (-
+                    {(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)
+                  </span>
+                ) : (
+                  <span className="font-semibold text-rose-700">No Exit Route</span>
+                )}
               </div>
             </div>
           </div>
@@ -513,6 +554,9 @@ export function ShieldView({
                     </li>
                   ))}
                 </ul>
+                <p className="mt-2.5 border-t border-slate-200/80 pt-2 text-[11px] text-slate-500">
+                  CoinGecko provides live market &amp; onchain token data; the 0–100 Shield Score and verdicts are computed independently by ClearGecko.
+                </p>
               </div>
             )}
 
@@ -619,16 +663,14 @@ export function ShieldView({
 
             <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {canSwap ? (
-                <a
-                  href={jupSwapUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => setSwapModalOpen(true)}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
                 >
                   <Zap className="h-4 w-4 text-emerald-400" />
-                  Swap on Jupiter
-                  <ArrowUpRight className="h-4 w-4" />
-                </a>
+                  Swap Safely
+                </button>
               ) : (
                 <button
                   type="button"
@@ -765,6 +807,15 @@ export function ShieldView({
               )}
             </div>
           </div>
+
+          {/* 30-Day Holder Momentum (CoinGecko Holders Chart) */}
+          <HolderTrendCard
+            symbol={report.symbol}
+            currentCount={report.holders.count}
+            delta30d={report.holders.holders30dDelta}
+            changePct30d={report.holders.holders30dChangePct}
+            points={report.holders.holdersChart30d}
+          />
 
           {/* Top Holders */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
@@ -998,6 +1049,15 @@ export function ShieldView({
           ))}
         </div>
       </section>
+
+      <SwapPreviewModal
+        open={swapModalOpen}
+        onClose={() => setSwapModalOpen(false)}
+        report={report}
+        currency={currency}
+        connectedWallet={connectedWallet}
+        onConnectWallet={onConnectWallet}
+      />
     </div>
   );
 }

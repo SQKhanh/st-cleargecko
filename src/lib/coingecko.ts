@@ -4,10 +4,12 @@ import type {
   CoinMarketProfile,
   DiscoveryPoolItem,
   FiatCurrency,
+  HolderChartPoint,
   OhlcvCandle,
   PoolSummary,
   SearchResultItem,
   TradePulseItem,
+  WalletPnlSummary,
 } from "./types";
 
 const DEFAULT_FIAT_RATES: Record<FiatCurrency, number> = {
@@ -694,4 +696,143 @@ export async function fetchCgBatchTokenPrices(
   }
 
   return map;
+}
+
+export async function fetchCgHoldersChart(mint: string): Promise<{
+  points: HolderChartPoint[];
+  delta: number | null;
+  changePct: number | null;
+}> {
+  const res = await cgGet<{
+    data?: {
+      attributes?: {
+        token_holders_list?: [string, number][];
+      };
+    };
+  }>(
+    `/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/holders_chart?days=30`,
+    120_000
+  );
+
+  const raw = res.data?.data?.attributes?.token_holders_list;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { points: [], delta: null, changePct: null };
+  }
+
+  const points: HolderChartPoint[] = raw
+    .map(([ts, cnt]) => ({
+      timestamp: String(ts || ""),
+      holders: Number(cnt || 0),
+    }))
+    .filter((p) => p.timestamp.length > 0 && Number.isFinite(p.holders) && p.holders >= 0)
+    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+  if (points.length < 2) {
+    return { points, delta: null, changePct: null };
+  }
+
+  const first = points[0].holders;
+  const last = points[points.length - 1].holders;
+  const delta = last - first;
+  const changePct = first > 0 ? (delta / first) * 100 : null;
+  return { points, delta, changePct };
+}
+
+export interface RawCgWalletBalanceItem {
+  address: string;
+  tokenType: "native" | "spl";
+  name: string;
+  symbol: string;
+  decimals: number;
+  coingeckoCoinId: string | null;
+  balanceUi: number;
+  priceUsd: number;
+  valueUsd: number;
+  priceChange24hPct: number | null;
+  totalReserveUsd: number;
+}
+
+export async function fetchCgWalletBalances(walletAddress: string): Promise<{
+  totalValueUsd: number;
+  totalHoldings: number;
+  balances: RawCgWalletBalanceItem[];
+} | null> {
+  const res = await cgGet<{
+    data?: {
+      attributes?: {
+        total_value_usd?: string | number;
+        total_holdings?: number;
+        balances?: Record<string, unknown>[];
+      };
+    };
+  }>(
+    `/onchain/wallets/${encodeURIComponent(walletAddress)}/balances?networks=solana`,
+    45_000
+  );
+
+  const attr = res.data?.data?.attributes;
+  if (!attr) return null;
+
+  const list = Array.isArray(attr.balances) ? attr.balances : [];
+  const balances: RawCgWalletBalanceItem[] = list.map((b) => ({
+    address: String(b.address || ""),
+    tokenType: b.token_type === "native" ? "native" : "spl",
+    name: String(b.name || "Solana Token"),
+    symbol: String(b.symbol || "TOKEN"),
+    decimals: parseNum(b.decimals, 6),
+    coingeckoCoinId:
+      typeof b.coingecko_coin_id === "string" ? b.coingecko_coin_id : null,
+    balanceUi: parseNum(b.balance, 0),
+    priceUsd: parseNum(b.price_usd, 0),
+    valueUsd: parseNum(b.value_usd, 0),
+    priceChange24hPct: parseNullableNum(b.h24_price_change_percentage),
+    totalReserveUsd: parseNum(b.total_reserve_in_usd, 0),
+  }));
+
+  return {
+    totalValueUsd: parseNum(attr.total_value_usd, 0),
+    totalHoldings: parseNum(attr.total_holdings, balances.length),
+    balances,
+  };
+}
+
+export async function fetchCgWalletPnl(
+  walletAddress: string
+): Promise<WalletPnlSummary | null> {
+  const res = await cgGet<{
+    data?: {
+      attributes?: {
+        total_realized_pnl_usd?: string | number;
+        total_unrealized_pnl_usd?: string | number;
+        total_tokens?: number;
+        token_stats?: Record<string, unknown>[];
+      };
+    };
+  }>(
+    `/onchain/wallets/${encodeURIComponent(walletAddress)}/pnl?networks=solana`,
+    60_000
+  );
+
+  const attr = res.data?.data?.attributes;
+  if (!attr) return null;
+
+  const stats = Array.isArray(attr.token_stats) ? attr.token_stats : [];
+  const topTokenStats = stats.slice(0, 6).map((s) => ({
+    address: String(s.address || ""),
+    symbol: String(s.symbol || "TOKEN"),
+    name: String(s.name || "Token"),
+    realizedPnlUsd: parseNum(s.realized_pnl_usd, 0),
+    unrealizedPnlUsd: parseNullableNum(s.unrealized_pnl_usd),
+    avgBuyPriceUsd: parseNullableNum(s.average_buy_price_usd),
+    avgSellPriceUsd: parseNullableNum(s.average_sell_price_usd),
+    buyCount: parseNum(s.total_buy_count, 0),
+    sellCount: parseNum(s.total_sell_count, 0),
+  }));
+
+  return {
+    totalRealizedPnlUsd: parseNum(attr.total_realized_pnl_usd, 0),
+    totalUnrealizedPnlUsd: parseNum(attr.total_unrealized_pnl_usd, 0),
+    totalTokensTraded: parseNum(attr.total_tokens, 0),
+    topTokenStats,
+  };
 }

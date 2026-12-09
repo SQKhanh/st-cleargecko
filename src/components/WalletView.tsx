@@ -5,21 +5,24 @@ import {
   AlertCircle,
   CheckCircle2,
   Copy,
+  Database,
   Loader2,
   ShieldAlert,
   ShieldCheck,
+  TrendingUp,
   Wallet,
 } from "lucide-react";
-import { DEFAULT_SAMPLE_WALLET } from "@/lib/constants";
-import { formatFiatValue } from "@/lib/shield-score";
+import { DEFAULT_SAMPLE_WALLET, TRADER_SAMPLE_WALLET } from "@/lib/constants";
+import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, WalletSafetyReport } from "@/lib/types";
 import { ExplainTip } from "./ExplainTip";
+import { SpeechBriefButton } from "./SpeechBriefButton";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface WalletViewProps {
   currency: FiatCurrency;
   connectedWallet: string | null;
-  onConnectWallet: () => Promise<void>;
+  onConnectWallet: () => Promise<string | null>;
   onInspectToken: (mint: string) => void;
 }
 
@@ -37,6 +40,7 @@ export function WalletView({
   const [error, setError] = useState<string | null>(null);
   const [copiedDigest, setCopiedDigest] = useState<boolean>(false);
   const [hideDust, setHideDust] = useState<boolean>(false);
+  const [sourcesOpen, setSourcesOpen] = useState<boolean>(false);
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
@@ -90,8 +94,13 @@ export function WalletView({
     if (!report) return;
     const summaryLines = [
       `ClearGecko Weekly Wallet Digest (${report.walletAddress.slice(0, 6)}...${report.walletAddress.slice(-4)})`,
-      `Portfolio Value: ${formatFiatValue(report.totalValueUsd, currency, report.fiatRates)} | Hygiene Score: ${report.hygieneScore}/100`,
-      `Allocation: ${allocation.safePct.toFixed(1)}% Safe Verified · ${report.flaggedCount} Flagged/Dust asset(s)`,
+      `Paper Value: ${formatFiatValue(report.totalValueUsd, currency, report.fiatRates)} | Instant Cash-Out: ${formatFiatValue(report.realCashOutUsd, currency, report.fiatRates)} (-${report.liquidityHaircutPct.toFixed(1)}% haircut)`,
+      `Hygiene Score: ${report.hygieneScore}/100 | Safe Allocation: ${allocation.safePct.toFixed(1)}% | Flagged: ${report.flaggedCount}`,
+      ...(report.pnl
+        ? [
+            `CoinGecko 30D+ All-Time PnL: Realized ${formatCompactUsd(report.pnl.totalRealizedPnlUsd)} | Unrealized ${formatCompactUsd(report.pnl.totalUnrealizedPnlUsd)} (${report.pnl.totalTokensTraded} tokens traded)`,
+          ]
+        : []),
       ...report.holdings.slice(0, 5).map(
         (h) =>
           `- ${h.symbol}: ${formatFiatValue(h.valueUsd, currency, report.fiatRates)} [${h.riskTag}]`
@@ -142,9 +151,27 @@ export function WalletView({
                 setAddress(DEFAULT_SAMPLE_WALLET);
                 void scanWallet(DEFAULT_SAMPLE_WALLET);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+                address === DEFAULT_SAMPLE_WALLET
+                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
             >
-              Try Sample Active Wallet
+              Clean Retail Wallet
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddress(TRADER_SAMPLE_WALLET);
+                void scanWallet(TRADER_SAMPLE_WALLET);
+              }}
+              className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+                address === TRADER_SAMPLE_WALLET
+                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              Trader Wallet ($5.0M PnL)
             </button>
           </div>
         </div>
@@ -205,23 +232,26 @@ export function WalletView({
                   <span>Plain-English Weekly Note</span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void copyWeeklyDigest()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                >
-                  {copiedDigest ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      Copied Digest
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Digest
-                    </>
-                  )}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SpeechBriefButton lines={report.plainEnglishDigest} />
+                  <button
+                    type="button"
+                    onClick={() => void copyWeeklyDigest()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    {copiedDigest ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Copied Digest
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Digest
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <ul className="mt-3 space-y-2.5">
@@ -286,11 +316,30 @@ export function WalletView({
 
             <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">
               <div>
-                <div className="text-xs font-medium text-slate-500">
-                  Total Portfolio Value
+                <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+                  <span>Paper Value vs Instant Cash-Out</span>
+                  {report.liquidityHaircutPct > 0.2 && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                        report.liquidityHaircutPct <= 3
+                          ? "bg-emerald-50 text-emerald-700"
+                          : report.liquidityHaircutPct <= 12
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      -{report.liquidityHaircutPct.toFixed(1)}% haircut
+                    </span>
+                  )}
                 </div>
-                <div className="mt-1 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-                  {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}
+                <div className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  {formatFiatValue(report.realCashOutUsd, currency, report.fiatRates)}
+                </div>
+                <div className="mt-1 flex items-center justify-between text-xs text-slate-500 tabular-nums">
+                  <span>True Jupiter Cash-Out</span>
+                  <span>
+                    Paper: {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}
+                  </span>
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
@@ -313,12 +362,120 @@ export function WalletView({
             </div>
           </div>
 
+          {/* CoinGecko Analyst Wallet PnL Intelligence */}
+          {report.pnl && (
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-emerald-600" />
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Realized &amp; Unrealized DEX PnL
+                  </h3>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                  CoinGecko Wallet PnL API
+                </span>
+              </div>
+
+              {report.pnl.totalTokensTraded === 0 ? (
+                <p className="mt-2.5 text-xs text-slate-500">
+                  $0.00 realized DEX swap history indexed for this wallet on CoinGecko. Switch to{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddress(TRADER_SAMPLE_WALLET);
+                      void scanWallet(TRADER_SAMPLE_WALLET);
+                    }}
+                    className="font-semibold text-emerald-700 underline underline-offset-2"
+                  >
+                    Trader Wallet ($5.0M PnL)
+                  </button>{" "}
+                  to inspect active multi-token PnL history.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Total Realized PnL
+                      </div>
+                      <div
+                        className={`mt-0.5 text-lg font-bold tabular-nums ${
+                          report.pnl.totalRealizedPnlUsd >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                        }`}
+                      >
+                        {report.pnl.totalRealizedPnlUsd >= 0 ? "+" : ""}
+                        {formatCompactUsd(report.pnl.totalRealizedPnlUsd)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Total Unrealized PnL
+                      </div>
+                      <div
+                        className={`mt-0.5 text-lg font-bold tabular-nums ${
+                          report.pnl.totalUnrealizedPnlUsd >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                        }`}
+                      >
+                        {report.pnl.totalUnrealizedPnlUsd >= 0 ? "+" : ""}
+                        {formatCompactUsd(report.pnl.totalUnrealizedPnlUsd)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                      <div className="text-[11px] font-medium text-slate-500">
+                        Historical Tokens Traded
+                      </div>
+                      <div className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums">
+                        {report.pnl.totalTokensTraded.toLocaleString("en-US")}
+                      </div>
+                    </div>
+                  </div>
+
+                  {report.pnl.topTokenStats.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        Top Realized Movers:
+                      </span>
+                      {report.pnl.topTokenStats.slice(0, 4).map((t) => (
+                        <button
+                          key={t.address}
+                          type="button"
+                          onClick={() => onInspectToken(t.address)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs transition hover:bg-white"
+                        >
+                          <span className="font-semibold text-slate-800">{t.symbol}</span>
+                          <span
+                            className={`font-bold tabular-nums ${
+                              t.realizedPnlUsd >= 0 ? "text-emerald-700" : "text-rose-700"
+                            }`}
+                          >
+                            {t.realizedPnlUsd >= 0 ? "+" : ""}
+                            {formatCompactUsd(t.realizedPnlUsd)}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            ({t.buyCount}B/{t.sellCount}S)
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Holdings Table */}
           <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold text-slate-900">
-                  Token Holdings ({report.holdingsCount})
+                  {report.holdingsCount > report.holdings.length
+                    ? `Top Scanned Holdings (${report.holdings.length} of ${report.holdingsCount})`
+                    : `Token Holdings (${report.holdingsCount})`}
                 </h3>
                 <ExplainTip term="airdrop_dust" />
               </div>
@@ -336,11 +493,29 @@ export function WalletView({
                     {hideDust ? "Showing Safe Assets (Show Dust)" : "Hide <$0.05 Dust"}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setSourcesOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  <Database className="h-3 w-3 text-emerald-600" />
+                  {sourcesOpen ? "Hide Live Sources" : "Verify Live Sources"}
+                </button>
                 <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
-                  Solana RPC + CoinGecko Batch Prices
+                  CoinGecko Wallet API + Solana RPC + Jupiter
                 </span>
               </div>
             </div>
+
+            {sourcesOpen && report.provenance.length > 0 && (
+              <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-3 text-xs text-slate-700">
+                <ul className="space-y-1 font-mono text-[11px] text-slate-600">
+                  {report.provenance.map((src) => (
+                    <li key={src}>✓ {src}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="divide-y divide-slate-100">
               {report.holdings
@@ -389,6 +564,25 @@ export function WalletView({
                       <div className="text-sm font-semibold text-slate-900">
                         {formatFiatValue(h.valueUsd, currency, report.fiatRates)}
                       </div>
+                      {h.cashOutUsd !== null && h.valueUsd >= 1 && (
+                        <div
+                          className={`text-[11px] font-medium ${
+                            !h.sellable || (h.exitImpactPct ?? 0) > 10
+                              ? "text-rose-600"
+                              : (h.exitImpactPct ?? 0) > 2
+                                ? "text-amber-600"
+                                : "text-emerald-700"
+                          }`}
+                        >
+                          {!h.sellable
+                            ? "Illiquid ($0 exit)"
+                            : `Cash-out: ${formatFiatValue(
+                                h.cashOutUsd,
+                                currency,
+                                report.fiatRates
+                              )}`}
+                        </div>
+                      )}
                       <div className="text-xs text-slate-500">
                         {h.balanceUi.toLocaleString("en-US", {
                           maximumFractionDigits: 4,

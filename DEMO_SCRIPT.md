@@ -1,62 +1,38 @@
-# ClearGecko v2.0 — Video Demo Scripts & Social Launch Kit
+# ClearGecko v4.0 — Video Demo Scripts & Social Launch Kit
 
 ---
 
 ## Part 1: 3-Minute English Demo Script (Long Tail: Consumer Apps Track — $3,000 USDC)
 
 **Target Duration:** `2:45 – 2:55` (strictly under 3 minutes)  
-**Setup Before Recording:** Open live deployment URL (or `http://localhost:3001`) at 1440×900.
+**Setup Before Recording:** Open live deployment URL (`https://st-cleargecko.vercel.app` or `http://localhost:3001`) at `1440×900`.
 
-### 0:00 – 0:30 | Hook, Beginner Walkthrough & Instant 2-Second Verdict (`BONK`)
-- **Visual:** Land on **ClearGecko**. BONK loads instantly with **`91/100 · SAFE TO SWAP`**, CoinGecko Global Rank `#160`, ATH stats, and 3 plain-English takeaways. Click **`New to crypto? 20s Guided Tour`** (or **`Guide`**) briefly to show Step 1–2, then hover one **`?`** tooltip (`Liquidity` or `Mint Authority`).
+### 0:00 – 0:30 | 5-Second Hook, ELI5 Audio Briefing & Guided Onboarding (`BONK`)
+- **Visual:** Land on **ClearGecko**. `BONK` loads automatically with **`95/100 · SAFE TO SWAP`**, `$250 Instant Cash-Out: $249.68 (-0.1%)`, CoinGecko Rank `#158`, and 3 plain-English bullets. Tap **`Listen (ELI5)`** for 2 seconds, hover one **`?`** tooltip (`Liquidity`), and toggle **`Guide`** to briefly flash the 5-step spotlight tour.
 - **Voiceover:**
-  > *"Every day on Solana, everyday users lose money swapping tokens with hidden freeze authorities, lookalike ticker spoofs, or exit traps — because raw block explorers weren't built for consumers. Meet **ClearGecko**: designed so someone completely new to crypto can verify any token, tokenized stock, or wallet without help."*
+  > *"Every day on Solana, newcomers lose money to tokens with active freeze authorities, lookalike tickers, or inflated prices they can't actually sell. Meet **ClearGecko v4.0**: open any token and within 2 seconds you see both a plain-English Safety Verdict and your real instant Jupiter cash-out — complete with one-tap audio narration and beginner tooltips on every term."*
 
-### 0:30 – 1:15 | Interactive Chart, Live Buy→Exit Simulator & Rug Shield Lock
+### 0:30 – 1:15 | 30-Day Holder Momentum, Pre-Sign Swap Preview & Rug Lock
 - **Visual:**
-  1. Toggle the chart from `48H` to **`30D`** and scrub across the price + volume histogram.
-  2. Slide the **Buy → Exit Round-Trip Simulator** from `$250` to **`$1,000`** — show live Jupiter entry + immediate exit back to USDC (`0.xx%` round-trip cost!).
-  3. Click **`New Launch · Rug Shield Test`** -> watch a fresh pool score **`40/100 · HIGH RUG RISK`** with thin liquidity, high exit impact, and the **Jupiter Swap button locked** behind an explicit confirmation checkbox.
+  1. Scroll briefly to **`30-Day Holder Momentum`** (`1.01M+` wallets via CoinGecko `/holders_chart`), toggle the OHLCV chart to **`30D`**, and slide the **Buy → Exit Round-Trip Simulator** to **`$1,000`**.
+  2. Click **`Swap Safely`** -> show the **Pre-Sign Plain-English Swap Preview Modal** (`You Pay $50 USDC` → `Estimated Receive` → `Instant Cash-Out Back` → `Best DEX Route` → `Build Blink Swap Tx`). Close modal.
+  3. Click the **`Rug Test`** fresh launch preset -> watch ClearGecko score **`HIGH RUG RISK`**, flag **`No Exit Route`**, and **lock the Swap button** behind an explicit confirmation box.
 - **Voiceover:**
-  > *"Our interactive chart switches live across 24-hour, 48-hour, and 30-day CoinGecko OHLCV candles with volume bars. Better yet, the **Buy-to-Exit Simulator** runs both a buy and immediate sell quote on Jupiter in real time — exposing illiquid traps before you spend a cent. And on freshly launched risky pools, ClearGecko automatically locks the swap button."*
+  > *"ClearGecko pairs CoinGecko's 30-day holder momentum curve and 30-day OHLCV candles with live Jupiter Buy-to-Exit simulations. When you're ready to swap, our Pre-Sign Receipt spells out exactly what you receive and what you can cash out for — before you sign. And on newly launched high-risk pools, swaps stay locked."*
 
-### 1:15 – 1:55 | Tokenized Stocks (RWA), Side-by-Side Compare, Live Sources & Blinks
+### 1:15 – 1:50 | Tokenized Stocks (`NVDAx`), Compare & Pay With Any Token (`VND` + `BONK`)
 - **Visual:**
-  1. Click **`NVDAx · Tokenized Stock`** -> show **`Tokenized Stock · RWA`** badge & clean scoring.
-  2. Click **`Compare vs...`** -> compare side by side.
-  3. Click **`Verify Live Sources`** (and show **`/methodology`** link), click **`Save Shield Card`** (`1200×630` PNG), and click **`Test Blink`** to show the live `/api/actions/shield/[mint]` Solana Actions v2 JSON response!
+  1. Click **`NVDAx · Stock`** -> highlight **`Tokenized Stock · RWA`** badge & **`Compare vs...`** button.
+  2. Click **`Pay With Token`**, pick **`VND (₫)`** (`500,000 VND`), select **`BONK`**, keep note `"Coffee & Matcha"` -> show **`Settlement Liquidity Verified`** and the live Solana Pay QR.
 - **Voiceover:**
-  > *"ClearGecko handles everything from memecoins to Solana **Tokenized Stocks** like NVIDIA (`NVDAx`), lets beginners **compare two tokens side-by-side**, inspect **exact live CoinGecko & Solana RPC sources** for 100% transparency, download a **Shield Card PNG**, and share a live **Solana Blink**."*
+  > *"Whether checking Solana Tokenized Stocks like NVIDIA (`NVDAx`) or generating a multi-currency Solana Pay invoice in Vietnamese Dong paid with BONK, ClearGecko verifies real DEX settlement liquidity automatically."*
 
-### 1:55 – 2:30 | Pay With Any Token (Multi-Currency Solana Pay QR)
+### 1:50 – 2:45 | Killer Feature: Paper Value vs Instant Cash-Out & `$5.0M PnL` Wallet Audit
 - **Visual:**
-  1. Click **`Pay With Token`**, switch currency to **`VND (₫)`** (`500,000 VND`), select **`BONK`**, keep invoice note `"Coffee & Matcha"`.
-  2. Highlight **`10,276,964 Bonk`**, **Settlement Liquidity Verified**, and the scannable Solana Pay QR code.
+  1. Click **`My Wallet`** -> start on **`Clean Retail Wallet`** (`harmless < $0.05 dust` explanation + `Hide Dust` toggle).
+  2. Click **`Trader Wallet ($5.0M PnL)`** -> showcase **Paper Value vs True Jupiter Cash-Out** card, **CoinGecko Realized & Unrealized DEX PnL (`+$5.04M` realized / `-$3.51M` unrealized across `10,640` traded tokens)**, **Top Realized Movers**, and per-token live cash-out quotes. End on the footer attribution notice.
 - **Voiceover:**
-  > *"With **Pay With Any Token**, merchants price goods in 7 local currencies like USD, VND, or EUR with a receipt note, buyers pick any token they hold, and ClearGecko verifies Jupiter liquidity before generating a scannable Solana Pay QR."*
-
-### 2:30 – 2:50 | Weekly Wallet Digest & Closing
-- **Visual:** Click **`My Wallet`**, point out the **Portfolio Safety Allocation bar**, `85/100` Hygiene Score, `USDC` cleanly verified, and click **`Copy Digest`**. Highlight the **Data powered by CoinGecko API** footer.
-- **Voiceover:**
-  > *"Finally, **My Wallet** audits every SPL and Token-2022 holding via Solana RPC and CoinGecko batch prices with a plain-English weekly digest and safety allocation bar — zero leaked keys, 100% live data. Try ClearGecko today!"*
-
----
-
-### Ready-to-Post X (Twitter) Thread Draft (Long Tail Hackathon)
-```text
-Built ClearGecko v2.0 for the @coingecko_api & @superteam Long Tail Hackathon 🛡️🦎
-
-A consumer-first Solana safety companion designed so anyone new to crypto can verify a token in 2 seconds — without jargon:
-
-✅ 20s Interactive Guided Tour + Plain-English ? Tooltips on every term
-✅ Live Jupiter Buy→Exit Round-Trip Trap Simulator
-✅ Spoof-Ticker & Tokenized Stock (NVDAx) Recognition
-✅ 24H/48H/30D CoinGecko OHLCV + Volume Chart & Side-by-Side Compare
-✅ 1-Click Shareable Shield Card PNG + Live Solana Actions v2 Blinks
-✅ 7-Currency Solana Pay QR & Weekly Wallet Safety Digest
-
-GitHub: https://github.com/SQKhanh/st-cleargecko
-```
+  > *"Finally, **My Wallet** connects CoinGecko's Wallet Balances and Wallet PnL endpoints directly to live Jupiter exit quotes. Instead of staring at fake paper numbers, users see their exact instant cash-out, any liquidity haircut, lifetime realized DEX PnL, and plain-English dust protection. CoinGecko provides the data; ClearGecko computes every verdict independently."*
 
 ---
 
@@ -64,17 +40,17 @@ GitHub: https://github.com/SQKhanh/st-cleargecko
 
 **Thời lượng mục tiêu:** `1:45 – 1:55` (dưới 2 phút)
 
-### 0:00 – 0:25 | Mở đầu, Tour hướng dẫn người mới & Quét an toàn 2 giây
-- **Hình ảnh:** Mở **ClearGecko**, hiển thị sẵn `BONK` (`91/100 SAFE TO SWAP`), xếp hạng `#160` CoinGecko, bấm nhanh **`Guide`** / tooltip `?`.
+### 0:00 – 0:25 | Mở đầu, Giải thích Tiếng Người & Giá trị Tiền Tươi Thóc Thật
+- **Hình ảnh:** Mở **ClearGecko v4.0**, `BONK` tự tải ngay (`95/100 SAFE TO SWAP`), ô **`$250 Instant Cash-Out: $249.68`**, bấm thử **`Listen (ELI5)`** và tooltip `?`.
 - **Lời thoại:**
-  > *"Xin chào cộng đồng Solana Việt Nam! Người mới rất dễ mất tiền vì mua nhầm token mạo danh ticker, bị khóa đóng băng ví hoặc không bán ra được. Mình đã xây dựng **ClearGecko v2.0** — trợ lý kiểm tra an toàn tiêu dùng trên Solana có sẵn tour hướng dẫn 20 giây và chú thích tiếng người ngay trên từng chỉ số."*
+  > *"Xin chào cộng đồng Solana Việt Nam! Người mới rất dễ mất tiền vì thấy giá hiển thị cao nhưng khi bán lại thì trượt giá sạch hoặc dính khóa ví. Mình đã nâng cấp **ClearGecko v4.0** — trợ lý kiểm tra an toàn giúp thấy ngay điểm an toàn và số tiền bán rút thật qua Jupiter chỉ trong 2 giây, kèm nút đọc tóm tắt tiếng người."*
 
-### 0:25 – 1:05 | Giả lập Mua→Bán (Round-Trip), Cổ phiếu Token hóa & So sánh 2 Token
-- **Hình ảnh:** Chuyển biểu đồ sang **`30D`**, bấm thử **`$1,000`** ở *Buy → Exit Round-Trip Simulator*, bấm **`NVDAx (Tokenized Stock)`** rồi **`New Launch`** thấy thẻ **`HIGH RUG RISK`** tự khóa nút swap, mở **`Verify Live Sources`** và **`Compare vs...`**.
+### 0:25 – 1:05 | Xu hướng Holder 30 Ngày, Hóa đơn Trước Ký Swap & Khóa Token Rủi Ro
+- **Hình ảnh:** Chỉ thẻ **`30-Day Holder Momentum`**, bấm **`Swap Safely`** mở modal hóa đơn rõ **`Instant Cash-Out Back`** trước khi ký tx Blink/Jupiter, rồi bấm nút **`Rug Test`** xem cảnh báo **`HIGH RUG RISK`** + **`No Exit Route`** khóa nút Swap.
 - **Lời thoại:**
-  > *"Người dùng có thể xem biểu đồ nến + khối lượng 24H/48H/30D từ CoinGecko, chạy thử **giả lập Mua rồi Bán lại ngay** qua Jupiter để phát hiện bẫy thanh khoản, kiểm tra cả **cổ phiếu token hóa như NVIDIA (`NVDAx`)**, đối chiếu nguồn dữ liệu sống minh bạch, so sánh 2 token và tải **Shield Card PNG** hoặc chia sẻ **Solana Blink**."*
+  > *"Ứng dụng kết hợp dữ liệu holder 30 ngày của CoinGecko với **Pre-Sign Swap Preview** — đọc rõ từng đồng vào/ra trước khi ký ví. Với token mới rủi ro cao không có đường thoát, nút Swap được tự động khóa bảo vệ."*
 
-### 1:05 – 1:45 | Thanh toán VNĐ bằng mọi Token & Kiểm tra Ví
-- **Hình ảnh:** Tab **`Pay With Token`** nhập `500,000 VND`, ghi chú `"Coffee & Matcha"`, chọn trả bằng **`BONK`** -> hiện mã QR Solana Pay; sang **`My Wallet`** chỉ thanh *Portfolio Safety Allocation* và số tiền quy đổi sang `₫`.
+### 1:05 – 1:50 | Thanh toán VNĐ bằng BONK & Kiểm toán Ví `$5.0M PnL`
+- **Hình ảnh:** Qua **`Pay With Token`** tạo hóa đơn `500,000 VND` trả bằng **`BONK`**, rồi sang **`My Wallet`** bấm **`Trader Wallet ($5.0M PnL)`** khoe **`Paper Value vs Instant Cash-Out`** + **`Realized & Unrealized DEX PnL (+$5.04M)`** từ CoinGecko Wallet API.
 - **Lời thoại:**
-  > *"Ở chế độ **Pay With Token**, chủ shop tạo hóa đơn VNĐ kèm ghi chú, khách trả bằng BONK/SOL bất kỳ với kiểm tra thanh khoản tức thì trên Jupiter. Cuối cùng, **My Wallet** chấm điểm vệ sinh ví SPL & Token-2022 và xuất báo cáo tuần ra tiền Việt. Cảm ơn mọi người đã theo dõi!"*
+  > *"Tab **Pay With Token** giúp shop tạo hóa đơn VNĐ trả bằng BONK kèm kiểm tra thanh khoản tự động. Còn **My Wallet** đối chiếu thẳng **Giá trị trên giấy vs Tiền rút tươi qua Jupiter** cùng lịch sử lời/lỗ DEX nhiều triệu đô từ CoinGecko. Cảm ơn mọi người đã theo dõi!"*

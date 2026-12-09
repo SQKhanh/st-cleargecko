@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computePayTokenQuantity,
   computeShieldScore,
+  formatCompactUsd,
   formatFiatValue,
   type ShieldScoringInput,
 } from "@/lib/shield-score";
@@ -253,5 +254,26 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(out.score).toBeGreaterThanOrEqual(75);
     expect(out.verdict).toBe("SAFE_TO_SWAP");
     expect(out.assetBadge).toBe("Tokenized Stock · RWA");
+  });
+
+  it("caps unregulated Token-2022 permanent delegate tokens at <= 35", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "RiskyPermDel11111111111111111111111111111111",
+      symbol: "TRAP",
+      coingeckoCoinId: null,
+      gtVerified: false,
+      hasPermanentDelegate: true,
+    });
+    expect(out.score).toBeLessThanOrEqual(35);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+  });
+
+  it("formats signed compact USD values accurately including negative PnL", () => {
+    expect(formatCompactUsd(5_036_306)).toBe("$5.04M");
+    expect(formatCompactUsd(-3_510_461)).toBe("-$3.51M");
+    expect(formatCompactUsd(-42_500)).toBe("-$42.5K");
+    expect(formatCompactUsd(0)).toBe("$0");
+    expect(formatCompactUsd(null)).toBe("N/A");
   });
 });
