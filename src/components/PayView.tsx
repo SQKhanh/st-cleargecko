@@ -67,6 +67,12 @@ export function PayView({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedUri, setCopiedUri] = useState<boolean>(false);
+  const [showCustomMint, setShowCustomMint] = useState<boolean>(() =>
+    Boolean(
+      initialPayMint &&
+        !PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint)
+    )
+  );
   const latestQuoteReqRef = useRef<number>(0);
 
   const handleSelectCurrency = (next: FiatCurrency) => {
@@ -78,7 +84,12 @@ export function PayView({
   };
 
   useEffect(() => {
-    if (initialPayMint) setPayTokenMint(initialPayMint);
+    if (initialPayMint) {
+      setPayTokenMint(initialPayMint);
+      if (!PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint)) {
+        setShowCustomMint(true);
+      }
+    }
   }, [initialPayMint]);
 
   useEffect(() => {
@@ -217,9 +228,19 @@ export function PayView({
 
           {/* Token Selector */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-              2. Customer Payment Token
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                2. Customer Payment Token
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowCustomMint((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+              >
+                {showCustomMint ? "Hide custom mint" : "Or paste another mint ▾"}
+                <ExplainTip term="mint_address" />
+              </button>
+            </div>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {PAY_TOKEN_OPTIONS.map((opt) => {
                 const active = payTokenMint === opt.mint;
@@ -246,13 +267,18 @@ export function PayView({
                 );
               })}
             </div>
-            <input
-              type="text"
-              value={payTokenMint}
-              onChange={(e) => setPayTokenMint(e.target.value)}
-              placeholder="Or paste any custom SPL token mint..."
-              className="mt-2.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
-            />
+            {showCustomMint && (
+              <div className="mt-2.5">
+                <input
+                  type="text"
+                  aria-label="Custom SPL Token Mint Address"
+                  value={payTokenMint}
+                  onChange={(e) => setPayTokenMint(e.target.value)}
+                  placeholder="Paste any Solana SPL token mint address..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
+                />
+              </div>
+            )}
           </div>
 
           {/* Merchant Recipient & Invoice Note */}
@@ -321,7 +347,10 @@ export function PayView({
       </div>
 
       {/* Right: Live Quote + Solana Pay QR Code */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:col-span-5">
+      <div
+        data-tour="pay-invoice"
+        className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:col-span-5"
+      >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900">
             Live Solana Pay Invoice

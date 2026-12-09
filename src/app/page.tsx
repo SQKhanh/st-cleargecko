@@ -61,20 +61,20 @@ export default async function HomePage({
         disc.newPools[0];
 
       initialPresets = [
-        { id: "bonk", label: "BONK", tag: "Safe Meme", mint: BONK_MINT },
-        { id: "jup", label: "JUP", tag: "DeFi Blue Chip", mint: JUP_MINT },
-        { id: "nvdax", label: "NVDAx", tag: "Tokenized Stock", mint: NVDAX_MINT },
-        { id: "wif", label: "WIF", tag: "Popular Meme", mint: WIF_MINT },
+        { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
+        { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
+        { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
+        { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },
         {
           id: "trending",
-          label: trendingTop ? `${trendingTop.symbol} (Trending #1)` : "Trending Live #1",
-          tag: "Live Hot",
+          label: trendingTop ? trendingTop.symbol.slice(0, 12) : "Trending #1",
+          tag: "Trending",
           mint: trendingTop?.mint || BONK_MINT,
         },
         {
           id: "new_pool",
-          label: newPoolTop ? `${newPoolTop.symbol} (New Launch)` : "New Pool Live #1",
-          tag: "Rug Shield Test",
+          label: newPoolTop ? newPoolTop.symbol.slice(0, 12) : "New Pool",
+          tag: "Rug Test",
           mint: newPoolTop?.mint || WIF_MINT,
         },
       ];

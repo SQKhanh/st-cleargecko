@@ -1,8 +1,8 @@
-# ClearGecko v2.0 — Know Before You Swap on Solana
+# ClearGecko v3.0 — Know Before You Swap on Solana
 
 > **Live Demo:** https://st-cleargecko.vercel.app  
 > **Built from scratch (December 2026)** for **Long Tail: Consumer Apps with CoinGecko Data**  
-> *Instant Pre-Swap Rug Check, Beginner Guided Tour & Plain-English Tooltips, Live Buy→Exit Round-Trip Simulator, Spoof & Tokenized Stock Protection, Multi-Currency Solana Pay QR & 1-Tap Solana Blinks.*
+> *Instant Pre-Swap Rug Check, Interactive 5-Step Spotlight Tour & Floating UI Plain-English Tooltips, Live Buy→Exit Round-Trip Simulator, Spoof & Tokenized Stock Protection, Multi-Currency Solana Pay QR & 1-Tap Solana Blinks.*
 
 ![ClearGecko Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
@@ -14,15 +14,15 @@ Crypto beginners lose money every day to tokens with active freeze/mint authorit
 
 **ClearGecko** answers **"Is this safe to buy — and can I actually sell it?"** in **under 2 seconds**, built so someone completely new to crypto can use it without help:
 
-- **20-Second Beginner Guided Tour + Plain-English `?` Tooltips:** New users can click *20s Guided Tour* (skippable & replayable via `Guide`) and hover/tap `?` badges on Mint Authority, Freeze Authority, Token-2022, Liquidity, Round-Trip Exit, Solana Pay, and Blinks.
+- **5-Step Spotlight Guided Tour (`driver.js`) + `@floating-ui/react` Portal Tooltips:** New users can click *20s Guided Tour* (skippable, Esc-dismissible, resets cleanly to Step 1 via `Guide`, scrolls smoothly across Shield, Pay, and Wallet) and hover/tap/Tab `?` glossary badges with collision-aware `flip`/`shift`/`arrow` positioning and 2-layer *"What it means + Watch for"* explanations across 14 crypto concepts.
 - **`SAFE TO SWAP` (75–100)** · **`PROCEED WITH CAUTION` (45–74)** · **`HIGH RUG RISK` (0–44)** — backed by **3 plain-English sentences** and a public **`/methodology`** transparency page + in-app **Verify Live Sources** inspector.
 - **Zero-wait 5-second experience:** Opens directly onto live **BONK** analysis with **6 one-click presets** spanning memes (`BONK`, `WIF`), DeFi (`JUP`), **Tokenized Stocks / RWA (`NVDAx`)**, live trending pools, and freshly launched rug-test pools.
 
 ---
 
-## Key v2.0 Features & Screenshots
+## Key v3.0 Features & Screenshots
 
-### 1. Pre-Swap Rug Shield, Spoof Guard & Risk Warning Lock
+### 1. Pre-Swap Rug Shield, Spotlight Onboarding & Floating UI Plain-English Tooltips
 - Inspects every Solana token across **6 transparent pillars** (`src/lib/shield-score.ts`) plus **Unicode Homoglyph Spoof Detection** and **Verified Tokenized Stock / RWA classification** (`NVDAx`, `TSLAx`, `SPYx`).
 - Displays **CoinGecko Global Market Profile** (Rank, ATH distance, 7D change, Community Bullish %).
 - Automatically locks the swap action behind an explicit risk acknowledgement checkbox on `HIGH RUG RISK` tokens.
@@ -31,6 +31,11 @@ Crypto beginners lose money every day to tokens with active freeze/mint authorit
   <img src="docs/screenshots/01-shield-check-desktop.png" alt="ClearGecko Safe Verdict (BONK)" width="42%" />
   <img src="docs/screenshots/05-risk-warning-shield.png" alt="ClearGecko High Rug Risk Detection" width="42%" />
   <img src="docs/screenshots/04-shield-check-mobile.png" alt="ClearGecko Mobile Responsive View" width="14%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/07-v3-spotlight-tour.png" alt="ClearGecko 5-Step Spotlight Guided Tour" width="48%" />
+  <img src="docs/screenshots/08-v3-floating-tooltip.png" alt="ClearGecko Floating UI Plain-English Tooltip" width="48%" />
 </p>
 
 ### 2. Interactive Buy→Exit Round-Trip Simulator, Multi-Timeframe Chart & Side-by-Side Compare

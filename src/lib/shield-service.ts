@@ -318,7 +318,12 @@ export async function buildWalletSafetyReport(
 
   const holdings = [solHolding, ...inspected];
   const totalValueUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
-  const flaggedCount = holdings.filter((h) => h.riskTag !== "SAFE").length;
+  const flaggedList = holdings.filter((h) => h.riskTag !== "SAFE");
+  const flaggedCount = flaggedList.length;
+  const dustList = flaggedList.filter((h) => h.valueUsd < 0.05);
+  const materialList = flaggedList.filter((h) => h.valueUsd >= 0.05);
+  const flaggedUsd = flaggedList.reduce((s, h) => s + h.valueUsd, 0);
+
   const safeShare =
     totalValueUsd > 0
       ? holdings
@@ -326,9 +331,20 @@ export async function buildWalletSafetyReport(
           .reduce((s, h) => s + h.valueUsd, 0) / totalValueUsd
       : 1;
 
+  // Weight hygiene score heavily by real dollar allocation (90% weight) + small penalty only for material flagged holdings
   const hygieneScore = Math.max(
     15,
-    Math.min(100, Math.round(safeShare * 85 + (flaggedCount === 0 ? 15 : Math.max(0, 15 - flaggedCount * 4))))
+    Math.min(
+      100,
+      Math.round(
+        safeShare * 90 +
+          (materialList.length === 0
+            ? dustList.length === 0
+              ? 10
+              : 7
+            : Math.max(0, 10 - materialList.length * 4))
+      )
+    )
   );
   const hygieneVerdict =
     hygieneScore >= 75
@@ -341,7 +357,9 @@ export async function buildWalletSafetyReport(
     `Your wallet holds ${holdings.length} visible assets (${walletData.tokens.length} SPL/Token-2022 tokens + SOL) worth ${formatCompactUsd(totalValueUsd)}.`,
     flaggedCount === 0
       ? "All scanned balances belong to verified tokens with healthy CoinGecko liquidity."
-      : `${flaggedCount} token(s) in this wallet show thin liquidity, active creator authority, or unindexed airdrop dust — tap any row for a full Shield Check.`,
+      : materialList.length === 0
+        ? `${(safeShare * 100).toFixed(1)}% of your real dollar value sits in verified safe assets. The ${dustList.length} other item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore, never click links in unknown token names.`
+        : `${materialList.length} token(s) worth ${formatCompactUsd(flaggedUsd)} show thin liquidity or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
     `Prices and safety ratings are freshly verified via CoinGecko Analyst API & Solana Mainnet RPC.`,
   ];
 

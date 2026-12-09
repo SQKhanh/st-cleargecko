@@ -13,6 +13,7 @@ import {
 import { DEFAULT_SAMPLE_WALLET } from "@/lib/constants";
 import { formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, WalletSafetyReport } from "@/lib/types";
+import { ExplainTip } from "./ExplainTip";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface WalletViewProps {
@@ -35,6 +36,7 @@ export function WalletView({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedDigest, setCopiedDigest] = useState<boolean>(false);
+  const [hideDust, setHideDust] = useState<boolean>(false);
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
@@ -189,7 +191,10 @@ export function WalletView({
       {report && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8">
+            <div
+              data-tour="wallet-digest"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {report.hygieneScore >= 75 ? (
@@ -289,7 +294,10 @@ export function WalletView({
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-                <span className="text-slate-500">Wallet Hygiene Score</span>
+                <span className="inline-flex items-center text-slate-500">
+                  Wallet Hygiene Score
+                  <ExplainTip term="hygiene_score" />
+                </span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${
                     report.hygieneScore >= 75
@@ -307,17 +315,37 @@ export function WalletView({
 
           {/* Holdings Table */}
           <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Token Holdings ({report.holdingsCount})
-              </h3>
-              <span className="text-[11px] font-medium text-slate-400">
-                Solana RPC + CoinGecko Batch Prices
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Token Holdings ({report.holdingsCount})
+                </h3>
+                <ExplainTip term="airdrop_dust" />
+              </div>
+              <div className="flex items-center gap-3">
+                {report.holdings.some((h) => h.valueUsd < 0.05) && (
+                  <button
+                    type="button"
+                    onClick={() => setHideDust((v) => !v)}
+                    className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                      hideDust
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {hideDust ? "Showing Safe Assets (Show Dust)" : "Hide <$0.05 Dust"}
+                  </button>
+                )}
+                <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
+                  Solana RPC + CoinGecko Batch Prices
+                </span>
+              </div>
             </div>
 
             <div className="divide-y divide-slate-100">
-              {report.holdings.map((h) => (
+              {report.holdings
+                .filter((h) => !hideDust || h.valueUsd >= 0.05)
+                .map((h) => (
                 <button
                   key={h.mint}
                   type="button"

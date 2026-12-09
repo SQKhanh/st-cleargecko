@@ -205,6 +205,7 @@ export function ShieldView({
 
       {/* 1. Hero Plain-English Verdict Banner */}
       <section
+        data-tour="verdict-card"
         className={`rounded-3xl border p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition ${verdictTheme.bg}`}
       >
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
@@ -309,9 +310,10 @@ export function ShieldView({
                     </span>
                   )}
                   {report.coinProfile.athUsd !== null && (
-                    <span>
-                      ATH:{" "}
-                      <strong className="text-slate-900">
+                    <span className="inline-flex items-center">
+                      ATH:
+                      <ExplainTip term="ath" />{" "}
+                      <strong className="ml-1 text-slate-900">
                         {formatFiatValue(
                           report.coinProfile.athUsd,
                           currency,
@@ -420,7 +422,10 @@ export function ShieldView({
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-slate-400">24h Volume</div>
+                <div className="inline-flex items-center justify-end text-slate-400">
+                  24h Volume
+                  <ExplainTip term="volume_24h" />
+                </div>
                 <div className="font-semibold text-slate-800 tabular-nums">
                   {formatCompactUsd(report.volume24hUsd)}
                 </div>
