@@ -5,6 +5,7 @@ import type {
   SearchResultItem,
   TradePulseItem,
 } from "@/domain/types";
+import { dedupeAndPrioritizeDiscoveryPools } from "@/domain/validation/market-sanity";
 import { hasHomoglyphChars } from "@/domain/validation/text";
 import { calcAgeHours, cgGet, parseNullableNum, parseNum } from "./client";
 
@@ -134,24 +135,27 @@ export async function fetchCgDiscovery(): Promise<{
     payload: RawPoolListPayload | null,
     kind: "trending" | "new" | "safest" | "rwa"
   ): DiscoveryPoolItem[] =>
-    parseIncludedTokens(payload)
-      .filter((i) => !i.spoofDetected)
-      .map((i) => ({
-        mint: i.mint,
-        poolAddress: i.poolAddress,
-        name: i.name,
-        symbol: i.symbol,
-        imageUrl: i.imageUrl,
-        dex: i.dex,
-        priceUsd: i.priceUsd,
-        priceChange24hPct: i.priceChange24hPct,
-        reserveUsd: i.reserveUsd,
-        volume24hUsd: i.volume24hUsd,
-        createdAt: i.createdAt,
-        ageHours: i.ageHours,
-        kind,
-        spoofDetected: i.spoofDetected,
-      }));
+    dedupeAndPrioritizeDiscoveryPools(
+      parseIncludedTokens(payload)
+        .filter((i) => !i.spoofDetected)
+        .map((i) => ({
+          mint: i.mint,
+          poolAddress: i.poolAddress,
+          name: i.name,
+          symbol: i.symbol,
+          imageUrl: i.imageUrl,
+          dex: i.dex,
+          priceUsd: i.priceUsd,
+          priceChange24hPct: i.priceChange24hPct,
+          reserveUsd: i.reserveUsd,
+          volume24hUsd: i.volume24hUsd,
+          createdAt: i.createdAt,
+          ageHours: i.ageHours,
+          kind,
+          spoofDetected: i.spoofDetected,
+        })),
+      kind
+    );
 
   return {
     trending: toDisc(trRes.data, "trending"),

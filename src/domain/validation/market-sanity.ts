@@ -124,3 +124,48 @@ export function resolveEffectiveLiquidityAndVolume(params: {
 
   return { effectiveReserveUsd, effectiveVolume24hUsd };
 }
+
+/**
+ * Deduplicates Market Radar / Fresh Launches strictly by token mint AND ticker for fresh launches,
+ * retaining the highest-liquidity pool and sorting live LP pools ahead of $0 bonding-curve pools.
+ */
+export function dedupeAndPrioritizeDiscoveryPools<
+  T extends { mint: string; symbol: string; reserveUsd: number; volume24hUsd: number }
+>(items: T[], kind: "trending" | "new" | "safest" | "rwa"): T[] {
+  const byMint = new Map<string, T>();
+  for (const item of items) {
+    const prev = byMint.get(item.mint);
+    if (
+      !prev ||
+      item.reserveUsd > prev.reserveUsd ||
+      (item.reserveUsd === prev.reserveUsd && item.volume24hUsd > prev.volume24hUsd)
+    ) {
+      byMint.set(item.mint, item);
+    }
+  }
+
+  let deduped = Array.from(byMint.values());
+  if (kind === "new") {
+    const bySymbol = new Map<string, T>();
+    for (const item of deduped) {
+      const symKey = item.symbol.trim().toUpperCase() || item.mint;
+      const prev = bySymbol.get(symKey);
+      if (
+        !prev ||
+        item.reserveUsd > prev.reserveUsd ||
+        (item.reserveUsd === prev.reserveUsd && item.volume24hUsd > prev.volume24hUsd)
+      ) {
+        bySymbol.set(symKey, item);
+      }
+    }
+    deduped = Array.from(bySymbol.values()).sort((a, b) => {
+      const aHasLiq = a.reserveUsd > 0 ? 1 : 0;
+      const bHasLiq = b.reserveUsd > 0 ? 1 : 0;
+      if (aHasLiq !== bHasLiq) return bHasLiq - aHasLiq;
+      if (b.reserveUsd !== a.reserveUsd) return b.reserveUsd - a.reserveUsd;
+      return b.volume24hUsd - a.volume24hUsd;
+    });
+  }
+
+  return deduped;
+}

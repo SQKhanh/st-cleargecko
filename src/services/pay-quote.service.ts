@@ -7,8 +7,9 @@ import {
   computePayTokenQuantity,
   evaluatePaySafetyGate,
 } from "@/domain/pay/pay-policy";
+import { isSolanaExecutableAccount } from "@/adapters/solana";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
-import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildTokenShieldReport } from "./token-shield.service";
 
 export async function buildPayQuote(params: {
@@ -27,6 +28,15 @@ export async function buildPayQuote(params: {
   if (!recipient || !isValidSolanaAddress(recipient)) {
     throw new Error(
       "Invalid Solana recipient address. Please verify the destination wallet."
+    );
+  }
+  const staticBlock = isDisallowedPayRecipient(recipient);
+  if (staticBlock) {
+    throw new Error(staticBlock);
+  }
+  if (await isSolanaExecutableAccount(recipient)) {
+    throw new Error(
+      "Address Safety Block: Cannot send payment to a Solana Program / executable address."
     );
   }
 

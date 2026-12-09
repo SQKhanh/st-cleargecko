@@ -117,3 +117,18 @@ export async function fetchLatestBlockhash(): Promise<{
     lastValidBlockHeight: Number(res.value.lastValidBlockHeight ?? 0),
   };
 }
+
+/**
+ * Queries Solana RPC getAccountInfo to reject executable program/contract accounts as payment recipients.
+ */
+export async function isSolanaExecutableAccount(address: string): Promise<boolean> {
+  try {
+    const res = await rpcCall<{ value?: { executable?: boolean } | null }>(
+      "getAccountInfo",
+      [address, { encoding: "base64" }]
+    );
+    return Boolean(res?.value?.executable);
+  } catch {
+    return false;
+  }
+}

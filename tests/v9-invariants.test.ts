@@ -5,11 +5,13 @@ import { buildSolanaPayUri, evaluatePaySafetyGate } from "../src/domain/pay/pay-
 import { computeShieldScore } from "../src/domain/scoring/safety-caps";
 import type { ShieldScoringInput } from "../src/domain/scoring/token-pillars";
 import {
+  dedupeAndPrioritizeDiscoveryPools,
   detectPriceDivergence,
   isOhlcvAlignedWithSpot,
   pickPreferredPoolForToken,
   resolveEffectiveLiquidityAndVolume,
 } from "../src/domain/validation/market-sanity";
+import { isDisallowedPayRecipient } from "../src/domain/validation/solana-address";
 import { buildShieldActionGetPayload } from "../src/lib/solana-actions";
 import { syncWatchlistWithReport } from "../src/lib/watchlist";
 
@@ -402,5 +404,26 @@ describe("ClearGecko v9.0 Invariants (INV-13 .. INV-16)", () => {
     );
     expect(synced.changed).toBe(true);
     expect(synced.next[0].score).toBe(95);
+  });
+
+  it("v9.1 MAJOR #1 & #2: blocks System/SPL/Sysvar/Burn pay recipients & dedupes Fresh Launches keeping reserveUsd>0 first", () => {
+    expect(isDisallowedPayRecipient("11111111111111111111111111111111")).toContain("Address Safety Block");
+    expect(isDisallowedPayRecipient("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")).toContain("Address Safety Block");
+    expect(isDisallowedPayRecipient("1nc1nerator11111111111111111111111111111111")).toContain("Address Safety Block");
+    expect(isDisallowedPayRecipient("SysvarRent111111111111111111111111111111111")).toContain("Address Safety Block");
+    expect(isDisallowedPayRecipient("vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg")).toBeNull();
+
+    const deduped = dedupeAndPrioritizeDiscoveryPools(
+      [
+        { mint: "Tugi1111111111111111111111111111111111111111", symbol: "TUGI", reserveUsd: 0, volume24hUsd: 200 },
+        { mint: "Tugi2222222222222222222222222222222222222222", symbol: "tugi", reserveUsd: 0, volume24hUsd: 50 },
+        { mint: "LivePool111111111111111111111111111111111111", symbol: "FRESH", reserveUsd: 18500, volume24hUsd: 42000 },
+      ],
+      "new"
+    );
+    expect(deduped).toHaveLength(2);
+    expect(deduped[0].symbol).toBe("FRESH");
+    expect(deduped[0].reserveUsd).toBe(18500);
+    expect(deduped[1].symbol).toBe("TUGI");
   });
 });
