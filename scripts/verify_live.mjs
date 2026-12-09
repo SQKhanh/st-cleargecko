@@ -50,7 +50,7 @@ async function main() {
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "v7.0");
+    assert.equal(j.version, "v8.0");
     assert.equal(j.coingeckoConfigured, true);
 
     const deep = await fetch(`${base}/api/health?mode=deep`);
@@ -87,6 +87,9 @@ async function main() {
     assert.ok(j.coinProfile && j.coinProfile.marketCapRank > 0);
     assert.ok(Array.isArray(j.holders.holdersChart30d) && j.holders.holdersChart30d.length >= 10);
     assert.ok(typeof j.holders.holders30dDelta === "number");
+    assert.ok(j.mevSlippageGuide && j.mevSlippageGuide.recommendedBps >= 30 && j.mevSlippageGuide.recommendedBps <= 300);
+    const liqPillar = j.pillars.find((p) => p.id === "liquidity_depth");
+    assert.ok(liqPillar?.metrics?.some((m) => m.label === "LP burn / lock"));
   });
 
   await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA + Equity Session + ProvenanceDetails)", async () => {
@@ -309,6 +312,8 @@ async function main() {
     const pfJson = await pf.json();
     assert.equal(typeof pfJson.ok, "boolean");
     assert.equal(typeof pfJson.verifiedAt, "string");
+    assert.ok(pfJson.decodedIntent && pfJson.decodedIntent.instructionCount >= 1);
+    assert.equal(pfJson.decodedIntent.hasDangerousAuthorityOp, false);
 
     const rec = await fetch(`${base}/api/wallet/reclaim`, {
       method: "POST",
