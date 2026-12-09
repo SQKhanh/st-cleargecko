@@ -388,7 +388,7 @@ export function GeckoShieldApp({
                       onFocus={() => {
                         if (searchResults.length > 0) setDropdownOpen(true);
                       }}
-                      placeholder="Paste Solana mint address or search token (e.g. BONK, JUP, POPCAT)..."
+                      placeholder="Paste mint or search token..."
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-10 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:bg-white"
                     />
                     {query && (

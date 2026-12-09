@@ -21,11 +21,12 @@ Crypto beginners lose funds every day to tokens with active freeze/mint authorit
 ## Key Features & Screenshots
 
 ### 1. Pre-Swap Rug Shield & 6-Point Safety Breakdown
-Evaluates every Solana token across 6 transparent pillars (`src/lib/shield-score.ts`) with real-time 48h OHLCV charts, live Jupiter swap slippage simulations (`$50 / $250 / $1,000`), top holders, recent 300-trade buy/sell pulse, and an interactive **Solana Action Blink** preview.
+Evaluates every Solana token across 6 transparent pillars (`src/lib/shield-score.ts`) with real-time 48h OHLCV charts, live Jupiter swap slippage simulations (`$50 / $250 / $1,000`), top holders, recent 300-trade buy/sell pulse, and an interactive **Solana Action Blink** preview — while automatically detecting `HIGH RUG RISK` pools and locking the swap button behind an explicit confirmation guard.
 
 <p align="center">
-  <img src="docs/screenshots/01-shield-check-desktop.png" alt="GeckoShield Pre-Swap Check" width="48%" />
-  <img src="docs/screenshots/04-shield-check-mobile.png" alt="GeckoShield Mobile Responsive View" width="24%" />
+  <img src="docs/screenshots/01-shield-check-desktop.png" alt="GeckoShield Safe Verdict (BONK)" width="42%" />
+  <img src="docs/screenshots/05-risk-warning-shield.png" alt="GeckoShield High Rug Risk Detection" width="42%" />
+  <img src="docs/screenshots/04-shield-check-mobile.png" alt="GeckoShield Mobile Responsive View" width="14%" />
 </p>
 
 ### 2. Pay With Any Token (Multi-Currency Solana Pay QR)

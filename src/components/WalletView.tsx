@@ -156,15 +156,32 @@ export function WalletView({
                 <span>Plain-English Weekly Note</span>
               </div>
               <ul className="mt-3 space-y-2.5">
-                {report.plainEnglishDigest.map((line, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-800"
-                  >
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
-                    <span>{line}</span>
-                  </li>
-                ))}
+                {report.plainEnglishDigest.map((line, i) => {
+                  const text =
+                    i === 0
+                      ? `Your wallet holds ${report.holdingsCount} visible assets (${Math.max(
+                          0,
+                          report.holdingsCount - 1
+                        )} SPL/Token-2022 tokens + SOL) worth ${formatFiatValue(
+                          report.totalValueUsd,
+                          currency,
+                          report.fiatRates
+                        )}${
+                          currency !== "usd"
+                            ? ` ($${report.totalValueUsd.toFixed(2)} USD)`
+                            : ""
+                        }.`
+                      : line;
+                  return (
+                    <li
+                      key={i}
+                      className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-800"
+                    >
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+                      <span>{text}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 

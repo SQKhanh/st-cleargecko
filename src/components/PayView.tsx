@@ -15,8 +15,29 @@ import {
   FIAT_CONFIG,
   PAY_TOKEN_OPTIONS,
 } from "@/lib/constants";
-import { formatCompactUsd } from "@/lib/shield-score";
+import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, PayQuoteResult } from "@/lib/types";
+
+function formatPayTokenDisplay(amount: number, symbol: string): string {
+  if (!Number.isFinite(amount)) return "0";
+  const upper = symbol.toUpperCase();
+  if ((upper === "USDC" || upper === "USDT") && amount >= 0.01) {
+    return amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+  if (amount >= 1000) {
+    return amount.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  }
+  if (amount >= 1) {
+    return amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  }
+  if (amount >= 0.01) {
+    return amount.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  }
+  return amount.toLocaleString("en-US", { maximumFractionDigits: 6 });
+}
 
 interface PayViewProps {
   currency: FiatCurrency;
@@ -309,15 +330,14 @@ export function PayView({
             <div className="mt-4 w-full rounded-2xl bg-slate-50 p-4 text-center">
               <div className="text-xs text-slate-500">Customer Pays Exactly</div>
               <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
-                {quote.payTokenAmount.toLocaleString("en-US", {
-                  maximumFractionDigits: 6,
-                })}{" "}
+                {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)}{" "}
                 {quote.payTokenSymbol}
               </div>
               <div className="mt-1 text-xs text-slate-500 tabular-nums">
                 {quote.fiatAmount.toLocaleString("en-US")}{" "}
                 {quote.fiatCurrency.toUpperCase()} ≈ ${quote.usdEquivalent.toFixed(2)}{" "}
-                USD (1 {quote.payTokenSymbol} = ${quote.payTokenPriceUsd.toFixed(6)})
+                USD (1 {quote.payTokenSymbol} ={" "}
+                {formatFiatValue(quote.payTokenPriceUsd, "usd", quote.fiatRates)})
               </div>
             </div>
 
