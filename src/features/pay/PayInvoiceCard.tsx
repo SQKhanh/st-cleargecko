@@ -37,15 +37,17 @@ export function PayInvoiceCard({
   return (
     <div
       data-tour="pay-invoice"
-      className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] lg:col-span-5"
+      className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 lg:col-span-5"
     >
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-900">Live Solana Pay Invoice</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="whitespace-nowrap text-[13px] font-semibold text-slate-900 sm:text-sm">
+          Live Solana Pay Invoice
+        </h3>
         <a
           href="https://www.coingecko.com/en/api"
           target="_blank"
           rel="noreferrer"
-          className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
+          className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:bg-slate-200 sm:px-2.5 sm:text-[11px]"
         >
           CoinGecko FX + Jupiter
         </a>

@@ -325,3 +325,15 @@ html.dark .driver-popover.cleargecko-tour-popover .driver-popover-close-btn:hove
   color: #f8fafc;
   background-color: #1e293b;
 }
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--cg-bg-surface);
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--cg-bg-surface);
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--cg-bg-surface);
+}
+html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--cg-bg-surface);
+}
