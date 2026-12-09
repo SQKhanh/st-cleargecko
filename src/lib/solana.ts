@@ -12,16 +12,21 @@ function getRpcUrl(): string {
 }
 
 async function rpcCall<T>(method: string, params: unknown[]): Promise<T | null> {
-  const res = await fetch(getRpcUrl(), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const json = (await res.json()) as { result?: T; error?: unknown };
-  if (json.error) return null;
-  return json.result ?? null;
+  try {
+    const res = await fetch(getRpcUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { result?: T; error?: unknown };
+    if (json.error) return null;
+    return json.result ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export interface OnchainMintSecurity {

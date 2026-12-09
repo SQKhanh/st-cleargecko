@@ -219,4 +219,39 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(out.verdict).toBe("SAFE_TO_SWAP");
     expect(out.pillars[0].plainSummary).toContain("Circle");
   });
+
+  it("catches Cyrillic/Armenian homoglyph spoof tickers and caps score <= 20", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "FakeMint111111111111111111111111111111111111",
+      symbol: "ՍЅᎠТ",
+      name: "Fake Tether",
+      coingeckoCoinId: null,
+      gtVerified: false,
+    });
+    expect(out.score).toBeLessThanOrEqual(20);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+    expect(out.spoofWarning).toContain("Lookalike Spoof Alert");
+    expect(out.assetBadge).toBe("Spoof Impersonation Alert");
+  });
+
+  it("recognizes verified Tokenized Stocks (NVDAx RWA) cleanly despite Token-2022 compliance extensions", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+      name: "NVIDIA xStock",
+      symbol: "NVDAx",
+      priceUsd: 129.3,
+      totalReserveUsd: 3_900_000,
+      coingeckoCoinId: "nvidia-xstock",
+      gtVerified: true,
+      categories: ["Tokenized Stocks"],
+      mintAuthority: "7pt9tkctJPK7PPNQJ77GKg8ZffSF6QxoMiCFYHxrtaCj",
+      freezeAuthority: "JDq14BWvqCRFNu1krb12bcRpbGtJZ1FLEakMw6FdxJNs",
+      hasPermanentDelegate: true,
+    });
+    expect(out.score).toBeGreaterThanOrEqual(75);
+    expect(out.verdict).toBe("SAFE_TO_SWAP");
+    expect(out.assetBadge).toBe("Tokenized Stock · RWA");
+  });
 });

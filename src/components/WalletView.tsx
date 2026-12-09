@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
+  CheckCircle2,
+  Copy,
   Loader2,
   ShieldAlert,
   ShieldCheck,
@@ -32,6 +34,7 @@ export function WalletView({
   const [report, setReport] = useState<WalletSafetyReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedDigest, setCopiedDigest] = useState<boolean>(false);
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
@@ -60,6 +63,46 @@ export function WalletView({
       void scanWallet(DEFAULT_SAMPLE_WALLET);
     }
   }, [connectedWallet, scanWallet]);
+
+  const allocation = React.useMemo(() => {
+    if (!report || report.totalValueUsd <= 0) {
+      return { safePct: 100, cautionPct: 0, unverifiedPct: 0 };
+    }
+    const safeUsd = report.holdings
+      .filter((h) => h.riskTag === "SAFE")
+      .reduce((s, h) => s + h.valueUsd, 0);
+    const cautionUsd = report.holdings
+      .filter((h) => h.riskTag === "CAUTION")
+      .reduce((s, h) => s + h.valueUsd, 0);
+    const unverifiedUsd = report.holdings
+      .filter((h) => h.riskTag === "UNVERIFIED")
+      .reduce((s, h) => s + h.valueUsd, 0);
+
+    const safePct = (safeUsd / report.totalValueUsd) * 100;
+    const cautionPct = (cautionUsd / report.totalValueUsd) * 100;
+    const unverifiedPct = (unverifiedUsd / report.totalValueUsd) * 100;
+    return { safePct, cautionPct, unverifiedPct };
+  }, [report]);
+
+  const copyWeeklyDigest = async () => {
+    if (!report) return;
+    const summaryLines = [
+      `ClearGecko Weekly Wallet Digest (${report.walletAddress.slice(0, 6)}...${report.walletAddress.slice(-4)})`,
+      `Portfolio Value: ${formatFiatValue(report.totalValueUsd, currency, report.fiatRates)} | Hygiene Score: ${report.hygieneScore}/100`,
+      `Allocation: ${allocation.safePct.toFixed(1)}% Safe Verified · ${report.flaggedCount} Flagged/Dust asset(s)`,
+      ...report.holdings.slice(0, 5).map(
+        (h) =>
+          `- ${h.symbol}: ${formatFiatValue(h.valueUsd, currency, report.fiatRates)} [${h.riskTag}]`
+      ),
+    ];
+    try {
+      await navigator.clipboard.writeText(summaryLines.join("\n"));
+      setCopiedDigest(true);
+      setTimeout(() => setCopiedDigest(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -147,14 +190,35 @@ export function WalletView({
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                {report.hygieneScore >= 75 ? (
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                ) : (
-                  <ShieldAlert className="h-4 w-4 text-amber-600" />
-                )}
-                <span>Plain-English Weekly Note</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {report.hygieneScore >= 75 ? (
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  )}
+                  <span>Plain-English Weekly Note</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void copyWeeklyDigest()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  {copiedDigest ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Copied Digest
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Digest
+                    </>
+                  )}
+                </button>
               </div>
+
               <ul className="mt-3 space-y-2.5">
                 {report.plainEnglishDigest.map((line, i) => {
                   const text =
@@ -183,6 +247,36 @@ export function WalletView({
                   );
                 })}
               </ul>
+
+              {/* Visual Portfolio Safety Allocation Bar */}
+              <div className="mt-5 border-t border-slate-100 pt-4">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-600">
+                    Portfolio Safety Allocation
+                  </span>
+                  <span className="font-semibold text-emerald-700 tabular-nums">
+                    {allocation.safePct.toFixed(1)}% in Verified Safe Assets
+                  </span>
+                </div>
+                <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="bg-emerald-500 transition-all"
+                    style={{ width: `${Math.max(2, allocation.safePct)}%` }}
+                  />
+                  {allocation.cautionPct > 0 && (
+                    <div
+                      className="bg-amber-400"
+                      style={{ width: `${allocation.cautionPct}%` }}
+                    />
+                  )}
+                  {allocation.unverifiedPct > 0 && (
+                    <div
+                      className="bg-rose-500"
+                      style={{ width: `${allocation.unverifiedPct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">

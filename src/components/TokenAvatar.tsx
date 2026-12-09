@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface TokenAvatarProps {
   imageUrl: string | null | undefined;
@@ -11,10 +11,19 @@ interface TokenAvatarProps {
 export function TokenAvatar({ imageUrl, symbol, size = "md" }: TokenAvatarProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     setFailed(false);
-    setLoaded(false);
+    if (
+      imgRef.current &&
+      imgRef.current.complete &&
+      imgRef.current.naturalWidth > 1
+    ) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
   }, [imageUrl]);
 
   const dims =
@@ -43,6 +52,7 @@ export function TokenAvatar({ imageUrl, symbol, size = "md" }: TokenAvatarProps)
       <span aria-hidden={isValidImg && loaded && !failed}>{label}</span>
       {isValidImg && !failed && (
         <img
+          ref={imgRef}
           src={imageUrl as string}
           alt={symbol}
           onLoad={(e) => {

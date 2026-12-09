@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GeckoShield — Know Before You Swap on Solana",
+  title: "ClearGecko — Know Before You Swap on Solana",
   description:
-    "Instant pre-swap rug shield, plain-English risk verdict, multi-currency Solana Pay QR, and 1-tap Solana Blinks powered by CoinGecko Analyst API, Solana RPC & Jupiter.",
+    "Instant pre-swap rug check, plain-English risk verdict, round-trip exit simulator, multi-currency Solana Pay QR, and 1-tap Solana Blinks powered by CoinGecko Analyst API, Solana RPC & Jupiter.",
   icons: {
     icon: "/shield-badge.svg",
   },

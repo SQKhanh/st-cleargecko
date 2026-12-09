@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live Integration Verification against running GeckoShield server (port 3001).
+ * Live Integration Verification against running GeckoShield v2.0 server (port 3001).
  * Usage: node scripts/verify_live.mjs [baseUrl]
  */
 
@@ -17,14 +17,25 @@ async function check(name, fn) {
 async function main() {
   const bonk = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
   const jup = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+  const nvdax = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
+  const bonkPool = "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9";
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
 
-  await check("GET / (SSR auto-loaded BONK)", async () => {
+  await check("GET / (SSR auto-loaded BONK & zero 'localhost' leak)", async () => {
     const r = await fetch(`${base}/`);
     assert.equal(r.status, 200);
     const html = await r.text();
-    assert.ok(html.includes("GeckoShield"));
+    assert.ok(html.includes("ClearGecko"));
     assert.ok(html.includes("Bonk"));
+    assert.equal(html.includes("localhost"), false, "SSR HTML must not contain 'localhost'");
+  });
+
+  await check("GET /methodology (Transparent Scoring Formula)", async () => {
+    const r = await fetch(`${base}/methodology`);
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.ok(html.includes("ClearGecko Methodology"));
+    assert.ok(html.includes("Zero Mock Data"));
   });
 
   await check("GET /api/health", async () => {
@@ -35,7 +46,7 @@ async function main() {
     assert.equal(j.coingeckoConfigured, true);
   });
 
-  await check("GET /api/shield/[BONK]", async () => {
+  await check("GET /api/shield/[BONK] (with CoinProfile & RoundTrip250)", async () => {
     const r = await fetch(`${base}/api/shield/${bonk}`);
     assert.equal(r.status, 200);
     const j = await r.json();
@@ -45,6 +56,17 @@ async function main() {
     assert.equal(j.onchain.rpcVerified, true);
     assert.ok(j.ohlcv48h.length >= 2);
     assert.equal(j.slippageTiers.length, 3);
+    assert.ok(j.roundTrip250 && j.roundTrip250.sellable === true);
+    assert.ok(j.coinProfile && j.coinProfile.marketCapRank > 0);
+  });
+
+  await check("GET /api/shield/[NVDAx] (Tokenized Stock RWA)", async () => {
+    const r = await fetch(`${base}/api/shield/${nvdax}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.symbol, "NVDAx");
+    assert.equal(j.assetBadge, "Tokenized Stock · RWA");
+    assert.ok(j.score >= 70, `Expected NVDAx score >= 70, got ${j.score}`);
   });
 
   await check("GET /api/shield/[JUP]", async () => {
@@ -61,14 +83,16 @@ async function main() {
   });
 
   let dynamicNewMint = "";
-  await check("GET /api/discover (5 presets + trending + newPools)", async () => {
+  await check("GET /api/discover (6 presets + trending + safest + rwa + newPools)", async () => {
     const r = await fetch(`${base}/api/discover`);
     assert.equal(r.status, 200);
     const j = await r.json();
-    assert.equal(j.presets.length, 5);
+    assert.equal(j.presets.length, 6);
     assert.ok(j.trending.length > 0);
     assert.ok(j.newPools.length > 0);
-    dynamicNewMint = j.presets[4].mint;
+    assert.ok(j.safest.length > 0);
+    assert.ok(j.rwa.length > 0);
+    dynamicNewMint = j.presets[5].mint;
   });
 
   if (dynamicNewMint) {
@@ -80,6 +104,30 @@ async function main() {
       assert.ok(typeof j.score === "number");
     });
   }
+
+  await check("GET /api/chart (24h & 30d OHLCV timeframes)", async () => {
+    const [r24, r30] = await Promise.all([
+      fetch(`${base}/api/chart?pool=${bonkPool}&timeframe=24h`),
+      fetch(`${base}/api/chart?pool=${bonkPool}&timeframe=30d`),
+    ]);
+    assert.equal(r24.status, 200);
+    assert.equal(r30.status, 200);
+    const j24 = await r24.json();
+    const j30 = await r30.json();
+    assert.ok(j24.candles.length >= 20);
+    assert.ok(j30.candles.length >= 10);
+  });
+
+  await check("GET /api/simulate ($1000 BONK Buy->Exit Round-Trip)", async () => {
+    const r = await fetch(
+      `${base}/api/simulate?mint=${bonk}&usd=1000&decimals=5&symbol=BONK&reserve=1300000`
+    );
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.sellable, true);
+    assert.ok(j.sellBackUsd > 950);
+    assert.equal(j.status, "healthy");
+  });
 
   await check("GET /api/search?q=POPCAT", async () => {
     const r = await fetch(`${base}/api/search?q=POPCAT`);
@@ -97,7 +145,7 @@ async function main() {
     assert.ok(j.totalValueUsd > 0);
   });
 
-  await check("POST /api/pay/quote (500,000 VND in BONK)", async () => {
+  await check("POST /api/pay/quote (500,000 VND in BONK with memoNote)", async () => {
     const r = await fetch(`${base}/api/pay/quote`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -106,11 +154,13 @@ async function main() {
         fiatAmount: 500000,
         payTokenMint: bonk,
         recipientAddress: sampleWallet,
+        memoNote: "Coffee & Matcha",
       }),
     });
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.ok(j.payTokenAmount > 0);
+    assert.equal(j.memoNote, "Coffee & Matcha");
     assert.ok(j.solanaPayUri.startsWith("solana:"));
     assert.ok(j.qrDataUrl.startsWith("data:image/png;base64,"));
   });

@@ -24,6 +24,8 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
     verdict,
     verdictLabel: verdict === "SAFE_TO_SWAP" ? "SAFE TO SWAP" : "HIGH RUG RISK",
     verdictColor: verdict === "SAFE_TO_SWAP" ? "emerald" : "rose",
+    assetBadge: null,
+    spoofWarning: null,
     plainEnglishBullets: ["Creator controls are locked."],
     pillars: [],
     onchain: {
@@ -64,6 +66,7 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
         available: true,
       },
     ],
+    roundTrip250: null,
     topPools: [],
     ohlcv48h: [],
     socials: {
@@ -77,6 +80,7 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
       isNsfw: false,
       categories: [],
     },
+    coinProfile: null,
     fiatRates: {
       usd: 1,
       vnd: 25000,

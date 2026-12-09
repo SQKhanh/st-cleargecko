@@ -17,6 +17,7 @@ import {
 } from "@/lib/constants";
 import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, PayQuoteResult } from "@/lib/types";
+import { ExplainTip } from "./ExplainTip";
 
 function formatPayTokenDisplay(amount: number, symbol: string): string {
   if (!Number.isFinite(amount)) return "0";
@@ -58,6 +59,15 @@ export function PayView({
   const [payTokenMint, setPayTokenMint] = useState<string>(
     initialPayMint || PAY_TOKEN_OPTIONS[0].mint
   );
+  const [recipient, setRecipient] = useState<string>(
+    connectedWallet || DEFAULT_DEMO_MERCHANT
+  );
+  const [memoNote, setMemoNote] = useState<string>("Coffee & Matcha");
+  const [quote, setQuote] = useState<PayQuoteResult | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copiedUri, setCopiedUri] = useState<boolean>(false);
+  const latestQuoteReqRef = useRef<number>(0);
 
   const handleSelectCurrency = (next: FiatCurrency) => {
     const defaults = new Set(["25", "500000", "1500"]);
@@ -66,14 +76,6 @@ export function PayView({
     }
     onCurrencyChange(next);
   };
-  const [recipient, setRecipient] = useState<string>(
-    connectedWallet || DEFAULT_DEMO_MERCHANT
-  );
-  const [quote, setQuote] = useState<PayQuoteResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copiedUri, setCopiedUri] = useState<boolean>(false);
-  const latestQuoteReqRef = useRef<number>(0);
 
   useEffect(() => {
     if (initialPayMint) setPayTokenMint(initialPayMint);
@@ -103,6 +105,7 @@ export function PayView({
           fiatAmount: num,
           payTokenMint,
           recipientAddress: recipient.trim() || DEFAULT_DEMO_MERCHANT,
+          memoNote: memoNote.trim(),
         }),
       });
       const json = await res.json();
@@ -119,7 +122,7 @@ export function PayView({
         setLoading(false);
       }
     }
-  }, [currency, fiatAmount, payTokenMint, recipient]);
+  }, [currency, fiatAmount, payTokenMint, recipient, memoNote]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -155,13 +158,14 @@ export function PayView({
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
               <QrCode className="h-3.5 w-3.5" />
               Solana Pay · Multi-Currency Checkout
+              <ExplainTip term="solana_pay" />
             </span>
             <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">
               Pay With Any Token
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Price in your local currency ({FIAT_CONFIG[currency].code}), let buyers pay
-              with any verified Solana token, and automatically verify liquidity before checkout.
+              with any verified Solana token or tokenized stock, and verify settlement liquidity automatically.
             </p>
           </div>
         </div>
@@ -251,29 +255,44 @@ export function PayView({
             />
           </div>
 
-          {/* Merchant Recipient */}
-          <div>
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                3. Merchant / Recipient Solana Wallet
-              </label>
-              {connectedWallet && (
-                <button
-                  type="button"
-                  onClick={() => setRecipient(connectedWallet)}
-                  className="text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  Use connected wallet
-                </button>
-              )}
+          {/* Merchant Recipient & Invoice Note */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  3. Recipient Wallet
+                </label>
+                {connectedWallet && (
+                  <button
+                    type="button"
+                    onClick={() => setRecipient(connectedWallet)}
+                    className="text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    Use mine
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={recipient}
+                onChange={(e) => setRecipient(e.target.value)}
+                placeholder="Solana recipient public key..."
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
+              />
             </div>
-            <input
-              type="text"
-              value={recipient}
-              onChange={(e) => setRecipient(e.target.value)}
-              placeholder="Solana recipient public key..."
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
-            />
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                4. Invoice Note (Optional)
+              </label>
+              <input
+                type="text"
+                value={memoNote}
+                onChange={(e) => setMemoNote(e.target.value)}
+                placeholder="e.g. Matcha Latte, Invoice #42"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
+              />
+            </div>
           </div>
 
           <button
@@ -328,6 +347,11 @@ export function PayView({
             </div>
 
             <div className="mt-4 w-full rounded-2xl bg-slate-50 p-4 text-center">
+              {quote.memoNote && (
+                <div className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
+                  {quote.memoNote}
+                </div>
+              )}
               <div className="text-xs text-slate-500">Customer Pays Exactly</div>
               <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
                 {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)}{" "}
@@ -369,7 +393,7 @@ export function PayView({
             <div className="mt-4 flex w-full gap-2">
               <button
                 type="button"
-                onClick={copyUri}
+                onClick={() => void copyUri()}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 {copiedUri ? (

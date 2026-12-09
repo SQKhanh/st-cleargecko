@@ -7,11 +7,25 @@ export const PYUSD_MINT = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
 export const BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 export const JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 export const WIF_MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+export const NVDAX_MINT = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
+export const TSLAX_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
+export const SPYX_MINT = "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W";
 
 export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
   [USDC_MINT]: { symbol: "USDC", issuer: "Circle" },
   [USDT_MINT]: { symbol: "USDT", issuer: "Tether" },
   [PYUSD_MINT]: { symbol: "PYUSD", issuer: "Paxos / PayPal" },
+};
+
+export const CANONICAL_PROTECTED_SYMBOLS: Record<string, string> = {
+  SOL: SOL_MINT,
+  WSOL: SOL_MINT,
+  USDC: USDC_MINT,
+  USDT: USDT_MINT,
+  PYUSD: PYUSD_MINT,
+  JUP: JUP_MINT,
+  BONK: BONK_MINT,
+  WIF: WIF_MINT,
 };
 
 export const SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -23,6 +37,7 @@ export const DEFAULT_SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPT
 export const CORE_PRESET_TOKENS = [
   { id: "bonk", label: "BONK", subtitle: "Community Meme", mint: BONK_MINT },
   { id: "jup", label: "JUP", subtitle: "Jupiter DeFi", mint: JUP_MINT },
+  { id: "nvdax", label: "NVDAx", subtitle: "Tokenized Stock", mint: NVDAX_MINT },
   { id: "wif", label: "WIF", subtitle: "dogwifhat", mint: WIF_MINT },
 ] as const;
 
@@ -44,7 +59,7 @@ export const PAY_TOKEN_OPTIONS = [
   { mint: SOL_MINT, symbol: "SOL", name: "Solana", decimals: 9 },
   { mint: BONK_MINT, symbol: "BONK", name: "Bonk", decimals: 5 },
   { mint: JUP_MINT, symbol: "JUP", name: "Jupiter", decimals: 6 },
-  { mint: WIF_MINT, symbol: "WIF", name: "dogwifhat", decimals: 6 },
+  { mint: NVDAX_MINT, symbol: "NVDAx", name: "NVIDIA xStock", decimals: 8 },
 ] as const;
 
 export const COINGECKO_ATTRIBUTION = {

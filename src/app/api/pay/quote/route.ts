@@ -10,12 +10,14 @@ export async function GET(req: Request) {
     const amount = Number(url.searchParams.get("amount") || "25");
     const payTokenMint = url.searchParams.get("token") || USDC_MINT;
     const recipient = url.searchParams.get("recipient") || DEFAULT_DEMO_MERCHANT;
+    const memoNote = url.searchParams.get("note") || "";
 
     const quote = await buildPayQuote({
       fiatCurrency: currency,
       fiatAmount: amount,
       payTokenMint,
       recipientAddress: recipient,
+      memoNote,
     });
     return NextResponse.json(quote, { status: 200 });
   } catch (err) {
@@ -31,12 +33,14 @@ export async function POST(req: Request) {
       fiatAmount?: number;
       payTokenMint?: string;
       recipientAddress?: string;
+      memoNote?: string;
     };
     const quote = await buildPayQuote({
       fiatCurrency: (body.fiatCurrency || "usd").toLowerCase() as FiatCurrency,
       fiatAmount: Number(body.fiatAmount || 25),
       payTokenMint: body.payTokenMint || USDC_MINT,
       recipientAddress: body.recipientAddress || DEFAULT_DEMO_MERCHANT,
+      memoNote: body.memoNote,
     });
     return NextResponse.json(quote, { status: 200 });
   } catch (err) {

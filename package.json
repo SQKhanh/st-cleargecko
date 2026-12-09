@@ -1,8 +1,8 @@
 {
-  "name": "geckoshield",
-  "version": "1.0.0",
+  "name": "cleargecko",
+  "version": "2.0.0",
   "private": true,
-  "description": "GeckoShield — Know Before You Swap: Instant Pre-Swap Rug Shield, Plain-English Risk Verdict & 1-Tap Solana Blink powered by CoinGecko Analyst API, Solana RPC & Jupiter.",
+  "description": "ClearGecko — Know Before You Swap: Instant Pre-Swap Rug Shield, Plain-English Risk Verdict & 1-Tap Solana Blink powered by CoinGecko Analyst API, Solana RPC & Jupiter.",
   "scripts": {
     "dev": "next dev -p 3001",
     "build": "next build",

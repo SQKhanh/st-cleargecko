@@ -84,7 +84,7 @@ export function buildShieldActionGetPayload(
   return {
     type: "action",
     icon,
-    title: `GeckoShield: ${report.symbol} — ${report.score}/100 (${verdictPrefix})`,
+    title: `ClearGecko: ${report.symbol} — ${report.score}/100 (${verdictPrefix})`,
     description,
     label: isHighRisk
       ? `High Risk (${report.score}/100) — Confirm $10 Test`

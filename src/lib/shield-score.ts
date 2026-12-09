@@ -1,4 +1,8 @@
-import { FIAT_CONFIG, REGULATED_STABLECOINS } from "./constants";
+import {
+  CANONICAL_PROTECTED_SYMBOLS,
+  FIAT_CONFIG,
+  REGULATED_STABLECOINS,
+} from "./constants";
 import type {
   FiatCurrency,
   PillarStatus,
@@ -10,6 +14,7 @@ import type {
 
 export interface ShieldScoringInput {
   mint: string;
+  name?: string;
   symbol: string;
   priceUsd: number;
   fdvUsd: number | null;
@@ -25,6 +30,7 @@ export interface ShieldScoringInput {
   isHoneypot: string | null;
   isNsfw: boolean;
   coingeckoCoinId: string | null;
+  categories?: string[];
   websites: string[];
   twitterHandle: string | null;
   telegramHandle: string | null;
@@ -53,8 +59,35 @@ export interface ShieldScoreOutput {
   verdict: RiskVerdict;
   verdictLabel: string;
   verdictColor: "emerald" | "amber" | "rose";
+  assetBadge: string | null;
+  spoofWarning: string | null;
   plainEnglishBullets: string[];
   pillars: ShieldPillar[];
+}
+
+export function detectSpoofSymbol(params: {
+  mint: string;
+  symbol: string;
+  name?: string;
+  coingeckoCoinId: string | null;
+  totalReserveUsd: number;
+}): string | null {
+  const combined = `${params.symbol || ""} ${params.name || ""}`;
+  // Non-ASCII Cyrillic/Armenian/Greek homoglyphs pretending to be Latin tickers
+  if (/[\u0400-\u058F\u0370-\u03FF]/.test(combined)) {
+    return `Lookalike Spoof Alert: "${params.symbol}" contains deceptive non-Latin characters mimicking a trusted asset.`;
+  }
+  const upperSym = (params.symbol || "").trim().toUpperCase();
+  const canonicalMint = CANONICAL_PROTECTED_SYMBOLS[upperSym];
+  if (
+    canonicalMint &&
+    canonicalMint !== params.mint &&
+    !params.coingeckoCoinId &&
+    params.totalReserveUsd < 500_000
+  ) {
+    return `Ticker Impersonation Risk: Uses "${upperSym}" symbol without matching the official canonical Solana mint (${canonicalMint.slice(0, 6)}...).`;
+  }
+  return null;
 }
 
 export function formatCompactUsd(value: number | null | undefined): string {
@@ -128,37 +161,58 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
 
   // 1. Creator Control (max 25)
   const regulatedStable = REGULATED_STABLECOINS[input.mint];
+  const isVerifiedRwa =
+    Boolean(input.coingeckoCoinId) &&
+    input.gtVerified &&
+    (input.categories || []).some((c) =>
+      /tokenized|real world asset|rwa|xstock/i.test(c)
+    );
+  const isRegulatedEntity = Boolean(regulatedStable) || isVerifiedRwa;
+
+  const spoofWarning = detectSpoofSymbol({
+    mint: input.mint,
+    symbol: input.symbol,
+    name: input.name,
+    coingeckoCoinId: input.coingeckoCoinId,
+    totalReserveUsd: input.totalReserveUsd,
+  });
+
   const rawMintActive = input.rpcVerified
     ? input.mintAuthority !== null
     : input.cgMintAuthorityFlag === "yes";
   const rawFreezeActive = input.rpcVerified
     ? input.freezeAuthority !== null
     : input.cgFreezeAuthorityFlag === "yes";
-  const mintActive = regulatedStable ? false : rawMintActive;
-  const freezeActive = regulatedStable ? false : rawFreezeActive;
+  const mintActive = isRegulatedEntity ? false : rawMintActive;
+  const freezeActive = isRegulatedEntity ? false : rawFreezeActive;
 
   let creatorScore = 0;
   if (!mintActive) creatorScore += 11;
   if (!freezeActive) creatorScore += 10;
-  if (!input.hasPermanentDelegate && !input.hasTransferFee) creatorScore += 4;
-  else if (!input.hasPermanentDelegate) creatorScore += 2;
+  if (isRegulatedEntity || (!input.hasPermanentDelegate && !input.hasTransferFee)) {
+    creatorScore += 4;
+  } else if (!input.hasPermanentDelegate) {
+    creatorScore += 2;
+  }
 
   const creatorStatus: PillarStatus =
-    mintActive || freezeActive || input.hasPermanentDelegate
+    mintActive || freezeActive || (!isRegulatedEntity && input.hasPermanentDelegate)
       ? "fail"
-      : input.hasTransferFee
+      : !isRegulatedEntity && input.hasTransferFee
         ? "warn"
         : "pass";
 
   const creatorSummary = regulatedStable
     ? `Regulated stablecoin (${regulatedStable.issuer}): mint/freeze permissions are governed by verified institutional compliance.`
-    : !mintActive && !freezeActive && !input.hasPermanentDelegate
-      ? "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked."
-      : freezeActive
-        ? "Warning: Creator still holds Freeze Authority and could lock buyers from selling."
-        : mintActive
-          ? "Caution: Mint Authority is still active — the creator can print additional supply at any time."
-          : "Token-2022 permanent delegate or transfer fee extension detected.";
+    : isVerifiedRwa
+      ? `Verified Tokenized Asset (RWA / Stock): issuer maintains regulated Token-2022 compliance permissions.`
+      : !mintActive && !freezeActive && !input.hasPermanentDelegate
+        ? "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked."
+        : freezeActive
+          ? "Warning: Creator still holds Freeze Authority and could lock buyers from selling."
+          : mintActive
+            ? "Caution: Mint Authority is still active — the creator can print additional supply at any time."
+            : "Token-2022 permanent delegate or transfer fee extension detected.";
 
   pillars.push({
     id: "creator_control",
@@ -478,8 +532,11 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   // Aggregate & Hard Safety Caps
   let totalScore = pillars.reduce((acc, p) => acc + p.score, 0);
 
+  if (spoofWarning) totalScore = Math.min(totalScore, 20);
   if (input.isHoneypot === "yes") totalScore = Math.min(totalScore, 15);
-  if (input.hasPermanentDelegate) totalScore = Math.min(totalScore, 35);
+  if (!isRegulatedEntity && input.hasPermanentDelegate) {
+    totalScore = Math.min(totalScore, 35);
+  }
   if (freezeActive) totalScore = Math.min(totalScore, 42);
   if (mintActive) totalScore = Math.min(totalScore, 55);
   if (input.totalReserveUsd < 5_000) totalScore = Math.min(totalScore, 40);
@@ -500,20 +557,32 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     verdictColor = "rose";
   }
 
+  const assetBadge = spoofWarning
+    ? "Spoof Impersonation Alert"
+    : regulatedStable
+      ? `Regulated Stablecoin · ${regulatedStable.issuer}`
+      : isVerifiedRwa
+        ? "Tokenized Stock · RWA"
+        : null;
+
   // Pick 3 crisp human bullets prioritizing highest-signal warnings first, then strengths
-  const sortedBullets = [
+  const baseBullets = [
     ...pillars.filter((p) => p.status === "fail"),
     ...pillars.filter((p) => p.status === "warn"),
     ...pillars.filter((p) => p.status === "pass"),
-  ]
-    .slice(0, 3)
-    .map((p) => p.plainSummary);
+  ].map((p) => p.plainSummary);
+
+  const sortedBullets = spoofWarning
+    ? [spoofWarning, ...baseBullets].slice(0, 3)
+    : baseBullets.slice(0, 3);
 
   return {
     score: totalScore,
     verdict,
     verdictLabel,
     verdictColor,
+    assetBadge,
+    spoofWarning,
     plainEnglishBullets: sortedBullets,
     pillars,
   };

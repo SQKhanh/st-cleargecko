@@ -31,6 +31,23 @@ export interface SlippageTier {
   available: boolean;
 }
 
+export interface RoundTripSimulation {
+  mint: string;
+  symbol: string;
+  usdAmount: number;
+  buyTokensUi: number | null;
+  sellBackUsd: number | null;
+  roundTripLossPct: number | null;
+  buyImpactPct: number | null;
+  sellImpactPct: number | null;
+  poolSharePct: number | null;
+  sellable: boolean;
+  routeBuy: string | null;
+  routeSell: string | null;
+  status: "healthy" | "caution" | "trap";
+  verdictNote: string;
+}
+
 export interface PoolSummary {
   address: string;
   name: string;
@@ -61,6 +78,16 @@ export interface OhlcvCandle {
   volume: number;
 }
 
+export interface CoinMarketProfile {
+  marketCapRank: number | null;
+  athUsd: number | null;
+  athChangePct: number | null;
+  change7dPct: number | null;
+  change30dPct: number | null;
+  sentimentUpPct: number | null;
+  shortDescription: string | null;
+}
+
 export interface TokenShieldReport {
   mint: string;
   name: string;
@@ -78,6 +105,8 @@ export interface TokenShieldReport {
   verdict: RiskVerdict;
   verdictLabel: string;
   verdictColor: "emerald" | "amber" | "rose";
+  assetBadge: string | null;
+  spoofWarning: string | null;
   plainEnglishBullets: string[];
   pillars: ShieldPillar[];
   onchain: {
@@ -114,6 +143,7 @@ export interface TokenShieldReport {
     recentTrades: TradePulseItem[];
   };
   slippageTiers: SlippageTier[];
+  roundTrip250: RoundTripSimulation | null;
   topPools: PoolSummary[];
   ohlcv48h: OhlcvCandle[];
   socials: {
@@ -127,6 +157,7 @@ export interface TokenShieldReport {
     isNsfw: boolean;
     categories: string[];
   };
+  coinProfile: CoinMarketProfile | null;
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   cacheHit: boolean;
@@ -146,7 +177,8 @@ export interface DiscoveryPoolItem {
   volume24hUsd: number;
   createdAt: string | null;
   ageHours: number | null;
-  kind: "trending" | "new";
+  kind: "trending" | "new" | "safest" | "rwa";
+  spoofDetected?: boolean;
 }
 
 export interface SearchResultItem {
@@ -208,6 +240,7 @@ export interface PayQuoteResult {
   liquiditySufficient: boolean;
   liquidityMessage: string;
   recipientAddress: string;
+  memoNote: string | null;
   solanaPayUri: string;
   qrDataUrl: string;
   fiatRates: Record<FiatCurrency, number>;

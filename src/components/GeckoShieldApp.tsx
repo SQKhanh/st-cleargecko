@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
+  Compass,
   Loader2,
   QrCode,
   Search,
@@ -16,6 +18,7 @@ import {
   COINGECKO_ATTRIBUTION,
   FIAT_CONFIG,
   JUP_MINT,
+  NVDAX_MINT,
   WIF_MINT,
 } from "@/lib/constants";
 import { formatCompactUsd } from "@/lib/shield-score";
@@ -26,6 +29,7 @@ import type {
   SearchResultItem,
   TokenShieldReport,
 } from "@/lib/types";
+import { OnboardingTour } from "./OnboardingTour";
 import { PayView } from "./PayView";
 import { ShieldView } from "./ShieldView";
 import { TokenAvatar } from "./TokenAvatar";
@@ -42,25 +46,32 @@ interface GeckoShieldAppProps {
   initialReport: TokenShieldReport | null;
   initialTrending: DiscoveryPoolItem[];
   initialNewPools: DiscoveryPoolItem[];
+  initialSafest: DiscoveryPoolItem[];
+  initialRwa: DiscoveryPoolItem[];
   initialPresets: PresetItem[];
+  initialOrigin?: string;
   initialMint?: string;
 }
 
 type AppMode = "shield" | "pay" | "wallet";
 
 const FALLBACK_PRESETS: PresetItem[] = [
-  { id: "bonk", label: "BONK", tag: "Safe Benchmark", mint: BONK_MINT },
-  { id: "jup", label: "JUP", tag: "Blue-Chip DeFi", mint: JUP_MINT },
+  { id: "bonk", label: "BONK", tag: "Safe Meme", mint: BONK_MINT },
+  { id: "jup", label: "JUP", tag: "DeFi Blue Chip", mint: JUP_MINT },
+  { id: "nvdax", label: "NVDAx", tag: "Tokenized Stock", mint: NVDAX_MINT },
   { id: "wif", label: "WIF", tag: "Popular Meme", mint: WIF_MINT },
-  { id: "trending", label: "Trending Live #1", tag: "Live CoinGecko Hot", mint: BONK_MINT },
-  { id: "new_pool", label: "New Pool Live #1", tag: "Fresh Pool Test", mint: WIF_MINT },
+  { id: "trending", label: "Trending Live #1", tag: "Live Hot", mint: BONK_MINT },
+  { id: "new_pool", label: "New Pool Live #1", tag: "Rug Shield Test", mint: WIF_MINT },
 ];
 
 export function GeckoShieldApp({
   initialReport,
   initialTrending,
   initialNewPools,
+  initialSafest,
+  initialRwa,
   initialPresets,
+  initialOrigin = "",
   initialMint,
 }: GeckoShieldAppProps) {
   const [mode, setMode] = useState<AppMode>("shield");
@@ -71,6 +82,8 @@ export function GeckoShieldApp({
   );
   const [trending, setTrending] = useState<DiscoveryPoolItem[]>(initialTrending);
   const [newPools, setNewPools] = useState<DiscoveryPoolItem[]>(initialNewPools);
+  const [safest, setSafest] = useState<DiscoveryPoolItem[]>(initialSafest);
+  const [rwa, setRwa] = useState<DiscoveryPoolItem[]>(initialRwa);
 
   const [query, setQuery] = useState<string>("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
@@ -82,9 +95,9 @@ export function GeckoShieldApp({
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [walletNotice, setWalletNotice] = useState<string | null>(null);
   const [payTokenMint, setPayTokenMint] = useState<string | undefined>(undefined);
-  const [appOrigin, setAppOrigin] = useState<string>(
-    process.env.NEXT_PUBLIC_APP_URL || "https://st-geckoshield.vercel.app"
-  );
+  const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
+  const [tourOpen, setTourOpen] = useState<boolean>(false);
+  const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(false);
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const latestReqRef = useRef<number>(0);
@@ -92,8 +105,24 @@ export function GeckoShieldApp({
   useEffect(() => {
     if (typeof window !== "undefined") {
       setAppOrigin(window.location.origin);
+      try {
+        if (window.localStorage.getItem("cleargecko_tour_seen") === "1") {
+          setTourHintDismissed(true);
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
   }, []);
+
+  const dismissTourHint = () => {
+    setTourHintDismissed(true);
+    try {
+      window.localStorage.setItem("cleargecko_tour_seen", "1");
+    } catch {
+      // ignore
+    }
+  };
 
   const loadTokenReport = useCallback(async (mint: string) => {
     const clean = mint.trim();
@@ -121,7 +150,7 @@ export function GeckoShieldApp({
     }
   }, []);
 
-  // Client fallback hydration if SSR skipped or user passed ?mint=
+  // Client fallback hydration if SSR skipped
   useEffect(() => {
     if (!initialReport) {
       void loadTokenReport(initialMint || BONK_MINT);
@@ -134,6 +163,8 @@ export function GeckoShieldApp({
           if (Array.isArray(d.presets) && d.presets.length > 0) setPresets(d.presets);
           if (Array.isArray(d.trending)) setTrending(d.trending);
           if (Array.isArray(d.newPools)) setNewPools(d.newPools);
+          if (Array.isArray(d.safest)) setSafest(d.safest);
+          if (Array.isArray(d.rwa)) setRwa(d.rwa);
         })
         .catch(() => {});
     }
@@ -260,7 +291,7 @@ export function GeckoShieldApp({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-base font-bold tracking-tight text-slate-900">
-                  GeckoShield
+                  ClearGecko
                 </span>
                 <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-block">
                   Solana Mainnet · Live
@@ -315,8 +346,18 @@ export function GeckoShieldApp({
             </button>
           </nav>
 
-          {/* Right Utilities: Fiat Currency + Wallet Connect */}
+          {/* Right Utilities: Guide + Fiat Currency + Wallet Connect */}
           <div className="order-2 flex items-center gap-2 sm:order-3">
+            <button
+              type="button"
+              onClick={() => setTourOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              title="Open 20-second beginner guide"
+            >
+              <Compass className="h-3.5 w-3.5 text-emerald-600" />
+              <span className="hidden md:inline">Guide</span>
+            </button>
+
             <select
               aria-label="Display currency"
               value={currency}
@@ -362,7 +403,7 @@ export function GeckoShieldApp({
 
         {mode === "shield" && (
           <div className="space-y-6">
-            {/* Hero Search & 5 1-Click Demo Presets */}
+            {/* Hero Search & 6 1-Click Demo Presets */}
             <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6">
               <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                 <div>
@@ -370,10 +411,34 @@ export function GeckoShieldApp({
                     Check any Solana token in 2 seconds
                   </h1>
                   <p className="mt-1 text-sm text-slate-500">
-                    Paste a mint address or pick a live token below — we verify creator
-                    controls, pool depth, whale concentration, and real Jupiter swap slippage.
+                    Paste a mint address or pick a live token below — verify creator locks,
+                    exit liquidity, whale share, and tokenized stocks in plain English.
                   </p>
                 </div>
+
+                {!tourHintDismissed && (
+                  <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTourOpen(true);
+                        dismissTourHint();
+                      }}
+                      className="inline-flex items-center gap-1.5 hover:underline"
+                    >
+                      <Compass className="h-3.5 w-3.5 text-emerald-600" />
+                      New to crypto? 20s Guided Tour →
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss guided tour banner"
+                      onClick={dismissTourHint}
+                      className="ml-1 rounded-full p-0.5 text-emerald-700/70 hover:bg-emerald-100 hover:text-emerald-950"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div ref={searchWrapRef} className="relative mt-4">
@@ -469,7 +534,7 @@ export function GeckoShieldApp({
                 )}
               </div>
 
-              {/* 5 Instant 1-Click Demo Presets */}
+              {/* Instant 1-Click Demo Presets (Memes, DeFi, Tokenized Stocks, Live Trending & Rug Test) */}
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-xs font-medium text-slate-400">
                   Instant Demo:
@@ -528,6 +593,8 @@ export function GeckoShieldApp({
                   currency={currency}
                   trending={trending}
                   newPools={newPools}
+                  safest={safest}
+                  rwa={rwa}
                   onSelectMint={(m) => void loadTokenReport(m)}
                   onUseForPay={(m) => {
                     setPayTokenMint(m);
@@ -584,12 +651,28 @@ export function GeckoShieldApp({
             <span>Solana Mainnet RPC</span>
             <span className="text-slate-300">·</span>
             <span>Jupiter v1 Quote & Actions</span>
+            <span className="text-slate-300">·</span>
+            <Link
+              href="/methodology"
+              className="font-semibold text-slate-700 underline-offset-4 hover:text-emerald-700 hover:underline"
+            >
+              Scoring Methodology
+            </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            GeckoShield · Consumer Protection for Solana
+            ClearGecko v2.0 · Consumer Protection for Solana
           </div>
         </div>
       </footer>
+
+      <OnboardingTour
+        open={tourOpen}
+        onClose={() => {
+          setTourOpen(false);
+          dismissTourHint();
+        }}
+        onJumpMode={(m) => setMode(m)}
+      />
     </div>
   );
 }

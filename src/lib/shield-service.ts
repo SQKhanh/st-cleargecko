@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import {
   fetchCgBatchTokenPrices,
+  fetchCgCoinProfile,
   fetchCgFiatRates,
   fetchCgPoolOhlcv,
   fetchCgTokenInfo,
@@ -17,7 +18,12 @@ import {
   SOL_MINT,
   USDC_MINT,
 } from "./constants";
-import { fetchJupiterQuote, fetchSlippageBenchmarks } from "./jupiter";
+import {
+  fetchJupiterQuote,
+  fetchRawSlippageQuotes,
+  mapQuotesToSlippageTiers,
+  simulateRoundTripTrade,
+} from "./jupiter";
 import {
   computePayTokenQuantity,
   computeShieldScore,
@@ -50,6 +56,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     trades,
     onchain,
     fiatRes,
+    rawQuotes,
   ] = await Promise.all([
     fetchCgTokenOverview(mint),
     fetchCgTokenInfo(mint),
@@ -58,6 +65,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     fetchCgTokenTrades(mint),
     fetchSolanaMintSecurity(mint),
     fetchCgFiatRates(),
+    fetchRawSlippageQuotes(mint),
   ]);
 
   const overview = overviewRes.overview;
@@ -75,10 +83,20 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
 
   const primaryPoolAddress =
     pools[0]?.address || overview?.topPoolAddress || "";
+  const coingeckoCoinId = info?.coingeckoCoinId ?? overview?.coingeckoCoinId ?? null;
+  const slippageTiers = mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
-  const [ohlcv48h, slippageTiers] = await Promise.all([
-    primaryPoolAddress ? fetchCgPoolOhlcv(primaryPoolAddress) : Promise.resolve([]),
-    fetchSlippageBenchmarks(mint, decimals, priceUsd),
+  const [ohlcv48h, coinProfile, roundTrip250] = await Promise.all([
+    primaryPoolAddress ? fetchCgPoolOhlcv(primaryPoolAddress, "48h") : Promise.resolve([]),
+    fetchCgCoinProfile(coingeckoCoinId).catch(() => null),
+    simulateRoundTripTrade({
+      mint,
+      symbol,
+      decimals,
+      usdAmount: 250,
+      totalReserveUsd,
+      existingBuyQuote: rawQuotes.q250,
+    }).catch(() => null),
   ]);
 
   const top1Pct = topHolders[0]?.percentage ?? null;
@@ -90,6 +108,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
 
   const scoring = computeShieldScore({
     mint,
+    name,
     symbol,
     priceUsd,
     fdvUsd: overview?.fdvUsd ?? null,
@@ -104,7 +123,8 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     cgFreezeAuthorityFlag: info?.freezeAuthorityFlag ?? null,
     isHoneypot: info?.isHoneypot ?? null,
     isNsfw: info?.isNsfw ?? false,
-    coingeckoCoinId: info?.coingeckoCoinId ?? overview?.coingeckoCoinId ?? null,
+    coingeckoCoinId,
+    categories: info?.categories ?? [],
     websites: info?.websites ?? [],
     twitterHandle: info?.twitterHandle ?? null,
     telegramHandle: info?.telegramHandle ?? null,
@@ -128,7 +148,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     symbol,
     decimals,
     imageUrl: info?.imageUrl ?? overview?.imageUrl ?? null,
-    coingeckoCoinId: info?.coingeckoCoinId ?? overview?.coingeckoCoinId ?? null,
+    coingeckoCoinId,
     priceUsd,
     priceChange24hPct,
     marketCapUsd: overview?.marketCapUsd ?? null,
@@ -139,6 +159,8 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     verdict: scoring.verdict,
     verdictLabel: scoring.verdictLabel,
     verdictColor: scoring.verdictColor,
+    assetBadge: scoring.assetBadge,
+    spoofWarning: scoring.spoofWarning,
     plainEnglishBullets: scoring.plainEnglishBullets,
     pillars: scoring.pillars,
     onchain: {
@@ -160,6 +182,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     },
     tradesSummary: trades,
     slippageTiers,
+    roundTrip250,
     topPools: pools,
     ohlcv48h,
     socials: {
@@ -173,13 +196,14 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       isNsfw: info?.isNsfw ?? false,
       categories: info?.categories ?? [],
     },
+    coinProfile,
     fiatRates: fiatRes.rates,
     fetchedAt: new Date().toISOString(),
     cacheHit: overviewRes.cacheHit,
     provenance: [
-      "CoinGecko Analyst API (/tokens, /info, /top_holders, /pools, /trades, /ohlcv, /simple/price)",
+      "CoinGecko Analyst API (/tokens, /info, /top_holders, /pools, /trades, /ohlcv, /coins, /simple/price)",
       "Solana Mainnet RPC (getAccountInfo jsonParsed)",
-      "Jupiter Swap Quote API v1",
+      "Jupiter Swap Quote & Round-Trip Exit API v1",
     ],
   };
 }
@@ -342,6 +366,7 @@ export async function buildPayQuote(params: {
   fiatAmount: number;
   payTokenMint: string;
   recipientAddress?: string;
+  memoNote?: string;
 }): Promise<PayQuoteResult> {
   const currency: FiatCurrency = FIAT_CONFIG[params.fiatCurrency]
     ? params.fiatCurrency
@@ -428,9 +453,12 @@ export async function buildPayQuote(params: {
   }
 
   const amountStr = Number(tokenAmount.toFixed(Math.min(6, payTokenDecimals))).toString();
-  const label = encodeURIComponent("GeckoShield Pay");
+  const cleanNote = params.memoNote?.trim() || "";
+  const label = encodeURIComponent("ClearGecko Pay");
   const message = encodeURIComponent(
-    `Pay ${fiatAmount} ${currency.toUpperCase()} (~$${usdEquivalent.toFixed(2)}) via ${payTokenSymbol}`
+    cleanNote
+      ? `${cleanNote} — ${fiatAmount} ${currency.toUpperCase()} via ${payTokenSymbol}`
+      : `Pay ${fiatAmount} ${currency.toUpperCase()} (~$${usdEquivalent.toFixed(2)}) via ${payTokenSymbol}`
   );
   const solanaPayUri =
     payTokenMint === SOL_MINT
@@ -458,6 +486,7 @@ export async function buildPayQuote(params: {
     liquiditySufficient,
     liquidityMessage,
     recipientAddress,
+    memoNote: cleanNote || null,
     solanaPayUri,
     qrDataUrl,
     fiatRates: fiatRes.rates,

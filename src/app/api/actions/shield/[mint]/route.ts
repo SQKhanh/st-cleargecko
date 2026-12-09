@@ -13,7 +13,7 @@ function resolveOrigin(req: Request): string {
   const fwdProto = req.headers.get("x-forwarded-proto") || "https";
   if (fwdHost) return `${fwdProto}://${fwdHost}`;
   if (url.origin && url.origin !== "null") return url.origin;
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3001";
+  return process.env.NEXT_PUBLIC_APP_URL || "https://st-geckoshield.vercel.app";
 }
 
 export async function OPTIONS() {
@@ -38,7 +38,7 @@ export async function GET(
     return NextResponse.json(payload, { status: 200, headers: SOLANA_ACTION_HEADERS });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Unable to load GeckoShield Blink.";
+      err instanceof Error ? err.message : "Unable to load ClearGecko Blink.";
     return NextResponse.json(
       { message },
       { status: 400, headers: SOLANA_ACTION_HEADERS }
@@ -80,7 +80,7 @@ export async function POST(
     if (report.verdict === "HIGH_RUG_RISK" && !confirmRisk) {
       return NextResponse.json(
         {
-          message: `Blocked by GeckoShield (${report.score}/100 HIGH RUG RISK). Pass ?confirmRisk=true to override.`,
+          message: `Blocked by ClearGecko (${report.score}/100 HIGH RUG RISK). Pass ?confirmRisk=true to override.`,
         },
         { status: 403, headers: SOLANA_ACTION_HEADERS }
       );
@@ -96,7 +96,7 @@ export async function POST(
       {
         type: "transaction",
         transaction: swap.swapTransaction,
-        message: `GeckoShield ${report.score}/100 (${report.verdictLabel}): Swapping $${usdcAmount} USDC → ${report.symbol} via Jupiter (${swap.priceImpactPct.toFixed(2)}% impact).`,
+        message: `ClearGecko ${report.score}/100 (${report.verdictLabel}): Swapping $${usdcAmount} USDC → ${report.symbol} via Jupiter (${swap.priceImpactPct.toFixed(2)}% impact).`,
       },
       { status: 200, headers: SOLANA_ACTION_HEADERS }
     );

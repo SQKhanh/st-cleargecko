@@ -1,47 +1,77 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowUpRight,
+  Building2,
   Check,
   CheckCircle2,
+  Code2,
   Copy,
+  Database,
+  Download,
   ExternalLink,
   Flame,
   Lock,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Zap,
 } from "lucide-react";
+import { downloadShieldCardPng } from "@/lib/share-card";
 import { formatAgeHours, formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/lib/types";
+import { ComparePanel } from "./ComparePanel";
+import { ExplainTip, type GlossaryTerm } from "./ExplainTip";
 import { PriceChart } from "./PriceChart";
 import { TokenAvatar } from "./TokenAvatar";
+import { TradeSimulator } from "./TradeSimulator";
 
 interface ShieldViewProps {
   report: TokenShieldReport;
   currency: FiatCurrency;
   trending: DiscoveryPoolItem[];
   newPools: DiscoveryPoolItem[];
+  safest: DiscoveryPoolItem[];
+  rwa: DiscoveryPoolItem[];
   onSelectMint: (mint: string) => void;
   onUseForPay: (mint: string) => void;
   appOrigin: string;
 }
+
+type RadarTab = "trending" | "safest" | "rwa" | "new";
 
 export function ShieldView({
   report,
   currency,
   trending,
   newPools,
+  safest,
+  rwa,
   onSelectMint,
   onUseForPay,
   appOrigin,
 }: ShieldViewProps) {
   const [copiedMint, setCopiedMint] = useState(false);
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [unlockHighRiskSwap, setUnlockHighRiskSwap] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareTargetMint, setCompareTargetMint] = useState<string | null>(null);
+  const [radarTab, setRadarTab] = useState<RadarTab>("trending");
+  const [blinkPayloadPreview, setBlinkPayloadPreview] = useState<string | null>(null);
+  const [testingBlink, setTestingBlink] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+
+  useEffect(() => {
+    setUnlockHighRiskSwap(false);
+    setBlinkPayloadPreview(null);
+  }, [report.mint]);
 
   const verdictTheme =
     report.verdictColor === "emerald"
@@ -50,8 +80,6 @@ export function ShieldView({
           pill: "bg-emerald-600 text-white",
           ring: "#059669",
           ringTrack: "#D1FAE5",
-          text: "text-emerald-900",
-          sub: "text-emerald-700",
           icon: <ShieldCheck className="h-5 w-5 text-emerald-600" />,
         }
       : report.verdictColor === "amber"
@@ -60,8 +88,6 @@ export function ShieldView({
             pill: "bg-amber-500 text-white",
             ring: "#D97706",
             ringTrack: "#FEF3C7",
-            text: "text-amber-950",
-            sub: "text-amber-800",
             icon: <AlertTriangle className="h-5 w-5 text-amber-600" />,
           }
         : {
@@ -69,8 +95,6 @@ export function ShieldView({
             pill: "bg-rose-600 text-white",
             ring: "#E11D48",
             ringTrack: "#FFE4E6",
-            text: "text-rose-950",
-            sub: "text-rose-800",
             icon: <ShieldAlert className="h-5 w-5 text-rose-600" />,
           };
 
@@ -78,32 +102,107 @@ export function ShieldView({
   const circumference = 2 * Math.PI * radius;
   const strokeOffset = circumference - (report.score / 100) * circumference;
 
-  const blinkApiUrl = `${appOrigin}/api/actions/shield/${report.mint}`;
+  const blinkApiPath = `/api/actions/shield/${report.mint}`;
+  const blinkApiUrl = appOrigin ? `${appOrigin}${blinkApiPath}` : blinkApiPath;
   const dialToUrl = `https://dial.to/?action=${encodeURIComponent(
     `solana-action:${blinkApiUrl}`
   )}`;
   const jupSwapUrl = `https://jup.ag/swap/USDC-${report.mint}`;
 
-  const copyText = async (val: string, kind: "mint" | "blink") => {
+  const copyText = async (val: string, kind: "mint" | "blink" | "summary") => {
     try {
       await navigator.clipboard.writeText(val);
       if (kind === "mint") {
         setCopiedMint(true);
         setTimeout(() => setCopiedMint(false), 1800);
-      } else {
+      } else if (kind === "blink") {
         setCopiedBlink(true);
         setTimeout(() => setCopiedBlink(false), 1800);
+      } else {
+        setCopiedSummary(true);
+        setTimeout(() => setCopiedSummary(false), 1800);
       }
     } catch {
       // ignore clipboard errors in headless browsers
     }
   };
 
+  const handleCopySummary = () => {
+    const shareLink = appOrigin
+      ? `${appOrigin}/shield/${report.mint}`
+      : `/shield/${report.mint}`;
+    const text = [
+      `ClearGecko Safety Check: ${report.name} (${report.symbol})`,
+      `Verdict: ${report.score}/100 — ${report.verdictLabel}`,
+      `Liquidity: ${formatCompactUsd(report.totalReserveUsd)} | Mint/Freeze: ${
+        !report.onchain.mintAuthority && !report.onchain.freezeAuthority
+          ? "Locked"
+          : report.assetBadge || "Active"
+      }`,
+      ...report.plainEnglishBullets.map((b) => `- ${b}`),
+      `Check live: ${shareLink}`,
+    ].join("\n");
+    void copyText(text, "summary");
+  };
+
+  const handleTestLiveBlink = async () => {
+    if (blinkPayloadPreview) {
+      setBlinkPayloadPreview(null);
+      return;
+    }
+    setTestingBlink(true);
+    try {
+      const res = await fetch(blinkApiPath);
+      const json = await res.json();
+      setBlinkPayloadPreview(
+        JSON.stringify(
+          {
+            headers: {
+              "X-Action-Version": res.headers.get("x-action-version"),
+              "X-Blockchain-Ids": res.headers.get("x-blockchain-ids"),
+              "Access-Control-Allow-Origin": res.headers.get("access-control-allow-origin"),
+            },
+            payload: json,
+          },
+          null,
+          2
+        )
+      );
+    } catch {
+      setBlinkPayloadPreview("Unable to preview Blink payload right now.");
+    } finally {
+      setTestingBlink(false);
+    }
+  };
+
   const isHighRisk = report.verdict === "HIGH_RUG_RISK";
   const canSwap = !isHighRisk || unlockHighRiskSwap;
 
+  const primaryPoolAddr = report.topPools[0]?.address || null;
+  const activeRadarItems =
+    radarTab === "safest"
+      ? safest
+      : radarTab === "rwa"
+        ? rwa
+        : radarTab === "new"
+          ? newPools
+          : trending;
+
   return (
     <div className="space-y-6">
+      {/* Spoof / Impersonation Urgent Warning Banner */}
+      {report.spoofWarning && (
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-600 px-5 py-4 text-white shadow-sm">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="text-xs sm:text-sm">
+            <div className="font-bold uppercase tracking-wide">
+              Impersonation / Lookalike Token Alert
+            </div>
+            <p className="mt-0.5 opacity-95">{report.spoofWarning}</p>
+          </div>
+        </div>
+      )}
+
       {/* 1. Hero Plain-English Verdict Banner */}
       <section
         className={`rounded-3xl border p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)] transition ${verdictTheme.bg}`}
@@ -129,12 +228,18 @@ export function ShieldView({
                   >
                     {report.verdictLabel}
                   </span>
+                  {report.assetBadge && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2.5 py-1 text-[11px] font-semibold text-white">
+                      <Building2 className="h-3 w-3 text-emerald-400" />
+                      {report.assetBadge}
+                    </span>
+                  )}
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
                   <button
                     type="button"
-                    onClick={() => copyText(report.mint, "mint")}
+                    onClick={() => void copyText(report.mint, "mint")}
                     className="inline-flex items-center gap-1.5 rounded-md bg-white/80 px-2 py-1 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200 transition hover:bg-white"
                     title="Copy token mint address"
                   >
@@ -155,9 +260,22 @@ export function ShieldView({
                     Solscan <ExternalLink className="h-3 w-3" />
                   </a>
 
-                  <span className="rounded-md bg-white/70 px-2 py-0.5 font-medium text-slate-600">
+                  <span className="inline-flex items-center rounded-md bg-white/70 px-2 py-0.5 font-medium text-slate-600">
                     {report.onchain.tokenProgram}
+                    <ExplainTip term="token_2022" />
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompareTargetMint(null);
+                      setCompareOpen((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 transition hover:bg-slate-900 hover:text-white"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" />
+                    {compareOpen ? "Hide Compare" : "Compare vs..."}
+                  </button>
                 </div>
               </div>
             </div>
@@ -179,11 +297,61 @@ export function ShieldView({
                   </li>
                 ))}
               </ul>
+
+              {report.coinProfile && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-600 tabular-nums">
+                  {report.coinProfile.marketCapRank && (
+                    <span>
+                      CoinGecko Rank:{" "}
+                      <strong className="text-slate-900">
+                        #{report.coinProfile.marketCapRank}
+                      </strong>
+                    </span>
+                  )}
+                  {report.coinProfile.athUsd !== null && (
+                    <span>
+                      ATH:{" "}
+                      <strong className="text-slate-900">
+                        {formatFiatValue(
+                          report.coinProfile.athUsd,
+                          currency,
+                          report.fiatRates
+                        )}
+                      </strong>{" "}
+                      {report.coinProfile.athChangePct !== null &&
+                        `(${report.coinProfile.athChangePct.toFixed(1)}%)`}
+                    </span>
+                  )}
+                  {report.coinProfile.change7dPct !== null && (
+                    <span>
+                      7D:{" "}
+                      <strong
+                        className={
+                          report.coinProfile.change7dPct >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-700"
+                        }
+                      >
+                        {report.coinProfile.change7dPct >= 0 ? "+" : ""}
+                        {report.coinProfile.change7dPct.toFixed(1)}%
+                      </strong>
+                    </span>
+                  )}
+                  {report.coinProfile.sentimentUpPct !== null && (
+                    <span>
+                      Community Bullish:{" "}
+                      <strong className="text-emerald-700">
+                        {Math.round(report.coinProfile.sentimentUpPct)}%
+                      </strong>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Right Side: Live Price + Circular Shield Score */}
-          <div className="flex shrink-0 flex-row items-center justify-between gap-6 rounded-2xl bg-white/95 p-5 ring-1 ring-slate-200/80 lg:flex-col lg:items-end lg:justify-center lg:min-w-[230px]">
+          <div className="flex shrink-0 flex-row items-center justify-between gap-6 rounded-2xl bg-white/95 p-5 ring-1 ring-slate-200/80 lg:min-w-[235px] lg:flex-col lg:items-end lg:justify-center">
             <div className="flex items-center gap-4">
               <div className="relative flex h-24 w-24 items-center justify-center">
                 <svg className="h-24 w-24 -rotate-90" viewBox="0 0 88 88">
@@ -243,7 +411,10 @@ export function ShieldView({
 
             <div className="hidden w-full grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs sm:grid">
               <div>
-                <div className="text-slate-400">Liquidity</div>
+                <div className="flex items-center text-slate-400">
+                  Liquidity
+                  <ExplainTip term="liquidity" />
+                </div>
                 <div className="font-semibold text-slate-800 tabular-nums">
                   {formatCompactUsd(report.totalReserveUsd)}
                 </div>
@@ -259,20 +430,42 @@ export function ShieldView({
         </div>
       </section>
 
+      {/* Optional Side-by-Side Comparison Drawer */}
+      {compareOpen && (
+        <ComparePanel
+          primary={report}
+          initialCompareMint={compareTargetMint}
+          currency={currency}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+
       {/* 2. Main 2-Column Content */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left 7 Cols: Chart, 6 Safety Pillars, Real Swap Slippage */}
+        {/* Left 7 Cols: Interactive Chart, Buy->Exit Round-Trip Simulator, 6 Safety Pillars */}
         <div className="space-y-6 lg:col-span-7">
           <PriceChart
+            poolAddress={primaryPoolAddr}
             candles={report.ohlcv48h}
             currency={currency}
             fiatRates={report.fiatRates}
             symbol={report.symbol}
           />
 
+          <TradeSimulator
+            mint={report.mint}
+            symbol={report.symbol}
+            decimals={report.decimals}
+            totalReserveUsd={report.totalReserveUsd}
+            initialRoundTrip250={report.roundTrip250}
+            slippageTiers={report.slippageTiers}
+            currency={currency}
+            fiatRates={report.fiatRates}
+          />
+
           {/* 6 Plain-English Safety Pillars */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-semibold text-slate-900">
                   6-Point Safety Breakdown
@@ -281,7 +474,42 @@ export function ShieldView({
                   Every check pulls live data from CoinGecko Analyst API, Solana RPC & Jupiter.
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSourcesOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                >
+                  <Database className="h-3 w-3 text-emerald-600" />
+                  {sourcesOpen ? "Hide Live Sources" : "Verify Live Sources"}
+                </button>
+                <Link
+                  href="/methodology"
+                  className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  Methodology →
+                </Link>
+              </div>
             </div>
+
+            {sourcesOpen && (
+              <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-900">
+                  <span>Live Data Provenance (Zero Mock Data)</span>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    Fetched: {new Date(report.fetchedAt).toUTCString()} ·{" "}
+                    {report.cacheHit ? "TTL Cached (<60s)" : "Fresh Live Call"}
+                  </span>
+                </div>
+                <ul className="mt-2 space-y-1 text-[11px] text-slate-600">
+                  {report.provenance.map((src) => (
+                    <li key={src} className="font-mono">
+                      ✓ {src}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {report.pillars.map((pillar) => {
@@ -292,6 +520,17 @@ export function ShieldView({
                       ? "bg-amber-50 text-amber-700 ring-amber-200/80"
                       : "bg-rose-50 text-rose-700 ring-rose-200/80";
 
+                const tipTerm: GlossaryTerm | null =
+                  pillar.id === "creator_control"
+                    ? "mint_authority"
+                    : pillar.id === "liquidity_depth"
+                      ? "liquidity"
+                      : pillar.id === "whale_concentration"
+                        ? "whales"
+                        : pillar.id === "swap_slippage"
+                          ? "round_trip"
+                          : null;
+
                 return (
                   <div
                     key={pillar.id}
@@ -299,8 +538,9 @@ export function ShieldView({
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
+                        <span className="inline-flex items-center text-sm font-semibold text-slate-900">
                           {pillar.title}
+                          {tipTerm && <ExplainTip term={tipTerm} />}
                         </span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ${badgeCls}`}
@@ -344,77 +584,17 @@ export function ShieldView({
               })}
             </div>
           </div>
-
-          {/* Jupiter Real Swap Cost Simulator */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Real Swap Slippage Simulator
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Compares real executable Jupiter quotes against CoinGecko reference price.
-                </p>
-              </div>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                Jupiter v1 Quote + CoinGecko
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {report.slippageTiers.map((tier) => (
-                <div
-                  key={tier.usdAmount}
-                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-500">
-                      Swap {formatFiatValue(tier.usdAmount, currency, report.fiatRates)}
-                    </span>
-                    {tier.available && tier.priceImpactPct !== null ? (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                          tier.priceImpactPct <= 0.5
-                            ? "bg-emerald-50 text-emerald-700"
-                            : tier.priceImpactPct <= 2.5
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        {tier.priceImpactPct.toFixed(2)}% impact
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                        No route
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-2 text-sm font-bold text-slate-900 tabular-nums">
-                    {tier.expectedTokensUi !== null
-                      ? `${new Intl.NumberFormat("en-US", {
-                          maximumFractionDigits: tier.expectedTokensUi > 100 ? 0 : 4,
-                        }).format(tier.expectedTokensUi)} ${report.symbol}`
-                      : "Unavailable"}
-                  </div>
-                  <div className="mt-1 truncate text-[11px] text-slate-500">
-                    {tier.routeSummary || "Insufficient liquidity"}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* Right 5 Cols: Safe Swap + Solana Blink + Holders + Trades */}
+        {/* Right 5 Cols: Safe Swap + Share Card + Solana Blink + Holders + Trades */}
         <div className="space-y-6 lg:col-span-5">
-          {/* Action Card: Safe Swap + Pay With Token + Solana Blink */}
+          {/* Action Card: Safe Swap + Share Card + Solana Blink */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <h3 className="text-sm font-semibold text-slate-900">
-              Safe Action & Solana Blink
+              Safe Action, Share Card & Solana Blink
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Trade safely on Jupiter or share this pre-checked Solana Action Blink on X.
+              Trade safely on Jupiter, download a shareable safety card, or post a live Solana Blink.
             </p>
 
             {isHighRisk && (
@@ -426,7 +606,7 @@ export function ShieldView({
                   className="mt-0.5 h-4 w-4 rounded border-rose-300 text-rose-600"
                 />
                 <span>
-                  GeckoShield flagged this token as <strong>HIGH RUG RISK</strong>. Check
+                  ClearGecko flagged this token as <strong>HIGH RUG RISK</strong>. Check
                   this box if you explicitly understand you could lose funds.
                 </span>
               </label>
@@ -464,10 +644,42 @@ export function ShieldView({
               </button>
             </div>
 
+            {/* Shareable Card PNG + Copy Summary */}
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => downloadShieldCardPng(report)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <Download className="h-3.5 w-3.5 text-emerald-600" />
+                Save Shield Card
+              </button>
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                {copiedSummary ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    Copied Summary
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5" />
+                    Copy TG/X Note
+                  </>
+                )}
+              </button>
+            </div>
+
             {/* Solana Blink Preview Card */}
             <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                <span>Solana Blink Preview (Actions v2)</span>
+                <span className="inline-flex items-center">
+                  Solana Blink Preview (Actions v2)
+                  <ExplainTip term="blink" />
+                </span>
                 <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">
                   Live Endpoint
                 </span>
@@ -481,18 +693,26 @@ export function ShieldView({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-bold text-slate-900">
-                    GeckoShield: {report.symbol} — {report.score}/100 ({report.verdictLabel})
+                    ClearGecko: {report.symbol} — {report.score}/100 ({report.verdictLabel})
                   </div>
                   <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
                     {report.plainEnglishBullets[0]}
                   </p>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white">
-                      Swap $25 USDC
-                    </span>
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                      Swap $100 USDC
-                    </span>
+                    {isHighRisk ? (
+                      <span className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white">
+                        Confirm High-Risk $10 Test
+                      </span>
+                    ) : (
+                      <>
+                        <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white">
+                          Swap $25 USDC
+                        </span>
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                          Swap $100 USDC
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -500,7 +720,7 @@ export function ShieldView({
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => copyText(blinkApiUrl, "blink")}
+                  onClick={() => void copyText(blinkApiUrl, "blink")}
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 >
                   {copiedBlink ? (
@@ -515,15 +735,29 @@ export function ShieldView({
                     </>
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleTestLiveBlink()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  {testingBlink ? "Testing..." : blinkPayloadPreview ? "Hide JSON" : "Test Blink"}
+                </button>
                 <a
                   href={dialToUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 >
                   dial.to <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
+
+              {blinkPayloadPreview && (
+                <pre className="mt-3 max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-emerald-300">
+                  {blinkPayloadPreview}
+                </pre>
+              )}
             </div>
           </div>
 
@@ -626,50 +860,110 @@ export function ShieldView({
         </div>
       </div>
 
-      {/* 3. Live Solana Market Radar (Trending & Fresh Launches) */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Flame className="h-4 w-4 text-amber-500" />
-              <h3 className="text-sm font-semibold text-slate-900">
-                Trending Solana Tokens (Click to Scan)
-              </h3>
-            </div>
-            <span className="text-[11px] font-medium text-slate-400">
-              CoinGecko Trending
-            </span>
+      {/* 3. Live Solana Market Radar (4-Category Discovery via CoinGecko Megafilter, Trending, RWA & New Pools) */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Live Solana Market Radar
+            </h3>
+            <p className="text-xs text-slate-500">
+              Explore trending pools, deep-liquidity leaders (CoinGecko Megafilter), tokenized stocks, or risky fresh launches.
+            </p>
           </div>
-          <div className="divide-y divide-slate-100">
-            {trending.slice(0, 5).map((item) => (
+
+          <div className="flex flex-wrap gap-1.5 rounded-2xl bg-slate-100 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setRadarTab("trending")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition ${
+                radarTab === "trending"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5 text-amber-500" />
+              Trending
+            </button>
+            <button
+              type="button"
+              onClick={() => setRadarTab("safest")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition ${
+                radarTab === "safest"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+              Deep Liquidity
+            </button>
+            <button
+              type="button"
+              onClick={() => setRadarTab("rwa")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition ${
+                radarTab === "rwa"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5 text-slate-700" />
+              Tokenized Stocks
+            </button>
+            <button
+              type="button"
+              onClick={() => setRadarTab("new")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 transition ${
+                radarTab === "new"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-rose-500" />
+              Fresh Launches
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {activeRadarItems.slice(0, 6).map((item) => (
+            <div
+              key={`${radarTab}-${item.poolAddress || item.mint}`}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-slate-50/50 p-3.5 transition hover:bg-white"
+            >
               <button
-                key={item.poolAddress || item.mint}
                 type="button"
                 onClick={() => onSelectMint(item.mint)}
-                className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition hover:bg-slate-50/90 px-2 rounded-lg"
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <TokenAvatar
-                    imageUrl={item.imageUrl}
-                    symbol={item.symbol}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-slate-900">
+                <TokenAvatar
+                  imageUrl={item.imageUrl}
+                  symbol={item.symbol}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-slate-900">
                       {item.symbol}
-                    </div>
-                    <div className="truncate text-[11px] text-slate-500">
-                      Liq {formatCompactUsd(item.reserveUsd)} · {item.dex}
-                    </div>
+                    </span>
+                    <span className="truncate text-[11px] text-slate-400">
+                      {item.dex}
+                    </span>
+                  </div>
+                  <div className="truncate text-xs text-slate-500 tabular-nums">
+                    Liq {formatCompactUsd(item.reserveUsd)} · Age{" "}
+                    {formatAgeHours(item.ageHours)}
                   </div>
                 </div>
+              </button>
+
+              <div className="flex shrink-0 items-center gap-2">
                 <div className="text-right tabular-nums">
-                  <div className="text-xs font-semibold text-slate-900">
+                  <div className="text-xs font-bold text-slate-900">
                     {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
                   </div>
                   {item.priceChange24hPct !== null && (
                     <div
-                      className={`text-[11px] font-medium ${
+                      className={`text-[11px] font-semibold ${
                         item.priceChange24hPct >= 0
                           ? "text-emerald-600"
                           : "text-rose-600"
@@ -680,58 +974,23 @@ export function ShieldView({
                     </div>
                   )}
                 </div>
-              </button>
-            ))}
-          </div>
-        </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-600" />
-              <h3 className="text-sm font-semibold text-slate-900">
-                Freshly Launched Pools (Test Rug Shield)
-              </h3>
+                {item.mint !== report.mint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompareTargetMint(item.mint);
+                      setCompareOpen(true);
+                      window.scrollTo({ top: 180, behavior: "smooth" });
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white"
+                  >
+                    Compare
+                  </button>
+                )}
+              </div>
             </div>
-            <span className="text-[11px] font-medium text-slate-400">
-              CoinGecko New Pools
-            </span>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {newPools.slice(0, 5).map((item) => (
-              <button
-                key={item.poolAddress || item.mint}
-                type="button"
-                onClick={() => onSelectMint(item.mint)}
-                className="flex w-full items-center justify-between gap-3 py-2.5 text-left transition hover:bg-slate-50/90 px-2 rounded-lg"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <TokenAvatar
-                    imageUrl={item.imageUrl}
-                    symbol={item.symbol}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-slate-900">
-                      {item.symbol}
-                    </div>
-                    <div className="truncate text-[11px] text-slate-500">
-                      Age {formatAgeHours(item.ageHours)} · Liq{" "}
-                      {formatCompactUsd(item.reserveUsd)}
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right tabular-nums">
-                  <div className="text-xs font-semibold text-slate-900">
-                    {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500">
-                    Scan Risk →
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
       </section>
     </div>

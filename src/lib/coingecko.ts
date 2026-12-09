@@ -1,6 +1,7 @@
 import { cachedFetch } from "./cache";
 import { USDC_MINT } from "./constants";
 import type {
+  CoinMarketProfile,
   DiscoveryPoolItem,
   FiatCurrency,
   OhlcvCandle,
@@ -53,6 +54,7 @@ async function cgGet<T>(path: string, ttlMs = 45_000): Promise<{ data: T | null;
           Accept: "application/json",
         },
         cache: "no-store",
+        signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) {
         return { data: null, status: res.status };
@@ -345,12 +347,23 @@ export async function fetchCgTokenTrades(mint: string): Promise<{
   };
 }
 
-export async function fetchCgPoolOhlcv(poolAddress: string): Promise<OhlcvCandle[]> {
+export async function fetchCgPoolOhlcv(
+  poolAddress: string,
+  timeframe: "24h" | "48h" | "30d" = "48h"
+): Promise<OhlcvCandle[]> {
   if (!poolAddress) return [];
+
+  const pathSeg =
+    timeframe === "24h"
+      ? "minute?aggregate=15&limit=96"
+      : timeframe === "30d"
+        ? "day?aggregate=1&limit=30"
+        : "hour?aggregate=1&limit=48";
+
   const res = await cgGet<{
     data?: { attributes?: { ohlcv_list?: number[][] } };
   }>(
-    `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/hour?aggregate=1&limit=48`,
+    `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${pathSeg}`,
     60_000
   );
 
@@ -370,6 +383,46 @@ export async function fetchCgPoolOhlcv(poolAddress: string): Promise<OhlcvCandle
     .sort((a, b) => a.timestamp - b.timestamp);
 }
 
+export async function fetchCgCoinProfile(
+  coingeckoCoinId: string | null
+): Promise<CoinMarketProfile | null> {
+  if (!coingeckoCoinId) return null;
+
+  const res = await cgGet<{
+    market_cap_rank?: number | null;
+    sentiment_votes_up_percentage?: number | null;
+    description?: { en?: string };
+    market_data?: {
+      ath?: { usd?: number };
+      ath_change_percentage?: { usd?: number };
+      price_change_percentage_7d?: number;
+      price_change_percentage_30d?: number;
+    };
+  }>(
+    `/coins/${encodeURIComponent(coingeckoCoinId)}?localization=false&tickers=false&market_data=true&community_data=true&developer_data=false&sparkline=false`,
+    300_000
+  );
+
+  if (!res.data) return null;
+  const rawDesc = (res.data.description?.en || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const shortDescription = rawDesc
+    ? rawDesc.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ").slice(0, 240)
+    : null;
+
+  return {
+    marketCapRank: parseNullableNum(res.data.market_cap_rank),
+    athUsd: parseNullableNum(res.data.market_data?.ath?.usd),
+    athChangePct: parseNullableNum(res.data.market_data?.ath_change_percentage?.usd),
+    change7dPct: parseNullableNum(res.data.market_data?.price_change_percentage_7d),
+    change30dPct: parseNullableNum(res.data.market_data?.price_change_percentage_30d),
+    sentimentUpPct: parseNullableNum(res.data.sentiment_votes_up_percentage),
+    shortDescription,
+  };
+}
+
 interface PoolIncludedToken {
   id?: string;
   type?: string;
@@ -380,6 +433,11 @@ interface PoolIncludedToken {
     image_url?: string | null;
     coingecko_coin_id?: string | null;
   };
+}
+
+function isLikelySpoofText(text: string): boolean {
+  // Detect non-ASCII homoglyph characters pretending to be Latin tickers (e.g. Cyrillic/Armenian U+0400..U+058F)
+  return /[\u0400-\u058F\u0370-\u03FF]/.test(text);
 }
 
 function mapPoolListToDiscovery(
@@ -394,7 +452,7 @@ function mapPoolListToDiscovery(
     }[];
     included?: PoolIncludedToken[];
   } | null,
-  kind: "trending" | "new"
+  kind: "trending" | "new" | "safest" | "rwa"
 ): DiscoveryPoolItem[] {
   if (!raw?.data) return [];
   const tokenMap = new Map<string, PoolIncludedToken["attributes"]>();
@@ -420,6 +478,10 @@ function mapPoolListToDiscovery(
     const mint = tok?.address || targetId.replace(/^solana_/, "");
     if (!mint || seenMints.has(mint)) continue;
 
+    const sym = String(tok?.symbol || "TOKEN");
+    const nm = String(tok?.name || a.name || "Solana Token");
+    const spoofDetected = isLikelySpoofText(sym) || isLikelySpoofText(nm);
+
     seenMints.add(mint);
     const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
     const pc =
@@ -430,8 +492,8 @@ function mapPoolListToDiscovery(
     out.push({
       mint,
       poolAddress: String(a.address || ""),
-      name: String(tok?.name || a.name || "Solana Token"),
-      symbol: String(tok?.symbol || "TOKEN"),
+      name: nm,
+      symbol: sym,
       imageUrl: typeof tok?.image_url === "string" ? tok.image_url : null,
       dex: String(pool.relationships?.dex?.data?.id || "solana"),
       priceUsd: parseNum(a.base_token_price_usd, 0),
@@ -441,6 +503,7 @@ function mapPoolListToDiscovery(
       createdAt,
       ageHours: calcAgeHours(createdAt),
       kind,
+      spoofDetected,
     });
   }
 
@@ -450,41 +513,45 @@ function mapPoolListToDiscovery(
 export async function fetchCgDiscovery(): Promise<{
   trending: DiscoveryPoolItem[];
   newPools: DiscoveryPoolItem[];
+  safest: DiscoveryPoolItem[];
+  rwa: DiscoveryPoolItem[];
 }> {
-  const [trRes, newRes] = await Promise.all([
-    cgGet<{
-      data?: {
-        attributes?: Record<string, unknown>;
-        relationships?: {
-          base_token?: { data?: { id?: string } };
-          quote_token?: { data?: { id?: string } };
-          dex?: { data?: { id?: string } };
-        };
-      }[];
-      included?: PoolIncludedToken[];
-    }>(
+  type RawPoolPayload = {
+    data?: {
+      attributes?: Record<string, unknown>;
+      relationships?: {
+        base_token?: { data?: { id?: string } };
+        quote_token?: { data?: { id?: string } };
+        dex?: { data?: { id?: string } };
+      };
+    }[];
+    included?: PoolIncludedToken[];
+  };
+
+  const [trRes, newRes, safeRes, rwaRes] = await Promise.all([
+    cgGet<RawPoolPayload>(
       "/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1",
       60_000
     ),
-    cgGet<{
-      data?: {
-        attributes?: Record<string, unknown>;
-        relationships?: {
-          base_token?: { data?: { id?: string } };
-          quote_token?: { data?: { id?: string } };
-          dex?: { data?: { id?: string } };
-        };
-      }[];
-      included?: PoolIncludedToken[];
-    }>(
+    cgGet<RawPoolPayload>(
       "/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&page=1",
       60_000
+    ),
+    cgGet<RawPoolPayload>(
+      "/onchain/pools/megafilter?networks=solana&min_reserve_in_usd=250000&h24_volume_usd_min=50000&sort=h24_volume_usd_desc&include=base_token,quote_token,dex&page=1",
+      90_000
+    ),
+    cgGet<RawPoolPayload>(
+      "/onchain/search/pools?query=xStock&network=solana&include=base_token,quote_token,dex",
+      120_000
     ),
   ]);
 
   return {
-    trending: mapPoolListToDiscovery(trRes.data, "trending"),
+    trending: mapPoolListToDiscovery(trRes.data, "trending").filter((i) => !i.spoofDetected),
     newPools: mapPoolListToDiscovery(newRes.data, "new"),
+    safest: mapPoolListToDiscovery(safeRes.data, "safest").filter((i) => !i.spoofDetected),
+    rwa: mapPoolListToDiscovery(rwaRes.data, "rwa").filter((i) => !i.spoofDetected),
   };
 }
 

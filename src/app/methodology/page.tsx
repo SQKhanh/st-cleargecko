@@ -1,0 +1,168 @@
+import React from "react";
+import Link from "next/link";
+import { ArrowLeft, Database, ShieldCheck } from "lucide-react";
+import { COINGECKO_ATTRIBUTION } from "@/lib/constants";
+
+export default function MethodologyPage() {
+  const pillars = [
+    {
+      name: "1. Creator Permissions",
+      weight: "25 pts",
+      source: "Solana Mainnet RPC (getAccountInfo jsonParsed)",
+      details:
+        "Verifies directly onchain whether Mint Authority (ability to print extra supply) and Freeze Authority (ability to lock buyer wallets) are permanently revoked, and checks Token-2022 extensions such as permanent delegates or transfer fees. Regulated stablecoins (USDC/USDT/PYUSD) and GT-verified Tokenized Stocks (NVDAx, TSLAx, SPYx) are fairly identified as regulated institutional issuers.",
+    },
+    {
+      name: "2. Liquidity & Pool Maturity",
+      weight: "25 pts",
+      source: "CoinGecko Analyst API (/tokens/{mint}/pools)",
+      details:
+        "Evaluates total USD liquidity reserve across Solana DEX pools (Orca, Raydium, Meteora, PumpSwap), oldest active pool age, and FDV-to-Liquidity ratio to detect ultra-thin pools prone to sudden price crashes.",
+    },
+    {
+      name: "3. Whale Concentration",
+      weight: "15 pts",
+      source: "CoinGecko Analyst API (/tokens/{mint}/top_holders & /info)",
+      details:
+        "Analyzes Top 1 and Top 10 wallet ownership percentages and total holder count. Unindexed brand-new launches receive a transparent neutral-cautious score rather than fabricated metrics.",
+    },
+    {
+      name: "4. Recent Buy vs Sell Activity",
+      weight: "10 pts",
+      source: "CoinGecko Analyst API (/tokens/{mint}/trades — 300 trades)",
+      details:
+        "Computes buy/sell order count ratio, net USD flow, and largest single sell transaction across the latest 300 live DEX trades.",
+    },
+    {
+      name: "5. Real Swap Execution & Exit Cost",
+      weight: "15 pts",
+      source: "Jupiter Quote API v1 (/swap/v1/quote)",
+      details:
+        "Benchmarks live price impact for $50, $250, and $1,000 swaps and runs live Buy → Immediate Sell round-trip simulations to uncover asymmetric liquidity or hidden transfer fees.",
+    },
+    {
+      name: "6. Identity & Transparency",
+      weight: "10 pts",
+      source: "CoinGecko Analyst API (/tokens/{mint}/info & /coins/{id})",
+      details:
+        "Checks official CoinGecko catalog listing, verified websites, social channels (X/Telegram/Discord), GeckoTerminal verification score, and safety flags.",
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+      <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to ClearGecko
+          </Link>
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+            <span className="text-sm font-bold">ClearGecko Methodology</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <Database className="h-3.5 w-3.5" />
+            Zero Mock Data · 100% Verifiable Scoring
+          </span>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight">
+            How ClearGecko Scores Solana Tokens (0–100)
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            Every score in ClearGecko is calculated deterministically from live
+            onchain Solana RPC state, real-time CoinGecko Analyst API market data,
+            and executable Jupiter v1 swap quotes. No scores or balances are ever
+            fabricated.
+          </p>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+              <div className="text-xs font-bold text-emerald-800">75 – 100</div>
+              <div className="mt-0.5 text-sm font-bold text-emerald-950">
+                SAFE TO SWAP
+              </div>
+              <p className="mt-1 text-xs text-emerald-800">
+                Controls locked (or verified issuer), healthy pool liquidity, and low swap impact.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+              <div className="text-xs font-bold text-amber-800">45 – 74</div>
+              <div className="mt-0.5 text-sm font-bold text-amber-950">
+                PROCEED WITH CAUTION
+              </div>
+              <p className="mt-1 text-xs text-amber-800">
+                Moderate liquidity, concentrated holders, or elevated slippage — size small.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
+              <div className="text-xs font-bold text-rose-800">0 – 44</div>
+              <div className="mt-0.5 text-sm font-bold text-rose-950">
+                HIGH RUG RISK
+              </div>
+              <p className="mt-1 text-xs text-rose-800">
+                Active freeze/mint authority, lookalike spoof ticker, or ultra-thin exit liquidity.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          {pillars.map((p) => (
+            <div
+              key={p.name}
+              className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-slate-900">{p.name}</h2>
+                <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-bold text-slate-800">
+                  Max {p.weight}
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                {p.details}
+              </p>
+              <div className="mt-2 text-[11px] font-semibold text-emerald-700">
+                Live Source: {p.source}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
+          <h2 className="text-sm font-bold text-rose-950">
+            Hard Safety Caps & Spoof Protection
+          </h2>
+          <ul className="mt-2 space-y-1.5 text-xs text-rose-900">
+            <li>• Honeypot flag detected → capped at ≤ 15/100 (HIGH RUG RISK).</li>
+            <li>• Unicode homoglyph / lookalike spoof ticker → capped at ≤ 20/100.</li>
+            <li>• Unregulated Permanent Delegate extension → capped at ≤ 35/100.</li>
+            <li>• Active Freeze Authority or Liquidity &lt; $5,000 → capped at ≤ 42/100.</li>
+            <li>• Active Mint Authority → capped at ≤ 55/100 (never rated SAFE TO SWAP).</li>
+          </ul>
+        </section>
+
+        <footer className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500">
+          <a
+            href={COINGECKO_ATTRIBUTION.apiUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-slate-700 hover:underline"
+          >
+            {COINGECKO_ATTRIBUTION.text}
+          </a>
+          <Link href="/" className="font-semibold text-emerald-700 hover:underline">
+            Return to Live Scanner →
+          </Link>
+        </footer>
+      </main>
+    </div>
+  );
+}
