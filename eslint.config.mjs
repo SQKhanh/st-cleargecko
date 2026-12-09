@@ -19,15 +19,9 @@ const eslintConfig = [
       "@next/next/no-img-element": "off",
     },
   },
-  // Slice-gated Harness: enforce <= 300 LOC on completed layers, widening to ALL src/**/*.{ts,tsx} in Slice 4.
+  // Global Harness Gate: enforce <= 300 non-blank/comment LOC across ALL src/**/*.{ts,tsx}.
   {
-    files: [
-      "src/domain/**/*.{ts,tsx}",
-      "src/adapters/**/*.{ts,tsx}",
-      "src/infra/**/*.{ts,tsx}",
-      "src/services/**/*.{ts,tsx}",
-      "src/app/api/**/*.{ts,tsx}",
-    ],
+    files: ["src/**/*.{ts,tsx}"],
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
     },

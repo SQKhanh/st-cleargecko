@@ -1,68 +1,76 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  ArrowUpRight,
-  Check,
-  CheckCircle2,
-  Copy,
-  Loader2,
-  ShieldCheck,
-  Wallet,
-  X,
-  Zap,
-} from "lucide-react";
-import { DEFAULT_SAMPLE_WALLET } from "@/lib/constants";
-import { formatFiatValue } from "@/lib/shield-score";
+import React, { useEffect, useRef, useState } from "react";
+import { AlertCircle, ArrowUpRight, Loader2, ShieldCheck, Wallet, X, Zap } from "lucide-react";
+import { DEFAULT_SAMPLE_WALLET } from "@/domain/constants";
+import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
 import type {
   FiatCurrency,
   RoundTripSimulation,
+  SimulatePreFlightResult,
   TokenShieldReport,
-} from "@/lib/types";
+} from "@/domain/types";
+import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
+import { SwapTxReceiptBox, type BuiltTxReceipt } from "./SwapTxReceiptBox";
 
 interface SwapPreviewModalProps {
   open: boolean;
+  initialUsdAmount?: number;
   onClose: () => void;
   report: TokenShieldReport;
   currency: FiatCurrency;
   connectedWallet: string | null;
   onConnectWallet: () => Promise<string | null>;
+  onSignAndSendTx?: (base64Tx: string) => Promise<string>;
 }
 
 const QUICK_USD = [25, 50, 100, 250];
 
-interface BuiltTxReceipt {
-  transaction: string;
-  message: string;
-  dryRun: boolean;
-  routeSummary: string | null;
-  minOutUi: number | null;
-  priceImpactPct: number | null;
-  networkFeeSol: number;
-  txBytes: number;
-}
-
 export function SwapPreviewModal({
   open,
+  initialUsdAmount = 50,
   onClose,
   report,
   currency,
   connectedWallet,
+  onConnectWallet,
+  onSignAndSendTx,
 }: SwapPreviewModalProps) {
-  const [usdAmount, setUsdAmount] = useState<number>(50);
+  const [usdAmount, setUsdAmount] = useState<number>(initialUsdAmount);
   const [sim, setSim] = useState<RoundTripSimulation | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [signing, setSigning] = useState<boolean>(false);
+  const [sendingWalletTx, setSendingWalletTx] = useState<boolean>(false);
+  const [txSignature, setTxSignature] = useState<string | null>(null);
   const [txReceipt, setTxReceipt] = useState<BuiltTxReceipt | null>(null);
   const [txErr, setTxErr] = useState<string | null>(null);
-  const [copiedTx, setCopiedTx] = useState<boolean>(false);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const { copy, isCopied } = useClipboardFeedback();
+
+  useEffect(() => {
+    if (open) setUsdAmount(initialUsdAmount);
+  }, [open, initialUsdAmount]);
 
   useEffect(() => {
     if (!open) return;
     setTxReceipt(null);
     setTxErr(null);
+    setTxSignature(null);
   }, [open, report.mint, usdAmount]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    closeBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocus?.focus?.();
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,6 +98,7 @@ export function SwapPreviewModal({
   const handleBuildSwapTx = async () => {
     setTxErr(null);
     setTxReceipt(null);
+    setTxSignature(null);
     setSigning(true);
     try {
       const account = connectedWallet || DEFAULT_SAMPLE_WALLET;
@@ -112,6 +121,7 @@ export function SwapPreviewModal({
           priceImpactPct?: number | null;
           networkFeeSol?: number;
           txBytes?: number;
+          preflight?: SimulatePreFlightResult | null;
         };
       };
       if (!res.ok || !json.transaction) {
@@ -127,6 +137,7 @@ export function SwapPreviewModal({
         priceImpactPct: json.meta?.priceImpactPct ?? sim?.buyImpactPct ?? null,
         networkFeeSol: json.meta?.networkFeeSol ?? 0.000005,
         txBytes: json.meta?.txBytes ?? json.transaction.length,
+        preflight: json.meta?.preflight ?? null,
       });
     } catch (e) {
       setTxErr(e instanceof Error ? e.message : "Swap preparation failed.");
@@ -135,20 +146,25 @@ export function SwapPreviewModal({
     }
   };
 
-  const handleCopyTx = async () => {
-    if (!txReceipt?.transaction) return;
+  const handleSignAndSend = async () => {
+    if (!txReceipt?.transaction || !onSignAndSendTx) return;
+    setTxErr(null);
+    setSendingWalletTx(true);
     try {
-      await navigator.clipboard.writeText(txReceipt.transaction);
-      setCopiedTx(true);
-      setTimeout(() => setCopiedTx(false), 1800);
-    } catch {
-      // ignore
+      const sig = await onSignAndSendTx(txReceipt.transaction);
+      setTxSignature(sig);
+    } catch (e) {
+      setTxErr(e instanceof Error ? e.message : "Wallet signature cancelled.");
+    } finally {
+      setSendingWalletTx(false);
     }
   };
 
   return (
     <div
       role="dialog"
+      aria-modal="true"
+      aria-labelledby="swap-modal-title"
       aria-label="Plain-English Swap Preview"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
       onClick={onClose}
@@ -163,7 +179,7 @@ export function SwapPreviewModal({
               <ShieldCheck className="h-3.5 w-3.5" />
               Pre-Sign Protection · {report.score}/100
             </span>
-            <h3 className="mt-2 text-lg font-bold text-slate-900">
+            <h3 id="swap-modal-title" className="mt-2 text-lg font-bold text-slate-900">
               Swap Safely into {report.symbol}
             </h3>
             <p className="text-xs text-slate-500">
@@ -171,6 +187,7 @@ export function SwapPreviewModal({
             </p>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             aria-label="Close swap preview"
             onClick={onClose}
@@ -181,8 +198,17 @@ export function SwapPreviewModal({
         </div>
 
         <div className="mt-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Select USDC Amount
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span>Select USDC Amount</span>
+            {!connectedWallet && (
+              <button
+                type="button"
+                onClick={() => void onConnectWallet()}
+                className="font-semibold normal-case text-emerald-700 hover:underline"
+              >
+                Connect wallet to sign
+              </button>
+            )}
           </div>
           <div className="mt-2 grid grid-cols-4 gap-2">
             {QUICK_USD.map((amt) => (
@@ -220,88 +246,34 @@ export function SwapPreviewModal({
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">Estimated Receive</span>
                 <span className="font-bold text-slate-900">
-                  {sim.buyTokensUi !== null
-                    ? `${new Intl.NumberFormat("en-US", {
-                        maximumFractionDigits: sim.buyTokensUi > 100 ? 0 : 4,
-                      }).format(sim.buyTokensUi)} ${report.symbol}`
-                    : "No route"}
+                  {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, report.symbol) : "No route"}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500">Instant Cash-Out Back</span>
-                <span
-                  className={`font-bold ${
-                    sim.status === "healthy"
-                      ? "text-emerald-700"
-                      : sim.status === "caution"
-                        ? "text-amber-700"
-                        : "text-rose-700"
-                  }`}
-                >
-                  {sim.sellBackUsd !== null
-                    ? `${formatFiatValue(sim.sellBackUsd, currency, report.fiatRates)} (-${sim.roundTripLossPct?.toFixed(2)}%)`
-                    : "Exit unavailable"}
+                <span className={`font-bold ${sim.status === "healthy" ? "text-emerald-700" : sim.status === "caution" ? "text-amber-700" : "text-rose-700"}`}>
+                  {sim.sellBackUsd !== null ? `${formatFiatValue(sim.sellBackUsd, currency, report.fiatRates)} (-${sim.roundTripLossPct?.toFixed(2)}%)` : "Exit unavailable"}
                 </span>
               </div>
               <div className="flex justify-between border-t border-slate-200/70 pt-2">
                 <span className="text-slate-500">Best DEX Route</span>
-                <span className="font-semibold text-slate-800">
-                  {sim.routeBuy || "Unavailable"}
-                </span>
+                <span className="font-semibold text-slate-800">{sim.routeBuy || "Unavailable"}</span>
               </div>
             </div>
           ) : null}
         </div>
 
         {txReceipt && (
-          <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-xs text-emerald-950">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Verified Solana Transaction Built
-              </span>
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                {txReceipt.dryRun ? "Dry-Run Sample Key" : "Connected Wallet"}
-              </span>
-            </div>
-
-            <div className="mt-2.5 space-y-1.5 text-[11px] tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-emerald-800/80">DEX Route</span>
-                <span className="font-semibold">{txReceipt.routeSummary}</span>
-              </div>
-              {txReceipt.minOutUi !== null && (
-                <div className="flex justify-between">
-                  <span className="text-emerald-800/80">Worst-Case Min Receive</span>
-                  <span className="font-semibold">
-                    {new Intl.NumberFormat("en-US", {
-                      maximumFractionDigits: txReceipt.minOutUi > 100 ? 0 : 4,
-                    }).format(txReceipt.minOutUi)}{" "}
-                    {report.symbol}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-emerald-800/80">Est. Solana Network Fee</span>
-                <span className="font-semibold">
-                  ~{txReceipt.networkFeeSol} SOL · ClearGecko fee $0.00
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="truncate font-mono text-[10px] text-emerald-900">
-                  Tx ({txReceipt.txBytes}B): {txReceipt.transaction.slice(0, 10)}...{txReceipt.transaction.slice(-6)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyTx()}
-                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-white px-2.5 py-1 text-[10px] font-semibold text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100"
-                >
-                  {copiedTx ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                  {copiedTx ? "Copied" : "Copy Unsigned Tx"}
-                </button>
-              </div>
-            </div>
-          </div>
+          <SwapTxReceiptBox
+            receipt={txReceipt}
+            symbol={report.symbol}
+            copiedTx={isCopied("tx")}
+            onCopyTx={() => void copy(txReceipt.transaction, "tx")}
+            connectedWallet={connectedWallet}
+            sendingWalletTx={sendingWalletTx}
+            txSignature={txSignature}
+            onSignAndSend={onSignAndSendTx ? () => void handleSignAndSend() : undefined}
+          />
         )}
 
         {txErr && (
@@ -319,7 +291,7 @@ export function SwapPreviewModal({
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"
           >
             <Wallet className="h-4 w-4 text-emerald-600" />
-            {signing ? "Building Tx..." : "Build Blink Swap Tx"}
+            {signing ? "Building & Simulating..." : "Build Blink Swap Tx"}
           </button>
 
           <a

@@ -1,9 +1,17 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Database, ShieldCheck } from "lucide-react";
-import { COINGECKO_ATTRIBUTION } from "@/lib/constants";
+import { COINGECKO_ATTRIBUTION } from "@/domain/constants";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 
-export default function MethodologyPage() {
+export default async function MethodologyPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ mint?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const backMint = sp?.mint && isValidSolanaAddress(sp.mint.trim()) ? sp.mint.trim() : null;
+  const backHref = backMint ? `/shield/${backMint}` : "/";
   const pillars = [
     {
       name: "1. Creator Permissions",
@@ -54,7 +62,7 @@ export default function MethodologyPage() {
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-6">
           <Link
-            href="/"
+            href={backHref}
             className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" />

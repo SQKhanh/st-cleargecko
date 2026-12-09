@@ -1,0 +1,117 @@
+"use client";
+
+import React from "react";
+import { ExplainTip } from "@/components/ExplainTip";
+import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
+
+interface ScoreTelemetryCardProps {
+  report: TokenShieldReport;
+  currency: FiatCurrency;
+  ringStroke: string;
+}
+
+export function ScoreTelemetryCard({
+  report,
+  currency,
+  ringStroke,
+}: ScoreTelemetryCardProps) {
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (report.score / 100) * circumference;
+
+  return (
+    <div className="flex shrink-0 flex-col items-stretch justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-5 sm:min-w-[260px]">
+      <div className="flex items-center gap-4">
+        <div className="relative h-22 w-22 shrink-0">
+          <svg className="h-22 w-22 -rotate-90" viewBox="0 0 88 88">
+            <circle cx="44" cy="44" r={radius} stroke="#E2E8F0" strokeWidth="8" fill="none" />
+            <circle
+              cx="44"
+              cy="44"
+              r={radius}
+              stroke={ringStroke}
+              strokeWidth="8"
+              strokeLinecap="round"
+              fill="none"
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {report.score}
+            </span>
+            <span className="text-[10px] font-medium text-slate-400">/ 100</span>
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs font-medium text-slate-500">Live Price</div>
+          <div className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+            {formatFiatValue(report.priceUsd, currency, report.fiatRates)}
+          </div>
+          {currency !== "usd" && (
+            <div className="text-[11px] text-slate-400 tabular-nums">
+              {formatFiatValue(report.priceUsd, "usd", report.fiatRates)} USD
+            </div>
+          )}
+          {report.priceChange24hPct !== null && (
+            <div
+              className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                report.priceChange24hPct >= 0
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
+            >
+              {report.priceChange24hPct >= 0 ? "+" : ""}
+              {report.priceChange24hPct.toFixed(2)}% (24h)
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs tabular-nums">
+        <div>
+          <span className="inline-flex items-center text-slate-400">
+            Liquidity <ExplainTip term="liquidity" />
+          </span>
+          <div className="font-semibold text-slate-900">
+            {formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)}
+          </div>
+        </div>
+        <div className="text-right">
+          <span className="inline-flex items-center text-slate-400">
+            24h Volume <ExplainTip term="volume_24h" />
+          </span>
+          <div className="font-semibold text-slate-900">
+            {formatCompactFiat(report.volume24hUsd, currency, report.fiatRates)}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-xs tabular-nums">
+        <span className="inline-flex items-center font-medium text-slate-600">
+          {formatFiatValue(250, currency, report.fiatRates)} Cash-Out
+          <ExplainTip term="round_trip" />
+        </span>
+        {report.roundTrip250?.sellable && report.roundTrip250.sellBackUsd !== null ? (
+          <span
+            className={`font-bold ${
+              (report.roundTrip250.roundTripLossPct ?? 0) <= 1.2
+                ? "text-emerald-700"
+                : (report.roundTrip250.roundTripLossPct ?? 0) <= 5
+                  ? "text-amber-700"
+                  : "text-rose-700"
+            }`}
+          >
+            {formatFiatValue(report.roundTrip250.sellBackUsd, currency, report.fiatRates)} (-
+            {(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)
+          </span>
+        ) : (
+          <span className="font-bold text-rose-700">No Exit Route</span>
+        )}
+      </div>
+    </div>
+  );
+}

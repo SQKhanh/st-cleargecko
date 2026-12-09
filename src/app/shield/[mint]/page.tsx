@@ -1,8 +1,8 @@
 import React from "react";
 import type { Metadata } from "next";
 import HomePage from "@/app/page";
-import { buildTokenShieldReport } from "@/lib/shield-service";
-import { isValidSolanaAddress } from "@/lib/solana";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const dynamic = "force-dynamic";
 

@@ -1,10 +1,11 @@
 import React from "react";
 import { headers } from "next/headers";
-import { ClearGeckoApp, type PresetItem } from "@/components/ClearGeckoApp";
-import { fetchCgDiscovery } from "@/lib/coingecko";
-import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/lib/constants";
-import { buildTokenShieldReport } from "@/lib/shield-service";
-import type { DiscoveryPoolItem, TokenShieldReport } from "@/lib/types";
+import { fetchCgDiscovery } from "@/adapters/coingecko";
+import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
+import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
+import { ClearGeckoShell } from "@/features/shell/ClearGeckoShell";
+import type { PresetItem } from "@/features/shell/TokenSearchBar";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +85,7 @@ export default async function HomePage({
   }
 
   return (
-    <ClearGeckoApp
+    <ClearGeckoShell
       initialReport={initialReport}
       initialTrending={initialTrending}
       initialNewPools={initialNewPools}

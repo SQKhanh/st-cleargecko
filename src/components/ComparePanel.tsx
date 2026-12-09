@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowLeftRight, Loader2, Trophy, X } from "lucide-react";
-import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/lib/constants";
-import {
-  formatCompactFiat,
-  formatFiatValue,
-} from "@/lib/shield-score";
-import type { FiatCurrency, TokenShieldReport } from "@/lib/types";
+import { ArrowLeftRight, Loader2, Search, Trophy, X } from "lucide-react";
+import { BONK_MINT, CORE_PRESET_TOKENS, JUP_MINT } from "@/domain/constants";
+import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface ComparePanelProps {
@@ -16,13 +14,6 @@ interface ComparePanelProps {
   currency: FiatCurrency;
   onClose: () => void;
 }
-
-const COMPARE_CHOICES = [
-  { label: "BONK", mint: BONK_MINT },
-  { label: "JUP", mint: JUP_MINT },
-  { label: "NVDAx", mint: NVDAX_MINT },
-  { label: "WIF", mint: WIF_MINT },
-];
 
 export function ComparePanel({
   primary,
@@ -40,6 +31,14 @@ export function ComparePanel({
   const [targetMint, setTargetMint] = useState<string>(defaultTarget);
   const [secondary, setSecondary] = useState<TokenShieldReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [customQuery, setCustomQuery] = useState<string>("");
+  const [matches, setMatches] = useState<SearchResultItem[]>([]);
+
+  useEffect(() => {
+    if (initialCompareMint && initialCompareMint !== primary.mint) {
+      setTargetMint(initialCompareMint);
+    }
+  }, [initialCompareMint, primary.mint]);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +56,40 @@ export function ComparePanel({
     };
   }, [targetMint]);
 
+  useEffect(() => {
+    const clean = customQuery.trim();
+    if (clean.length < 2 || isValidSolanaAddress(clean)) {
+      setMatches([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(clean)}`);
+        if (r.ok) {
+          const j = (await r.json()) as { results?: SearchResultItem[] };
+          setMatches((j.results || []).filter((x) => x.mint !== primary.mint).slice(0, 4));
+        }
+      } catch {
+        // ignore transient errors
+      }
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [customQuery, primary.mint]);
+
+  const handleArbitrarySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = customQuery.trim();
+    if (isValidSolanaAddress(clean) && clean !== primary.mint) {
+      setTargetMint(clean);
+      setCustomQuery("");
+      setMatches([]);
+    } else if (matches.length > 0) {
+      setTargetMint(matches[0].mint);
+      setCustomQuery("");
+      setMatches([]);
+    }
+  };
+
   const winner =
     secondary && primary.score !== secondary.score
       ? primary.score > secondary.score
@@ -69,15 +102,13 @@ export function ComparePanel({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2">
           <ArrowLeftRight className="h-4 w-4 text-slate-700" />
-          <h3 className="text-base font-bold text-slate-900">
-            Side-by-Side Token Comparison
-          </h3>
+          <h3 className="text-base font-bold text-slate-900">Side-by-Side Token Comparison</h3>
           {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-500">Compare {primary.symbol} vs:</span>
-          {COMPARE_CHOICES.filter((c) => c.mint !== primary.mint).map((c) => (
+          {CORE_PRESET_TOKENS.filter((c) => c.mint !== primary.mint).map((c) => (
             <button
               key={c.mint}
               type="button"
@@ -91,6 +122,36 @@ export function ComparePanel({
               {c.label}
             </button>
           ))}
+          <form onSubmit={handleArbitrarySubmit} className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={customQuery}
+              onChange={(e) => setCustomQuery(e.target.value)}
+              placeholder="Other ticker/mint..."
+              aria-label="Search token to compare"
+              className="w-36 rounded-full border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-7 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
+            />
+            {matches.length > 0 && (
+              <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                {matches.map((m) => (
+                  <button
+                    key={m.mint}
+                    type="button"
+                    onClick={() => {
+                      setTargetMint(m.mint);
+                      setCustomQuery("");
+                      setMatches([]);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-50"
+                  >
+                    <span className="truncate font-semibold text-slate-900">{m.symbol}</span>
+                    <span className="text-[10px] text-slate-400">{m.dex}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
           <button
             type="button"
             onClick={onClose}
@@ -104,14 +165,14 @@ export function ComparePanel({
 
       {secondary ? (
         <div className="mt-4 space-y-4">
-          {winner && secondary && (
+          {winner && (
             <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-950">
               <Trophy className="h-4 w-4 shrink-0 text-emerald-600" />
               <span>
                 <strong>{winner.symbol}</strong> leads in Shield Score ({winner.score}/100 vs{" "}
-                {winner.mint === primary.mint ? secondary.score : primary.score}/100) — compare pool liquidity (
-                {formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)} vs{" "}
-                {formatCompactFiat(secondary.totalReserveUsd, currency, primary.fiatRates)}) and round-trip exit spread below.
+                {winner.mint === primary.mint ? secondary.score : primary.score}/100) — compare pool
+                liquidity ({formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)} vs{" "}
+                {formatCompactFiat(secondary.totalReserveUsd, currency, secondary.fiatRates)}) below.
               </span>
             </div>
           )}
@@ -137,7 +198,7 @@ export function ComparePanel({
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
                 <tr>
-                  <td className="py-2.5 pr-4 text-slate-500">Shield Score & Verdict</td>
+                  <td className="py-2.5 pr-4 text-slate-500">Shield Score &amp; Verdict</td>
                   <td className="py-2.5 px-4 font-bold text-slate-900">
                     {primary.score}/100 · {primary.verdictLabel}
                   </td>
@@ -160,7 +221,7 @@ export function ComparePanel({
                     {formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)}
                   </td>
                   <td className="py-2.5 pl-4 font-semibold">
-                    {formatCompactFiat(secondary.totalReserveUsd, currency, primary.fiatRates)}
+                    {formatCompactFiat(secondary.totalReserveUsd, currency, secondary.fiatRates)}
                   </td>
                 </tr>
                 <tr>
@@ -212,7 +273,7 @@ export function ComparePanel({
         </div>
       ) : (
         <div className="py-8 text-center text-xs text-slate-400">
-          Loading comparison data from CoinGecko & Solana RPC...
+          Loading comparison data from CoinGecko &amp; Solana RPC...
         </div>
       )}
     </section>

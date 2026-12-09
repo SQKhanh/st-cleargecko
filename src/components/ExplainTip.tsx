@@ -34,13 +34,6 @@ const GLOSSARY: Record<string, GlossaryEntry> = {
     watchFor:
       "Safe tokens permanently revoke this key ('No'). Regulated stablecoins/stocks keep it under compliance.",
   },
-  freeze_authority: {
-    title: "Freeze Authority (Pause Switch)",
-    meaning:
-      "Allows the creator to freeze buyer wallets so you cannot sell or transfer your tokens.",
-    watchFor:
-      "Should be Revoked for everyday trading coins; active freeze on an unknown meme coin is a major red flag.",
-  },
   token_2022: {
     title: "SPL vs Token-2022 Standard",
     meaning:
@@ -54,13 +47,6 @@ const GLOSSARY: Record<string, GlossaryEntry> = {
       "The total cash sitting in decentralized trading pools backing this token.",
     watchFor:
       "Deeper liquidity ($100K+) lets you trade smoothly; under $10K means even small orders can crash the price.",
-  },
-  fdv: {
-    title: "FDV (Fully Diluted Valuation)",
-    meaning:
-      "The theoretical total value if every token that exists were circulating at today's price.",
-    watchFor:
-      "Compare FDV to Liquidity — if FDV is 100x+ larger than liquidity, the price is fragile.",
   },
   volume_24h: {
     title: "24h Trading Volume",

@@ -1,6 +1,6 @@
-import { BONK_MINT } from "@/lib/constants";
-import { renderClearGeckoOgImage } from "@/lib/og-card";
-import { buildTokenShieldReport } from "@/lib/shield-service";
+import { BONK_MINT } from "@/domain/constants";
+import { renderClearGeckoOgImage } from "@/lib/cards/og-card";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -1,0 +1,254 @@
+"use client";
+
+import React, { useState } from "react";
+import { ArrowLeftRight, Building2, ExternalLink, Flame, Sparkles, TrendingUp } from "lucide-react";
+import { TokenAvatar } from "@/components/TokenAvatar";
+import { formatAgeHours, formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
+
+interface DeepMarketExplorerProps {
+  report: TokenShieldReport;
+  currency: FiatCurrency;
+  trending: DiscoveryPoolItem[];
+  newPools: DiscoveryPoolItem[];
+  safest: DiscoveryPoolItem[];
+  rwa: DiscoveryPoolItem[];
+  onSelectMint: (mint: string) => void;
+  onStartCompare: (mint: string) => void;
+  onInspectWallet?: (address: string) => void;
+}
+
+export function DeepMarketExplorer({
+  report,
+  currency,
+  trending,
+  newPools,
+  safest,
+  rwa,
+  onSelectMint,
+  onStartCompare,
+  onInspectWallet,
+}: DeepMarketExplorerProps) {
+  const [sectionTab, setSectionTab] = useState<"radar" | "holders" | "trades">("radar");
+  const [radarTab, setRadarTab] = useState<"trending" | "safest" | "rwa" | "new">("trending");
+
+  const activeRadarItems =
+    radarTab === "trending"
+      ? trending
+      : radarTab === "safest"
+        ? safest
+        : radarTab === "rwa"
+          ? rwa
+          : newPools;
+
+  return (
+    <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6">
+      <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+        <div>
+          <h3 className="text-base font-bold text-slate-900">Market Radar &amp; Deep Onchain Tape</h3>
+          <p className="text-xs text-slate-500">
+            Explore live Solana pools (CoinGecko Megafilter), top token holders, and the latest 300 DEX trades.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold">
+          {(
+            [
+              ["radar", "Live Market Radar"],
+              ["holders", `Top Holders (${report.holders.topHolders.slice(0, 5).length})`],
+              ["trades", `DEX Trade Pulse (${report.tradesSummary.sampleCount})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSectionTab(id)}
+              className={`rounded-xl px-3 py-1.5 transition ${
+                sectionTab === id ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {sectionTab === "radar" && (
+        <div className="mt-4">
+          <div className="mb-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+            {(
+              [
+                ["trending", "Trending", <Flame key="f" className="h-3.5 w-3.5 text-amber-500" />],
+                ["safest", "Deep Liquidity", <TrendingUp key="l" className="h-3.5 w-3.5 text-emerald-600" />],
+                ["rwa", "Tokenized Stocks", <Building2 key="r" className="h-3.5 w-3.5 text-slate-700" />],
+                ["new", "Fresh Launches", <Sparkles key="n" className="h-3.5 w-3.5 text-rose-500" />],
+              ] as const
+            ).map(([id, label, icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRadarTab(id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 transition ${
+                  radarTab === id
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
+                }`}
+              >
+                {icon}
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {activeRadarItems.slice(0, 6).map((item) => (
+              <div
+                key={`${radarTab}-${item.poolAddress || item.mint}`}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-slate-50/50 p-3.5 transition hover:bg-white"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectMint(item.mint)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <TokenAvatar imageUrl={item.imageUrl} symbol={item.symbol} size="md" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-semibold text-slate-900">{item.symbol}</span>
+                      <span className="truncate text-[11px] text-slate-400">{item.dex}</span>
+                    </div>
+                    <div className="truncate text-xs text-slate-500 tabular-nums">
+                      Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)} · Age{" "}
+                      {formatAgeHours(item.ageHours)}
+                    </div>
+                  </div>
+                </button>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="text-right tabular-nums">
+                    <div className="text-xs font-bold text-slate-900">
+                      {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
+                    </div>
+                    {item.priceChange24hPct !== null && (
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          item.priceChange24hPct >= 0 ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
+                        {item.priceChange24hPct >= 0 ? "+" : ""}
+                        {item.priceChange24hPct.toFixed(1)}%
+                      </div>
+                    )}
+                  </div>
+                  {item.mint !== report.mint && (
+                    <button
+                      type="button"
+                      onClick={() => onStartCompare(item.mint)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white"
+                    >
+                      <ArrowLeftRight className="h-3 w-3" />
+                      Compare
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {sectionTab === "holders" && (
+        <div className="mt-4">
+          {report.holders.topHolders.length === 0 ? (
+            <p className="text-xs text-slate-500">Holder distribution is still indexing for this token.</p>
+          ) : (
+            <div className="space-y-3">
+              {report.holders.topHolders.slice(0, 8).map((h) => (
+                <div key={`${h.rank}-${h.address}`} className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-mono text-slate-700">
+                      <span>
+                        #{h.rank} {h.address.slice(0, 6)}...{h.address.slice(-4)}
+                        {h.label ? ` (${h.label})` : ""}
+                      </span>
+                      <a
+                        href={`https://solscan.io/account/${h.address}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-slate-400 hover:text-slate-700"
+                        title="Open holder on Solscan"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {onInspectWallet && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectWallet(h.address)}
+                          className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                        >
+                          Audit Wallet
+                        </button>
+                      )}
+                    </div>
+                    <span className="font-semibold text-slate-900 tabular-nums">{h.percentage.toFixed(2)}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full rounded-full ${h.percentage > 25 ? "bg-rose-500" : "bg-slate-700"}`}
+                      style={{ width: `${Math.min(100, h.percentage)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {sectionTab === "trades" && (
+        <div className="mt-4">
+          {report.tradesSummary.recentTrades.length === 0 ? (
+            <p className="text-xs text-slate-500">No recent swaps recorded.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {report.tradesSummary.recentTrades.slice(0, 10).map((t, idx) => (
+                <div
+                  key={`${t.txHash}-${idx}`}
+                  className="flex items-center justify-between rounded-xl bg-slate-50/75 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                        t.kind === "buy" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                      }`}
+                    >
+                      {t.kind}
+                    </span>
+                    <span className="font-mono text-slate-600">
+                      {t.trader ? `${t.trader.slice(0, 4)}..${t.trader.slice(-4)}` : t.dex}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {formatFiatValue(t.volumeUsd, currency, report.fiatRates)}
+                    </span>
+                    {t.txHash && (
+                      <a
+                        href={`https://solscan.io/tx/${t.txHash}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-slate-400 hover:text-slate-700"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

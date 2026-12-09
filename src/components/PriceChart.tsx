@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { formatCompactFiat, formatFiatValue } from "@/lib/shield-score";
-import type { FiatCurrency, OhlcvCandle } from "@/lib/types";
+import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
 
 interface PriceChartProps {
   poolAddress: string | null;
@@ -28,6 +28,7 @@ export function PriceChart({
   });
   const [loadingTf, setLoadingTf] = useState<boolean>(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const gradId = useId();
 
   useEffect(() => {
     setTimeframe("48h");
@@ -207,17 +208,36 @@ export function PriceChart({
       <div className="relative w-full">
         <svg
           viewBox={`0 0 ${chart.width} ${chart.height}`}
-          className="h-48 w-full overflow-visible"
+          className="h-48 w-full touch-pan-y overflow-visible focus-visible:outline-2 focus-visible:outline-emerald-600"
+          tabIndex={0}
+          aria-label={`${symbol} ${tfLabel} interactive price chart`}
           onMouseLeave={() => setHoverIdx(null)}
+          onTouchMove={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (touch.clientX - rect.left) / Math.max(1, rect.width)));
+            setHoverIdx(Math.round(ratio * (chart.pts.length - 1)));
+          }}
+          onTouchEnd={() => setHoverIdx(null)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setHoverIdx((prev) => Math.max(0, (prev ?? chart.pts.length - 1) - 1));
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setHoverIdx((prev) => Math.min(chart.pts.length - 1, (prev ?? chart.pts.length - 1) + 1));
+            }
+          }}
         >
           <defs>
-            <linearGradient id="gsPriceFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={fillTop} />
               <stop offset="100%" stopColor="rgba(255,255,255,0)" />
             </linearGradient>
           </defs>
 
-          <path d={chart.areaPath} fill="url(#gsPriceFill)" />
+          <path d={chart.areaPath} fill={`url(#${gradId})`} />
           <path
             d={chart.linePath}
             fill="none"

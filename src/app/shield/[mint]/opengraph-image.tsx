@@ -1,6 +1,6 @@
-import { renderClearGeckoOgImage } from "@/lib/og-card";
-import { buildTokenShieldReport } from "@/lib/shield-service";
-import { isValidSolanaAddress } from "@/lib/solana";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { renderClearGeckoOgImage } from "@/lib/cards/og-card";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

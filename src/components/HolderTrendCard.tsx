@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { Users } from "lucide-react";
-import type { HolderChartPoint } from "@/lib/types";
+import type { HolderChartPoint } from "@/domain/types";
 
 interface HolderTrendCardProps {
   symbol: string;
@@ -20,6 +20,7 @@ export function HolderTrendCard({
   points,
 }: HolderTrendCardProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const gradId = useId();
 
   const chart = useMemo(() => {
     if (points.length < 2) return null;
@@ -136,11 +137,30 @@ export function HolderTrendCard({
 
       <svg
         viewBox={`0 0 ${chart.width} ${chart.height}`}
-        className="h-28 w-full overflow-visible"
+        className="h-28 w-full touch-pan-y overflow-visible focus-visible:outline-2 focus-visible:outline-emerald-600"
+        tabIndex={0}
+        aria-label={`30-day holder trend for ${symbol}`}
         onMouseLeave={() => setHoverIdx(null)}
+        onTouchMove={(e) => {
+          const touch = e.touches[0];
+          if (!touch) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (touch.clientX - rect.left) / Math.max(1, rect.width)));
+          setHoverIdx(Math.round(ratio * (chart.pts.length - 1)));
+        }}
+        onTouchEnd={() => setHoverIdx(null)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            setHoverIdx((prev) => Math.max(0, (prev ?? chart.pts.length - 1) - 1));
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            setHoverIdx((prev) => Math.min(chart.pts.length - 1, (prev ?? chart.pts.length - 1) + 1));
+          }
+        }}
       >
         <defs>
-          <linearGradient id="cgHolderFill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={fill} />
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
@@ -154,7 +174,7 @@ export function HolderTrendCard({
           strokeDasharray="3 3"
           strokeWidth="1"
         />
-        <path d={chart.areaPath} fill="url(#cgHolderFill)" />
+        <path d={chart.areaPath} fill={`url(#${gradId})`} />
         <path
           d={chart.linePath}
           fill="none"

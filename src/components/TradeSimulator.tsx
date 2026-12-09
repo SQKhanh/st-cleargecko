@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Repeat, ShieldAlert } from "lucide-react";
-import { formatFiatValue } from "@/lib/shield-score";
-import type { FiatCurrency, RoundTripSimulation, SlippageTier } from "@/lib/types";
+import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
+import type { FiatCurrency, RoundTripSimulation, SlippageTier } from "@/domain/types";
 import { ExplainTip } from "./ExplainTip";
 
 interface TradeSimulatorProps {
@@ -33,35 +33,47 @@ export function TradeSimulator({
   const [sim, setSim] = useState<RoundTripSimulation | null>(initialRoundTrip250);
   const [loading, setLoading] = useState<boolean>(false);
   const reqCounter = useRef<number>(0);
+  const sliderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setUsdAmount(250);
     setSim(initialRoundTrip250);
   }, [mint, initialRoundTrip250]);
 
-  const runSimulation = async (targetUsd: number) => {
-    const cleanUsd = Math.max(10, Math.min(25_000, Math.round(targetUsd)));
-    setUsdAmount(cleanUsd);
-    if (cleanUsd === 250 && initialRoundTrip250 && initialRoundTrip250.mint === mint) {
-      setSim(initialRoundTrip250);
-      return;
-    }
-    const id = ++reqCounter.current;
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/simulate?mint=${encodeURIComponent(mint)}&usd=${cleanUsd}&decimals=${decimals}&symbol=${encodeURIComponent(symbol)}&reserve=${Math.round(totalReserveUsd)}`
-      );
-      if (!res.ok) return;
-      const json = (await res.json()) as RoundTripSimulation;
-      if (id === reqCounter.current) {
-        setSim(json);
+  const runSimulation = useCallback(
+    async (targetUsd: number) => {
+      const cleanUsd = Math.max(10, Math.min(25_000, Math.round(targetUsd)));
+      setUsdAmount(cleanUsd);
+      if (cleanUsd === 250 && initialRoundTrip250 && initialRoundTrip250.mint === mint) {
+        setSim(initialRoundTrip250);
+        return;
       }
-    } catch {
-      // keep previous gracefully
-    } finally {
-      if (id === reqCounter.current) setLoading(false);
-    }
+      const id = ++reqCounter.current;
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/simulate?mint=${encodeURIComponent(mint)}&usd=${cleanUsd}&decimals=${decimals}&symbol=${encodeURIComponent(symbol)}&reserve=${Math.round(totalReserveUsd)}`
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as RoundTripSimulation;
+        if (id === reqCounter.current) {
+          setSim(json);
+        }
+      } catch {
+        // keep previous gracefully
+      } finally {
+        if (id === reqCounter.current) setLoading(false);
+      }
+    },
+    [decimals, initialRoundTrip250, mint, symbol, totalReserveUsd]
+  );
+
+  const handleSliderChange = (nextVal: number) => {
+    setUsdAmount(nextVal);
+    if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
+    sliderTimerRef.current = setTimeout(() => {
+      void runSimulation(nextVal);
+    }, 220);
   };
 
   const statusStyle =
@@ -142,9 +154,15 @@ export function TradeSimulator({
           max={5000}
           step={25}
           value={usdAmount}
-          onChange={(e) => setUsdAmount(Number(e.target.value))}
-          onMouseUp={(e) => void runSimulation(Number((e.target as HTMLInputElement).value))}
-          onTouchEnd={(e) => void runSimulation(Number((e.target as HTMLInputElement).value))}
+          onChange={(e) => handleSliderChange(Number(e.target.value))}
+          onMouseUp={(e) => {
+            if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
+            void runSimulation(Number((e.target as HTMLInputElement).value));
+          }}
+          onTouchEnd={(e) => {
+            if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
+            void runSimulation(Number((e.target as HTMLInputElement).value));
+          }}
           className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-slate-900"
         />
       </div>
@@ -171,9 +189,7 @@ export function TradeSimulator({
               <div className="text-[10px] text-slate-400">You Receive</div>
               <div className="font-bold tabular-nums">
                 {sim.buyTokensUi !== null
-                  ? `${new Intl.NumberFormat("en-US", {
-                      maximumFractionDigits: sim.buyTokensUi > 100 ? 0 : 4,
-                    }).format(sim.buyTokensUi)} ${symbol}`
+                  ? formatTokenAmount(sim.buyTokensUi, symbol)
                   : "No route"}
               </div>
             </div>
