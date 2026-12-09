@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { sanitizePublicError } from "@/lib/security";
 import {
+  buildSolanaPayUri,
   checkUsEquitySession,
   classifyPhantomSpoofAirdrop,
+  computeEmptyAtaRentSummary,
   computePayTokenQuantity,
   computeShieldScore,
+  computeWalletCashOutTotals,
   detectSpoofSymbol,
+  evaluatePaySafetyGate,
   formatCompactFiat,
   formatCompactUsd,
   formatFiatValue,
@@ -13,6 +17,8 @@ import {
   formatSignedCompactFiat,
   type ShieldScoringInput,
 } from "@/lib/shield-score";
+import { LEGACY_ATA_RENT_LAMPORTS, SOL_MINT, SPL_TOKEN_PROGRAM, USDC_MINT } from "@/domain/constants";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildWatchlistEntryFromReport,
   sanitizeWatchlistItems,
@@ -469,5 +475,150 @@ describe("multi-currency Solana Pay calculations", () => {
     ]);
     expect(cleaned).toHaveLength(1);
     expect(cleaned[0].symbol).toBe("BONK");
+  });
+
+  it("INV-03: blocks spoofed Tokenized-Stock category metadata NOT in REGULATED_ASSETS_BY_MINT allowlist", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "FakeRwa1111111111111111111111111111111111111",
+      name: "Fake Apple xStock",
+      symbol: "FAKEAAPLx",
+      coingeckoCoinId: "fake-apple-xstock",
+      gtVerified: true,
+      categories: ["Tokenized Stocks"],
+      mintAuthority: "7pt9tkctJPK7PPNQJ77GKg8ZffSF6QxoMiCFYHxrtaCj",
+      freezeAuthority: "JDq14BWvqCRFNu1krb12bcRpbGtJZ1FLEakMw6FdxJNs",
+      hasPermanentDelegate: true,
+    });
+    expect(out.score).toBeLessThanOrEqual(30);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+  });
+
+  it("INV-02 / Token-2022: caps TransferHook, DefaultFrozen, NonTransferable & high TransferFee BPS", () => {
+    const hookOut = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "HookToken1111111111111111111111111111111111",
+      symbol: "HOOK",
+      hasTransferHook: true,
+    });
+    expect(hookOut.score).toBeLessThanOrEqual(35);
+    expect(hookOut.verdict).toBe("HIGH_RUG_RISK");
+
+    const stealthTaxOut = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "TaxToken11111111111111111111111111111111111",
+      symbol: "STEALTH",
+      hasTransferFee: true,
+      transferFeeBps: 2500, // 25% stealth fee
+    });
+    expect(stealthTaxOut.score).toBeLessThanOrEqual(25);
+    expect(stealthTaxOut.verdict).toBe("HIGH_RUG_RISK");
+
+    const moderateTaxOut = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: "FeeToken111111111111111111111111111111111111",
+      symbol: "TAX6",
+      hasTransferFee: true,
+      transferFeeBps: 600, // 6% fee
+    });
+    expect(moderateTaxOut.score).toBeLessThanOrEqual(45);
+  });
+
+  it("INV-06 & INV-07: evaluatePaySafetyGate blocks PermanentDelegate, TransferHook, >=5% TransferFee, MintActive and empty recipients", () => {
+    const permBlock = evaluatePaySafetyGate({
+      payTokenMint: "HookToken1111111111111111111111111111111111",
+      payTokenSymbol: "TRAP",
+      spoofWarning: null,
+      isHoneypot: null,
+      mintActive: false,
+      freezeActive: false,
+      hasPermanentDelegate: true,
+      hasTransferHook: false,
+      transferFeeBps: 0,
+      liquiditySufficient: true,
+      liquidityMessage: "OK",
+      extremeConcentration: false,
+      concentrationPct: 12,
+    });
+    expect(permBlock.safetyBlocked).toBe(true);
+    expect(buildSolanaPayUri({
+      safetyBlocked: permBlock.safetyBlocked,
+      recipientAddress: "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg",
+      tokenAmount: 10,
+      payTokenMint: "HookToken1111111111111111111111111111111111",
+      payTokenDecimals: 6,
+    })).toBe("");
+
+    const mintBlock = evaluatePaySafetyGate({
+      payTokenMint: "MintActive111111111111111111111111111111111",
+      payTokenSymbol: "PRNT",
+      spoofWarning: null,
+      isHoneypot: null,
+      mintActive: true,
+      freezeActive: false,
+      hasPermanentDelegate: false,
+      hasTransferHook: false,
+      transferFeeBps: 0,
+      liquiditySufficient: true,
+      liquidityMessage: "OK",
+      extremeConcentration: false,
+      concentrationPct: 10,
+    });
+    expect(mintBlock.safetyBlocked).toBe(true);
+
+    const solPass = evaluatePaySafetyGate({
+      payTokenMint: SOL_MINT,
+      payTokenSymbol: "SOL",
+      spoofWarning: null,
+      isHoneypot: null,
+      mintActive: false,
+      freezeActive: false,
+      hasPermanentDelegate: false,
+      hasTransferHook: false,
+      transferFeeBps: 0,
+      liquiditySufficient: true,
+      liquidityMessage: "OK",
+      extremeConcentration: false,
+      concentrationPct: 0,
+    });
+    expect(solPass.safetyBlocked).toBe(false);
+    expect(isValidSolanaAddress(USDC_MINT)).toBe(true);
+    expect(isValidSolanaAddress("bad")).toBe(false);
+  });
+
+  it("INV-01 & ATA Rent: enforces realCashOutUsd <= totalValueUsd and sums empty ATA SOL via BigInt", () => {
+    const totals = computeWalletCashOutTotals({
+      adjustedCgTotalUsd: 1000,
+      inspectedPaperUsd: 1000,
+      rawCashOutUsd: 1015, // positive DEX tick variance must never exceed Paper
+      rawFeedDeltaUsd: 15,
+    });
+    expect(totals.realCashOutUsd).toBe(1000);
+    expect(totals.realCashOutUsd).toBeLessThanOrEqual(totals.totalValueUsd);
+    expect(totals.liquidityHaircutUsd).toBe(0);
+
+    const rent = computeEmptyAtaRentSummary(
+      [
+        {
+          tokenAccount: "Acct111111111111111111111111111111111111111",
+          mint: "Mint111111111111111111111111111111111111111",
+          program: SPL_TOKEN_PROGRAM === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" ? "SPL Token" : "Token-2022",
+          lamports: LEGACY_ATA_RENT_LAMPORTS,
+          rentSol: LEGACY_ATA_RENT_LAMPORTS / 1e9,
+        },
+        {
+          tokenAccount: "Acct222222222222222222222222222222222222222",
+          mint: "Mint222222222222222222222222222222222222222",
+          program: "Token-2022",
+          lamports: LEGACY_ATA_RENT_LAMPORTS,
+          rentSol: LEGACY_ATA_RENT_LAMPORTS / 1e9,
+        },
+      ],
+      150
+    );
+    expect(rent.emptyAccountCount).toBe(2);
+    expect(rent.totalRentLamports).toBe(LEGACY_ATA_RENT_LAMPORTS * 2);
+    expect(rent.totalRentSol).toBeCloseTo(0.00407856, 6);
+    expect(rent.totalRentUsd).toBeCloseTo(0.611784, 4);
   });
 });

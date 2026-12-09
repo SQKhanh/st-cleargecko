@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint",
+    "check:arch": "npm run lint && npx depcruise src --config .dependency-cruiser.cjs && npx tsc --noEmit && npm test",
     "test": "vitest run",
     "test:live": "node scripts/verify_live.mjs",
     "test:watch": "vitest"
@@ -28,6 +29,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.1.4",
     "@types/react-dom": "^19.1.5",
+    "dependency-cruiser": "^18.9.1",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.3.3",
     "tailwindcss": "^4.1.7",

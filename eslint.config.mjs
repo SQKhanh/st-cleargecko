@@ -19,6 +19,13 @@ const eslintConfig = [
       "@next/next/no-img-element": "off",
     },
   },
+  // Slice-gated Harness: enforce <= 300 LOC strictly as each layer completes, widening to ALL src/**/*.{ts,tsx} in Slice 4.
+  {
+    files: ["src/domain/**/*.{ts,tsx}"],
+    rules: {
+      "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+    },
+  },
 ];
 
 export default eslintConfig;

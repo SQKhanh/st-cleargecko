@@ -1,0 +1,165 @@
+import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "../constants";
+import type { FiatCurrency } from "../types";
+
+export function computePayTokenQuantity(params: {
+  fiatAmount: number;
+  currency: FiatCurrency;
+  fiatRates: Record<FiatCurrency, number>;
+  tokenPriceUsd: number;
+}): { usdEquivalent: number; tokenAmount: number } {
+  const rate = params.fiatRates[params.currency] || 1;
+  const usdEquivalent = rate > 0 ? params.fiatAmount / rate : params.fiatAmount;
+  const tokenAmount = params.tokenPriceUsd > 0 ? usdEquivalent / params.tokenPriceUsd : 0;
+  return {
+    usdEquivalent: Number.isFinite(usdEquivalent) ? usdEquivalent : 0,
+    tokenAmount: Number.isFinite(tokenAmount) ? tokenAmount : 0,
+  };
+}
+
+export interface PaySafetyGateInput {
+  payTokenMint: string;
+  payTokenSymbol: string;
+  spoofWarning: string | null;
+  isHoneypot: string | null;
+  mintActive: boolean;
+  freezeActive: boolean;
+  hasPermanentDelegate: boolean;
+  hasTransferHook: boolean;
+  hasDefaultFrozen?: boolean;
+  isNonTransferable?: boolean;
+  transferFeeBps?: number | null;
+  liquiditySufficient: boolean;
+  liquidityMessage: string;
+  extremeConcentration: boolean;
+  concentrationPct: number;
+}
+
+export interface PaySafetyGateVerdict {
+  safetyBlocked: boolean;
+  blockedHeadline: string | null;
+  blockedGuidance: string | null;
+  trustScore: number | null;
+}
+
+/**
+ * INV-07: Enforce full SPL & Token-2022 parity before emitting a Solana Pay invoice QR.
+ */
+export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateVerdict {
+  const isRegulated =
+    input.payTokenMint === SOL_MINT || Boolean(getRegulatedAssetByMint(input.payTokenMint));
+  const sym = input.payTokenSymbol;
+  const feeBps = Math.max(0, input.transferFeeBps ?? 0);
+
+  if (input.spoofWarning) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Lookalike ticker spoof detected.`,
+      blockedGuidance: `${input.spoofWarning} No payment invoice QR was created — switch to USDC, SOL, or BONK to settle safely.`,
+      trustScore: 15,
+    };
+  }
+  if (input.isHoneypot === "yes") {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Confirmed honeypot safety flag.`,
+      blockedGuidance:
+        "Receivers may be unable to sell this asset. No payment QR was generated — switch to USDC, SOL, or BONK.",
+      trustScore: 15,
+    };
+  }
+  if (!isRegulated && (input.freezeActive || input.hasDefaultFrozen)) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Active Freeze Authority can lock funds.`,
+      blockedGuidance:
+        "The creator can freeze buyer/merchant token accounts at any time. ClearGecko blocked QR creation — select USDC, SOL, or BONK instead.",
+      trustScore: 30,
+    };
+  }
+  if (!isRegulated && input.hasPermanentDelegate) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Token-2022 Permanent Delegate risk.`,
+      blockedGuidance:
+        "Unregulated Permanent Delegate lets the issuer reclaim tokens from merchant wallets without a signature. Switch to USDC, SOL, or BONK.",
+      trustScore: 30,
+    };
+  }
+  if (!isRegulated && (input.hasTransferHook || input.isNonTransferable)) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Restrictive Token-2022 hook or lock.`,
+      blockedGuidance:
+        "Custom transfer hooks or non-transferable flags can reject or siphon checkout settlement. Switch to USDC, SOL, or BONK.",
+      trustScore: 30,
+    };
+  }
+  if (!isRegulated && feeBps >= 500) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: High Token-2022 transfer tax (${(feeBps / 100).toFixed(1)}%).`,
+      blockedGuidance:
+        "This asset strips >=5% on transfer and shorts merchant proceeds. Switch to USDC, SOL, or BONK to settle cleanly.",
+      trustScore: 35,
+    };
+  }
+  if (!isRegulated && input.mintActive) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Active Mint Authority can dilute settlement.`,
+      blockedGuidance:
+        "An unregulated creator can mint unlimited tokens at settlement time. Switch to USDC, SOL, or BONK to settle safely.",
+      trustScore: 40,
+    };
+  }
+  if (!input.liquiditySufficient) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Un-settleable liquidity or extreme slippage.`,
+      blockedGuidance: `${input.liquidityMessage} Your funds stay untouched — switch payment token to USDC, SOL, or BONK to protect settlement.`,
+      trustScore: 25,
+    };
+  }
+  if (input.extremeConcentration) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Extreme insider concentration (${input.concentrationPct.toFixed(1)}% held by top wallets).`,
+      blockedGuidance:
+        "One whale sell can wipe out merchant proceeds before settlement. No QR was generated — use USDC, SOL, or BONK.",
+      trustScore: 30,
+    };
+  }
+
+  return {
+    safetyBlocked: false,
+    blockedHeadline: null,
+    blockedGuidance: null,
+    trustScore: input.payTokenMint === SOL_MINT || input.payTokenMint === USDC_MINT ? 98 : null,
+  };
+}
+
+export function buildSolanaPayUri(params: {
+  safetyBlocked: boolean;
+  recipientAddress: string;
+  tokenAmount: number;
+  payTokenMint: string;
+  payTokenDecimals: number;
+  memoNote?: string;
+}): string {
+  if (params.safetyBlocked || !params.recipientAddress.trim()) return "";
+  const amountStr = Number(
+    params.tokenAmount.toFixed(Math.min(6, params.payTokenDecimals))
+  ).toString();
+  const cleanNote = params.memoNote?.trim() || "";
+  const label = encodeURIComponent("ClearGecko Pay");
+  const message = encodeURIComponent(
+    cleanNote ? `ClearGecko Verified Checkout: ${cleanNote}` : "ClearGecko Verified Solana Checkout"
+  );
+  const memoParam = cleanNote ? `&memo=${encodeURIComponent(cleanNote)}` : "";
+  const tokenParam =
+    params.payTokenMint === SOL_MINT
+      ? ""
+      : `&spl-token=${encodeURIComponent(params.payTokenMint)}`;
+
+  return `solana:${params.recipientAddress}?amount=${amountStr}${tokenParam}&label=${label}&message=${message}${memoParam}`;
+}
