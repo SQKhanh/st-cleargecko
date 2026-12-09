@@ -590,6 +590,7 @@ export async function buildWalletSafetyReport(
         balanceUi: c.balanceUi,
         priceUsd: c.priceUsd,
         valueUsd: c.valueUsd,
+        reserveUsd: c.reserveUsd,
         cashOutUsd,
         exitImpactPct,
         quoteFeedDeltaUsd,

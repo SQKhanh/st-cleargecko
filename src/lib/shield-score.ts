@@ -162,6 +162,26 @@ export function formatSignedCompactFiat(
   return usdValue > 0 ? `+${formatted}` : formatted;
 }
 
+export function formatHoldingRiskNote(
+  holding: { riskNote: string; reserveUsd?: number },
+  currency: FiatCurrency,
+  fiatRates: Record<FiatCurrency, number>
+): string {
+  if (
+    holding.riskNote.startsWith("Thin pool liquidity (") &&
+    holding.reserveUsd !== undefined
+  ) {
+    return `Thin pool liquidity (${formatCompactFiat(holding.reserveUsd, currency, fiatRates)}) and unlisted on CoinGecko.`;
+  }
+  if (
+    holding.riskNote.startsWith("Moderate liquidity (") &&
+    holding.reserveUsd !== undefined
+  ) {
+    return `Moderate liquidity (${formatCompactFiat(holding.reserveUsd, currency, fiatRates)}).`;
+  }
+  return holding.riskNote;
+}
+
 /**
  * Evaluates US equity regular/extended/weekend hours (Eastern Time) so tokenized
  * stock holders know when TradFi underlying markets are closed while Solana DEXs stay 24/7.

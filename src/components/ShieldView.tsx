@@ -27,7 +27,6 @@ import { downloadShieldCardPng } from "@/lib/share-card";
 import {
   formatAgeHours,
   formatCompactFiat,
-  formatCompactUsd,
   formatFiatValue,
 } from "@/lib/shield-score";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/lib/types";
@@ -147,7 +146,7 @@ export function ShieldView({
     const text = [
       `ClearGecko Safety Check: ${report.name} (${report.symbol})`,
       `Verdict: ${report.score}/100 — ${report.verdictLabel}`,
-      `Liquidity: ${formatCompactUsd(report.totalReserveUsd)} | Mint/Freeze: ${
+      `Liquidity: ${formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)} | Mint/Freeze: ${
         !report.onchain.mintAuthority && !report.onchain.freezeAuthority
           ? "Locked"
           : report.assetBadge || "Active"
@@ -689,27 +688,43 @@ export function ShieldView({
                     </div>
 
                     <div className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-2.5">
-                      {pillar.metrics.map((m) => (
-                        <div
-                          key={m.label}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <span className="text-slate-500">{m.label}</span>
-                          <span
-                            className={`font-medium tabular-nums ${
-                              m.highlight === "pass"
-                                ? "text-emerald-700"
-                                : m.highlight === "fail"
-                                  ? "text-rose-700"
-                                  : m.highlight === "warn"
-                                    ? "text-amber-700"
-                                    : "text-slate-800"
-                            }`}
+                      {pillar.metrics.map((m) => {
+                        const labelText =
+                          m.label === "$250 price impact"
+                            ? `${formatFiatValue(250, currency, report.fiatRates)} price impact`
+                            : m.label;
+                        const valText =
+                          m.label === "Total pool liquidity"
+                            ? formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)
+                            : m.label === "Largest single sell"
+                              ? formatCompactFiat(
+                                  report.tradesSummary.largestSellUsd,
+                                  currency,
+                                  report.fiatRates
+                                )
+                              : m.value;
+                        return (
+                          <div
+                            key={m.label}
+                            className="flex items-center justify-between text-xs"
                           >
-                            {m.value}
-                          </span>
-                        </div>
-                      ))}
+                            <span className="text-slate-500">{labelText}</span>
+                            <span
+                              className={`font-medium tabular-nums ${
+                                m.highlight === "pass"
+                                  ? "text-emerald-700"
+                                  : m.highlight === "fail"
+                                    ? "text-rose-700"
+                                    : m.highlight === "warn"
+                                      ? "text-amber-700"
+                                      : "text-slate-800"
+                              }`}
+                            >
+                              {valText}
+                            </span>
+                          </div>
+                        );
+                      })}
                       <div className="pt-1 text-[10px] font-medium text-slate-400">
                         Source: {pillar.sourceLabel}
                       </div>

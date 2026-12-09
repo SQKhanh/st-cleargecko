@@ -31,6 +31,8 @@ body {
 }
 
 .driver-popover.cleargecko-tour-popover .driver-popover-title {
+  display: block;
+  padding-right: 36px;
   font-size: 15px;
   font-weight: 700;
   color: #0f172a;
@@ -90,6 +92,11 @@ body {
 }
 
 .driver-popover.cleargecko-tour-popover .driver-popover-close-btn {
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #94a3b8;
   width: 28px;
   height: 28px;

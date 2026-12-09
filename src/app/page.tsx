@@ -1,6 +1,6 @@
 import React from "react";
 import { headers } from "next/headers";
-import { GeckoShieldApp, type PresetItem } from "@/components/GeckoShieldApp";
+import { ClearGeckoApp, type PresetItem } from "@/components/ClearGeckoApp";
 import { fetchCgDiscovery } from "@/lib/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/lib/constants";
 import { buildTokenShieldReport } from "@/lib/shield-service";
@@ -84,7 +84,7 @@ export default async function HomePage({
   }
 
   return (
-    <GeckoShieldApp
+    <ClearGeckoApp
       initialReport={initialReport}
       initialTrending={initialTrending}
       initialNewPools={initialNewPools}

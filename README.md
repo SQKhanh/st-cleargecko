@@ -1,10 +1,12 @@
-# ClearGecko v5.0 — Know Before You Swap on Solana
+# ClearGecko v5.1 — Know Before You Swap on Solana
 
-> **Live Demo:** https://st-cleargecko.vercel.app  
-> **Built from scratch (December 2026)** for **Long Tail: Consumer Apps with CoinGecko Data**  
+> **Live App:** https://st-cleargecko.vercel.app  
+> **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
+> **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
+> **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
 > *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Hard Safety Gates Blocking Dead/Un-Exitables, Tokenized Stock US Market Session Notice, 30-Day Holder Momentum, Wallet Realized/Unrealized PnL & Liquidity Haircuts in Local Fiat, Pre-Sign Swap Tx Preview, and Guarded Solana Pay QR.*
 
-![ClearGecko v5.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v5.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
@@ -12,7 +14,7 @@
 
 Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*Alert Fatigue*) — yet still let fake lookalikes, un-sellable rugs, weekend tokenized-stock spread drift, or misdirected payment typos burn real funds.
 
-**ClearGecko v5.0** answers **"Is this safe to buy — and how much real cash do I hold back if I exit right now?"** in **under 2 seconds**:
+**ClearGecko** answers **"Is this safe to buy — and how much real cash do I hold back if I exit right now?"** in **under 2 seconds**:
 
 - **Wise-Style Pre-Swap Verdict + Hard Exit-Liquidity Gates:** Scores **0–100** (`SAFE TO SWAP` 75–100 · `PROCEED WITH CAUTION` 45–74 · `HIGH RUG RISK` 0–44) across 6 transparent pillars, while hard-capping un-exitable liquidity collapses (`<= 28/100`), extreme insider concentration (`top 10 > 90%`, `<= 30/100`), active freeze authorities (`<= 30/100`), honeypots (`<= 15/100`), and Unicode homoglyph ticker spoofs (`<= 20/100`).
 - **Tokenized Stock Market Session Intelligence (`NVDAx`, `TSLAx`, `SPYx`):** Recognizes regulated RWA Token-2022 assets without false red flags AND displays real-time **US Eastern Time (`NYSE / Nasdaq`)** regular, extended, or weekend-closed session status before swaps.
@@ -32,13 +34,13 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 ### 2. Wallet Paper Value vs Instant Cash-Out & Historical PnL (`My Wallet`)
 Switch across **3 live Solana wallet presets** — **Clean Retail Wallet** (`vines1vzr...`), **Rug Haircut Test** (`2bFsDxjv...`, exposing an `-83%+` exit liquidity trap), and **Trader Wallet ($5.0M PnL)** (`AW4jYyLF...`) — or connect Phantom/Solflare:
 - Syncs native SOL to live CoinGecko `/simple/price` spot so **True Jupiter Cash-Out never exceeds Paper Value**, separating live quote feed variance from real DEX liquidity haircuts.
-- Surfaces CoinGecko **Historical Realized & Unrealized DEX PnL** and Top Realized Movers formatted **100% consistently in selected fiat currency (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`)**, with inline scope notes and spoof-dust alerts.
+- Surfaces CoinGecko **Historical Realized & Unrealized DEX PnL**, Top Realized Movers, and per-holding liquidity/risk warnings formatted **100% consistently in selected fiat currency (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`)**, with inline historical scope explanation and spoof-dust detection.
 
 ![My Wallet Safety Digest in VND with Realized PnL and Liquidity Haircut](docs/screenshots/03-wallet-safety-digest.png)
 
 ### 3. Guarded Multi-Currency Solana Pay QR (`Pay With Any Token`)
 Price invoices in **7 local currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`) with custom notes and pay in `USDC`, `SOL`, `BONK`, `JUP`, `NVDAx`, or any custom mint:
-- **Zero Silent Redirects:** Refuses QR creation (`400`) on invalid destination wallet typos — never silently falling back to a default address.
+- **Zero Silent Redirects:** Validates Base58 recipient addresses on both client and server (`400`), refusing QR creation on invalid typos — never falling back silently to a default wallet.
 - **Hard Rug & Settlement Block:** Refuses QR emission (`safetyBlocked: true`) for un-settleable, frozen, spoofed, or `>90%`-concentrated tokens, showing a calm 3-step Stripe-style recovery box with 1-click switching to `USDC`, `SOL`, or `BONK`.
 
 ![Pay With Any Token Multi-Currency Solana Pay QR in VND and BONK](docs/screenshots/02-pay-with-any-token.png)
@@ -49,7 +51,7 @@ Price invoices in **7 local currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AU
 
 All CoinGecko Analyst API requests execute **exclusively on the server** (`src/lib/coingecko.ts`) using `COINGECKO_API_KEY` (`x-cg-pro-api-key` against `https://pro-api.coingecko.com/api/v3`), backed by a `30–300s` in-memory TTL cache with stale-on-error resilience (`src/lib/cache.ts`). **Zero API keys or upstream secrets are exposed to the client.**
 
-> **Attribution & Independent Scoring Notice:** [Data powered by CoinGecko API](https://www.coingecko.com/en/api) · [On-chain DEX data by GeckoTerminal](https://www.geckoterminal.com). CoinGecko provides live market, onchain token, holder, and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and safety gates are computed independently by ClearGecko.
+> **CoinGecko Attribution & Independence Notice:** Data provided by CoinGecko ([Data powered by CoinGecko API](https://www.coingecko.com/en/api) · [On-chain DEX data by GeckoTerminal](https://www.geckoterminal.com)). CoinGecko provides live market, onchain token, holder, and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and hard safety gates are computed independently by ClearGecko.
 
 | Feature | CoinGecko Analyst Endpoint Used | Purpose |
 |---|---|---|
@@ -73,22 +75,23 @@ All CoinGecko Analyst API requests execute **exclusively on the server** (`src/l
 
 1. **Solana Mainnet RPC (`src/lib/solana.ts`):**
    - `getAccountInfo` (`jsonParsed`) verifies onchain **`mintAuthority`**, **`freezeAuthority`**, supply, decimals, and **Token-2022 extensions** (`transferFeeConfig`, `permanentDelegate`, `transferHook`).
-   - `getBalance` + `getTokenAccountsByOwner` scans both standard SPL and Token-2022 accounts.
-2. **Jupiter Quote, Round-Trip Simulator & Swap Transaction API (`src/lib/jupiter.ts`):**
-   - Simulates `$50 / $250 / $1,000` impact AND executes live **Buy (`USDC → Token`) + Sell (`Token → USDC`) round-trip exit checks** via `https://lite-api.jup.ag/swap/v1/quote`.
+   - `getBalance` + `getTokenAccountsByOwner` scans both standard SPL (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`) and Token-2022 (`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`) accounts.
+2. **Jupiter Swap & Quote API v1 (`src/lib/jupiter.ts`):**
+   - Simulates `$50 / $250 / $1,000` slippage AND executes live **Buy (`USDC → Token`) + Sell (`Token → USDC`) round-trip exit checks** via `https://lite-api.jup.ag/swap/v1/quote`.
    - Values top wallet holdings via live sell quotes (`Token → USDC`) to calculate true **Instant Cash-Out** vs CoinGecko paper value.
    - Verifies USDC settlement liquidity for Solana Pay QR AND builds unsigned Solana `swapTransaction` payloads (`https://lite-api.jup.ag/swap/v1/swap`) with route, worst-case min receive, and network fee metadata.
 3. **Solana Actions & Blinks v2 (`src/app/actions.json/route.ts`, `src/app/api/actions/shield/[mint]/route.ts`):**
    - Serves `/actions.json` and `GET / POST / OPTIONS /api/actions/shield/[mint]` with CORS + `X-Action-Version: 2.1.3` + `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`.
    - Blocks `HIGH RUG RISK` swaps (`403`) unless explicitly overridden (`?confirmRisk=true`).
-4. **Solana Pay & Wallet Connect (`src/components/PayView.tsx`, `src/components/GeckoShieldApp.tsx`):**
-   - Generates guarded `solana:` Pay URIs & QRs after passing settlement & creator safety checks + Phantom/Solflare wallet integration.
+4. **Guarded Solana Pay & Wallet Connect (`src/components/PayView.tsx`, `src/components/ClearGeckoApp.tsx`):**
+   - Generates guarded `solana:` Pay URIs & QRs after passing settlement, typo, and creator safety checks + Phantom/Solflare wallet integration.
 
 ---
 
-## Security & Reliability Hardening (`v5.0`)
-- **HTTP Security Headers (`next.config.ts`):** Disables `X-Powered-By`, sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Frame-Options: DENY` on app pages while keeping `/actions.json` & `/api/actions/*` CORS-open.
-- **API Input Validation & Error Hygiene (`src/lib/security.ts`):** Validates Solana Base58 mints/wallets, strict currency/timeframe/amount allowlists, fixed-window rate limits, stale-cache fallback, and secret/URL scrubbing from error messages.
+## Security & Reliability Hardening
+
+- **HTTP Security Headers (`next.config.ts`):** Disables `X-Powered-By`, sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `X-Frame-Options: DENY` on app pages while keeping `/actions.json` & `/api/actions/*` CORS-open.
+- **API Input Validation & Error Hygiene (`src/lib/security.ts`):** Validates Solana Base58 mints/wallets, strict currency/timeframe/amount allowlists, fixed-window rate limits, stale-cache fallback, and URL/secret scrubbing from error messages.
 - **Fund Safety Guarantees:** Zero silent fallback on recipient typos (`400`), hard Solana Pay QR blocks on unsafe tokens, and explicit `$0.00` fee / read-only posture.
 
 ---
@@ -123,7 +126,7 @@ npm run dev
 
 ### 3. Run Automated Tests, Lint & Production Build
 ```bash
-# Unit tests (20 tests: LIBRA gates, equity sessions, VND compact/micro FX, error hygiene, Actions v2)
+# Unit tests (21 tests: LIBRA gates, equity sessions, VND alerts/micro FX, error hygiene, Actions v2)
 npm test
 
 # ESLint + TypeScript + Production build
@@ -159,9 +162,9 @@ src/
 │   ├── layout.tsx
 │   └── page.tsx                             # SSR-hydrated consumer dashboard
 ├── components/
+│   ├── ClearGeckoApp.tsx                    # Main ClearGecko nav, search, presets & router
 │   ├── ComparePanel.tsx                     # Side-by-side 2-token comparison view
 │   ├── ExplainTip.tsx                       # Floating UI Portal crypto glossary tooltips
-│   ├── GeckoShieldApp.tsx                   # Main ClearGecko nav, search, presets & router
 │   ├── HolderTrendCard.tsx                  # 30-day holder momentum SVG chart (honest scale)
 │   ├── OnboardingTour.tsx                   # Skippable 5-step driver.js spotlight tour
 │   ├── PayView.tsx                          # Guarded Solana Pay checkout with 3-step recovery

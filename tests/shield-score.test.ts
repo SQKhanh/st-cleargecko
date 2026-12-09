@@ -7,6 +7,7 @@ import {
   formatCompactFiat,
   formatCompactUsd,
   formatFiatValue,
+  formatHoldingRiskNote,
   formatSignedCompactFiat,
   type ShieldScoringInput,
 } from "@/lib/shield-score";
@@ -328,6 +329,38 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(formatSignedCompactFiat(5_036_306, "vnd", rates)).toBe("+125.91B ₫");
     expect(formatSignedCompactFiat(-3_510_461, "vnd", rates)).toBe("-87.76B ₫");
     expect(formatCompactFiat(1_000_000, "eur", rates)).toBe("€900.0K");
+    expect(formatCompactFiat(5.51, "vnd", rates)).toBe("137,750 ₫");
+  });
+
+  it("localizes wallet holding liquidity risk notes away from raw USD when currency changes", () => {
+    expect(
+      formatHoldingRiskNote(
+        { riskNote: "Thin pool liquidity ($40.69) and unlisted on CoinGecko.", reserveUsd: 40.69 },
+        "vnd",
+        rates
+      )
+    ).toBe("Thin pool liquidity (1.0M ₫) and unlisted on CoinGecko.");
+    expect(
+      formatHoldingRiskNote(
+        { riskNote: "Thin pool liquidity ($10) and unlisted on CoinGecko.", reserveUsd: 10 },
+        "vnd",
+        rates
+      )
+    ).toBe("Thin pool liquidity (250,000 ₫) and unlisted on CoinGecko.");
+    expect(
+      formatHoldingRiskNote(
+        { riskNote: "Moderate liquidity ($5.5K).", reserveUsd: 5500 },
+        "vnd",
+        rates
+      )
+    ).toBe("Moderate liquidity (137.5M ₫).");
+    expect(
+      formatHoldingRiskNote(
+        { riskNote: "Native Solana gas & settlement asset." },
+        "vnd",
+        rates
+      )
+    ).toBe("Native Solana gas & settlement asset.");
   });
 
   it("classifies NYSE/Nasdaq Regular, Extended, and Weekend sessions accurately", () => {

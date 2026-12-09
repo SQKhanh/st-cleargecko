@@ -21,7 +21,7 @@ import {
   NVDAX_MINT,
   WIF_MINT,
 } from "@/lib/constants";
-import { formatCompactUsd } from "@/lib/shield-score";
+import { formatCompactFiat } from "@/lib/shield-score";
 import { isValidSolanaAddress } from "@/lib/solana";
 import type {
   DiscoveryPoolItem,
@@ -43,7 +43,7 @@ export interface PresetItem {
   mint: string;
 }
 
-interface GeckoShieldAppProps {
+interface ClearGeckoAppProps {
   initialReport: TokenShieldReport | null;
   initialTrending: DiscoveryPoolItem[];
   initialNewPools: DiscoveryPoolItem[];
@@ -65,7 +65,7 @@ const FALLBACK_PRESETS: PresetItem[] = [
   { id: "new_pool", label: "New Pool", tag: "Rug Test", mint: WIF_MINT },
 ];
 
-export function GeckoShieldApp({
+export function ClearGeckoApp({
   initialReport,
   initialTrending,
   initialNewPools,
@@ -74,7 +74,7 @@ export function GeckoShieldApp({
   initialPresets,
   initialOrigin = "",
   initialMint,
-}: GeckoShieldAppProps) {
+}: ClearGeckoAppProps) {
   const [mode, setMode] = useState<AppMode>("shield");
   const [currency, setCurrency] = useState<FiatCurrency>("usd");
   const [report, setReport] = useState<TokenShieldReport | null>(initialReport);
@@ -218,7 +218,11 @@ export function GeckoShieldApp({
     e.preventDefault();
     const trimmed = query.trim();
     setDropdownOpen(false);
-    if (!trimmed) return;
+    setErrorMsg(null);
+    if (!trimmed) {
+      setErrorMsg("Enter a Solana token ticker or paste a 32–44 character mint address.");
+      return;
+    }
     if (isValidSolanaAddress(trimmed)) {
       await loadTokenReport(trimmed);
       return;
@@ -230,12 +234,23 @@ export function GeckoShieldApp({
     setSearching(true);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-      const json = (await res.json()) as { results?: SearchResultItem[] };
+      const json = (await res.json()) as {
+        results?: SearchResultItem[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMsg(json.error || `Search failed for "${trimmed}".`);
+        return;
+      }
       if (json.results && json.results.length > 0) {
         await loadTokenReport(json.results[0].mint);
       } else {
-        setErrorMsg(`No Solana token found matching "${trimmed}". Try pasting its mint address.`);
+        setErrorMsg(
+          `No Solana token found matching "${trimmed}". Check the ticker spelling or paste a valid 32–44 character Solana mint address.`
+        );
       }
+    } catch {
+      setErrorMsg("Unable to reach search service right now. Please try again.");
     } finally {
       setSearching(false);
     }
@@ -463,7 +478,11 @@ export function GeckoShieldApp({
                     <input
                       type="text"
                       value={query}
-                      onChange={(e) => setQuery(e.target.value)}
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                        setSearchResults([]);
+                        setErrorMsg(null);
+                      }}
                       onFocus={() => {
                         if (searchResults.length > 0) setDropdownOpen(true);
                       }}
@@ -476,6 +495,7 @@ export function GeckoShieldApp({
                         onClick={() => {
                           setQuery("");
                           setSearchResults([]);
+                          setErrorMsg(null);
                           setDropdownOpen(false);
                         }}
                         className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
@@ -535,7 +555,19 @@ export function GeckoShieldApp({
                         <div className="shrink-0 text-right text-xs tabular-nums">
                           <div className="font-semibold text-slate-900">
                             {item.reserveUsd > 0
-                              ? `Liq ${formatCompactUsd(item.reserveUsd)}`
+                              ? `Liq ${formatCompactFiat(
+                                  item.reserveUsd,
+                                  currency,
+                                  report?.fiatRates ?? {
+                                    usd: 1,
+                                    vnd: 25950,
+                                    eur: 0.92,
+                                    gbp: 0.77,
+                                    cad: 1.43,
+                                    aud: 1.52,
+                                    php: 64.2,
+                                  }
+                                )}`
                               : "Direct Mint"}
                           </div>
                           <div className="text-[10px] text-slate-500">{item.dex}</div>
@@ -544,7 +576,37 @@ export function GeckoShieldApp({
                     ))}
                   </div>
                 )}
+
+                {dropdownOpen &&
+                  !searching &&
+                  searchResults.length === 0 &&
+                  query.trim().length >= 2 &&
+                  !errorMsg && (
+                    <div className="absolute right-0 left-0 z-20 mt-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-xl">
+                      No matching Solana token found for &ldquo;{query.trim()}&rdquo; on CoinGecko — verify the ticker or paste a 32–44 char Solana mint.
+                    </div>
+                  )}
               </div>
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{errorMsg}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss search error"
+                    onClick={() => setErrorMsg(null)}
+                    className="rounded-full p-1 text-rose-600 hover:bg-rose-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Instant 1-Click Demo Presets (Memes, DeFi, Tokenized Stocks, Live Trending & Rug Test) */}
               <div className="mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -581,13 +643,6 @@ export function GeckoShieldApp({
                   );
                 })}
               </div>
-
-              {errorMsg && (
-                <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
             </section>
 
             {/* Report Content */}
@@ -627,6 +682,7 @@ export function GeckoShieldApp({
             onCurrencyChange={setCurrency}
             connectedWallet={connectedWallet}
             initialPayMint={payTokenMint}
+            onPayMintChange={setPayTokenMint}
           />
         )}
 
@@ -674,7 +730,7 @@ export function GeckoShieldApp({
             </Link>
           </div>
           <div className="text-[11px] text-slate-400">
-            ClearGecko v5.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+            ClearGecko v5.1 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
           </div>
         </div>
       </footer>

@@ -230,6 +230,7 @@ export interface WalletHoldingRisk {
   balanceUi: number;
   priceUsd: number;
   valueUsd: number;
+  reserveUsd?: number;
   cashOutUsd: number | null;
   exitImpactPct: number | null;
   quoteFeedDeltaUsd: number;

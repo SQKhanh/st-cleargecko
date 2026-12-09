@@ -49,6 +49,7 @@ interface PayViewProps {
   onCurrencyChange: (c: FiatCurrency) => void;
   connectedWallet: string | null;
   initialPayMint?: string;
+  onPayMintChange?: (mint: string) => void;
 }
 
 export function PayView({
@@ -56,6 +57,7 @@ export function PayView({
   onCurrencyChange,
   connectedWallet,
   initialPayMint,
+  onPayMintChange,
 }: PayViewProps) {
   const [fiatAmount, setFiatAmount] = useState<string>(() =>
     currency === "vnd" ? "500000" : currency === "php" ? "1500" : "25"
@@ -78,6 +80,14 @@ export function PayView({
     )
   );
   const latestQuoteReqRef = useRef<number>(0);
+
+  const updatePayTokenMint = useCallback(
+    (nextMint: string) => {
+      setPayTokenMint(nextMint);
+      onPayMintChange?.(nextMint);
+    },
+    [onPayMintChange]
+  );
 
   const handleSelectCurrency = (next: FiatCurrency) => {
     const defaults = new Set(["25", "500000", "1500"]);
@@ -258,14 +268,16 @@ export function PayView({
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
                 2. Customer Payment Token
               </label>
-              <button
-                type="button"
-                onClick={() => setShowCustomMint((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
-              >
-                {showCustomMint ? "Hide custom mint" : "Or paste another mint ▾"}
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setShowCustomMint((v) => !v)}
+                  className="inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  {showCustomMint ? "Hide custom mint" : "Or paste another mint ▾"}
+                </button>
                 <ExplainTip term="mint_address" />
-              </button>
+              </div>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {PAY_TOKEN_OPTIONS.map((opt) => {
@@ -274,7 +286,7 @@ export function PayView({
                   <button
                     key={opt.mint}
                     type="button"
-                    onClick={() => setPayTokenMint(opt.mint)}
+                    onClick={() => updatePayTokenMint(opt.mint)}
                     className={`rounded-xl border px-3 py-2.5 text-left transition ${
                       active
                         ? "border-slate-900 bg-slate-900 text-white shadow-xs"
@@ -299,7 +311,7 @@ export function PayView({
                   type="text"
                   aria-label="Custom SPL Token Mint Address"
                   value={payTokenMint}
-                  onChange={(e) => setPayTokenMint(e.target.value)}
+                  onChange={(e) => updatePayTokenMint(e.target.value)}
                   placeholder="Paste any Solana SPL token mint address..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
                 />
@@ -442,21 +454,21 @@ export function PayView({
                     <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setPayTokenMint(USDC_MINT)}
+                        onClick={() => updatePayTokenMint(USDC_MINT)}
                         className="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                       >
                         Switch to USDC
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPayTokenMint(SOL_MINT)}
+                        onClick={() => updatePayTokenMint(SOL_MINT)}
                         className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
                       >
                         Switch to SOL
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPayTokenMint(BONK_MINT)}
+                        onClick={() => updatePayTokenMint(BONK_MINT)}
                         className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
                       >
                         Switch to BONK
@@ -510,26 +522,27 @@ export function PayView({
                 <button
                   type="button"
                   onClick={() => void copyUri()}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                   {copiedUri ? (
                     <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       Copied URI
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Solana Pay URI
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">Copy Pay URI</span>
+                      <span className="hidden sm:inline">Copy Solana Pay URI</span>
                     </>
                   )}
                 </button>
 
                 <a
                   href={quote.solanaPayUri}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:px-4"
                 >
-                  Open Wallet <ExternalLink className="h-3.5 w-3.5" />
+                  Open Wallet <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                 </a>
               </div>
             </div>

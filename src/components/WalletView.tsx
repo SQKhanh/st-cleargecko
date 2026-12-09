@@ -21,6 +21,7 @@ import {
 import {
   formatCompactFiat,
   formatFiatValue,
+  formatHoldingRiskNote,
   formatSignedCompactFiat,
 } from "@/lib/shield-score";
 import type { FiatCurrency, WalletSafetyReport } from "@/lib/types";
@@ -668,7 +669,7 @@ export function WalletView({
                         </span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-slate-500">
-                        {h.riskNote}
+                        {formatHoldingRiskNote(h, currency, report.fiatRates)}
                       </p>
                     </div>
                   </div>
@@ -689,7 +690,7 @@ export function WalletView({
                           }`}
                         >
                           {!h.sellable
-                            ? "Illiquid ($0 exit)"
+                            ? `Illiquid (${formatFiatValue(0, currency, report.fiatRates)} exit)`
                             : `Cash-out: ${formatFiatValue(
                                 h.cashOutUsd,
                                 currency,

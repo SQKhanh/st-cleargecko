@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { formatCompactUsd, formatFiatValue } from "@/lib/shield-score";
+import { formatCompactFiat, formatFiatValue } from "@/lib/shield-score";
 import type { FiatCurrency, OhlcvCandle } from "@/lib/types";
 
 interface PriceChartProps {
@@ -170,7 +170,7 @@ export function PriceChart({
               {formatFiatValue(activePt.candle.close, currency, fiatRates)}
             </span>
             <span className="ml-2 text-slate-400">
-              Vol: {formatCompactUsd(activePt.candle.volume)}
+              Vol: {formatCompactFiat(activePt.candle.volume, currency, fiatRates)}
             </span>
           </p>
         </div>
