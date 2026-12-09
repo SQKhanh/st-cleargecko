@@ -1,5 +1,7 @@
 export {
+  resolveAuthorityDisplay,
   scoreCreatorControl,
+  type AuthorityDisplayLabels,
   type ShieldScoringInput,
   type CreatorEvalContext,
 } from "./creator-pillar";

@@ -75,6 +75,51 @@ export interface CreatorEvalContext {
   pillar: ShieldPillar;
 }
 
+export interface AuthorityDisplayLabels {
+  mintLabel: string;
+  freezeLabel: string;
+  mintHighlight: PillarStatus;
+  freezeHighlight: PillarStatus;
+  mintShort: string;
+  freezeShort: string;
+}
+
+/**
+ * Canonical authority labeler shared by Web Shield UI and Solana Actions/Blinks (INV-13).
+ * Regulated issuers (Circle USDC, Backed xStocks) show honest ACTIVE status without rug penalty.
+ */
+export function resolveAuthorityDisplay(params: {
+  mintAuthorityPresent: boolean;
+  freezeAuthorityPresent: boolean;
+  isPaused?: boolean;
+  regulatedAsset: RegulatedAssetMetadata | null;
+}): AuthorityDisplayLabels {
+  const { mintAuthorityPresent, freezeAuthorityPresent, isPaused, regulatedAsset } = params;
+  if (regulatedAsset) {
+    return {
+      mintLabel: mintAuthorityPresent
+        ? `ACTIVE — Regulated Issuer (${regulatedAsset.issuer})`
+        : "No (Revoked)",
+      freezeLabel: freezeAuthorityPresent
+        ? `ACTIVE — Regulated Issuer (${regulatedAsset.issuer})`
+        : "No (Revoked)",
+      mintHighlight: mintAuthorityPresent ? "warn" : "pass",
+      freezeHighlight: freezeAuthorityPresent ? "warn" : "pass",
+      mintShort: mintAuthorityPresent ? `ACTIVE (${regulatedAsset.issuer})` : "Revoked",
+      freezeShort: freezeAuthorityPresent ? `ACTIVE (${regulatedAsset.issuer})` : "Revoked",
+    };
+  }
+  const freezeOrPaused = freezeAuthorityPresent || Boolean(isPaused);
+  return {
+    mintLabel: mintAuthorityPresent ? "Yes (Active)" : "No (Revoked)",
+    freezeLabel: freezeOrPaused ? "Yes (Active)" : "No (Revoked)",
+    mintHighlight: mintAuthorityPresent ? "fail" : "pass",
+    freezeHighlight: freezeOrPaused ? "fail" : "pass",
+    mintShort: mintAuthorityPresent ? "ACTIVE" : "Revoked",
+    freezeShort: freezeAuthorityPresent ? "ACTIVE" : "Revoked",
+  };
+}
+
 export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalContext {
   // INV-03: Cryptographic mint allowlist ONLY — never grant authority immunity from metadata categories.
   const regulatedAsset = getRegulatedAssetByMint(input.mint);
@@ -175,6 +220,13 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
                   ? `Transfer Fee (${(feeBps / 100).toFixed(1)}%)`
                   : "Clean";
 
+  const authLabels = resolveAuthorityDisplay({
+    mintAuthorityPresent: rawMintActive,
+    freezeAuthorityPresent: rawFreezeActive,
+    isPaused,
+    regulatedAsset,
+  });
+
   return {
     regulatedAsset,
     isRegulatedEntity,
@@ -198,8 +250,8 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
       status,
       sourceLabel: input.rpcVerified ? "Solana Mainnet RPC" : "CoinGecko Security",
       metrics: [
-        { label: "Can print more tokens?", value: mintActive ? "Yes (Active)" : "No (Revoked)", highlight: mintActive ? "fail" : "pass" },
-        { label: "Can freeze buyer wallets?", value: freezeActive || isPaused ? "Yes (Active)" : "No (Revoked)", highlight: freezeActive || isPaused ? "fail" : "pass" },
+        { label: "Can print more tokens?", value: authLabels.mintLabel, highlight: authLabels.mintHighlight },
+        { label: "Can freeze buyer wallets?", value: authLabels.freezeLabel, highlight: authLabels.freezeHighlight },
         { label: "Extensions & Fees", value: extLabel, highlight: severeExtension ? "fail" : warnExtension ? "warn" : "pass" },
       ],
     },

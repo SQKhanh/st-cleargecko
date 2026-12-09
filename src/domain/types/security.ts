@@ -46,3 +46,10 @@ export interface MevSlippageGuide {
   sandwichWarning: boolean;
   summary: string;
 }
+
+export interface HardCapApplied {
+  code: string;
+  rawScore: number;
+  maxScore: number;
+  reason: string;
+}

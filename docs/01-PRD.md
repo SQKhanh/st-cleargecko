@@ -1,8 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v8.0 Spec-Driven Architecture Freeze`  
-> **Baseline Deployed & Audited:** `ClearGecko v7.0` (`de3bca4` on `SQKhanh/st-cleargecko`, `119` modular files `<= 300` LOC, `36/36` unit tests, `27/27` live API checks, Playwright Desktop/Mobile `0 CRITICAL / 0 HIGH / 0 MEDIUM`).  
-> **Code Freeze Notice:** This specification guides `v8.0` approval before modifying `src/` or `tests/`. Zero feature creep outside JTBD boundaries.
+> **Document Status:** `ClearGecko v9.0 Spec-Driven Post-Hearing Remediation & Final Release`  
+> **Prior Audited Release:** `ClearGecko v8.1` (`7efe9f8` on `SQKhanh/st-cleargecko`) passed live browser Dark/Light inspection; Round #1 Independent 3-Judge Black-Box Audit (`62/100 CONDITIONAL RE-HEARING`) uncovered 4 BLOCKER + 5 MAJOR + 5 MINOR data/UX parity gaps resolved in `v9.0`.
 
 ---
 

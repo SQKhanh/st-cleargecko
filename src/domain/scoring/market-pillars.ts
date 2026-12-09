@@ -94,10 +94,17 @@ export function scoreWhaleConcentration(input: ShieldScoringInput): ShieldPillar
   };
 }
 
-export function scoreTradePressure(input: ShieldScoringInput): ShieldPillar {
+export function scoreTradePressure(
+  input: ShieldScoringInput,
+  isRegulatedEntity = false
+): ShieldPillar {
   let score = 4;
   let status: PillarStatus = "warn";
-  if (input.trades.sampleCount >= 20) {
+  if (isRegulatedEntity && input.trades.sampleCount >= 20) {
+    // Regulated settlement assets (USDC, NVDAx) naturally exhibit two-sided FX flow; never penalize spend flow as rug dump.
+    score = 10;
+    status = "pass";
+  } else if (input.trades.sampleCount >= 20) {
     if (input.trades.buyRatioPct >= 45 && input.trades.buyVolumeUsd >= input.trades.sellVolumeUsd * 0.65) {
       score = 10;
       status = "pass";
@@ -111,13 +118,16 @@ export function scoreTradePressure(input: ShieldScoringInput): ShieldPillar {
     score = 2;
     status = "fail";
   }
+  const plainSummary =
+    isRegulatedEntity && input.trades.sampleCount > 0
+      ? `Balanced institutional liquidity flow across ${input.trades.sampleCount} DEX swaps (${input.trades.buyRatioPct}% buys · ${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
+      : input.trades.sampleCount > 0
+        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trades were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
+        : "No recent swap trades detected on Solana DEX pools.";
   return {
     id: "trade_pressure",
     title: "Buy vs Sell Activity",
-    plainSummary:
-      input.trades.sampleCount > 0
-        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trades were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
-        : "No recent swap trades detected on Solana DEX pools.",
+    plainSummary,
     score,
     maxScore: 10,
     status,

@@ -52,6 +52,8 @@ export interface PoolSummary {
   address: string;
   name: string;
   dex: string;
+  baseTokenAddress?: string | null;
+  quoteTokenAddress?: string | null;
   reserveUsd: number;
   volume24hUsd: number;
   priceChange24hPct: number | null;
@@ -105,12 +107,14 @@ export interface ProvenanceItem {
 }
 
 import type {
+  HardCapApplied,
   MevSlippageGuide,
   OnchainSecurityState,
 } from "./security";
 
 export type {
   DecodedTxIntent,
+  HardCapApplied,
   MevSlippageGuide,
   OnchainSecurityState,
   SimulatePreFlightResult,
@@ -190,6 +194,13 @@ export interface TokenShieldReport {
   equitySession: EquitySessionNotice | null;
   lpLockedPct?: number | null;
   mevSlippageGuide?: MevSlippageGuide | null;
+  rawScore?: number;
+  hardCapApplied?: HardCapApplied | null;
+  priceDivergenceWarning?: string | null;
+  priceDivergencePct?: number | null;
+  effectiveDexPriceUsd?: number | null;
+  primaryPoolAddress?: string | null;
+  primaryPoolIsQuote?: boolean;
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
   cacheHit: boolean;

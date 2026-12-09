@@ -1,3 +1,5 @@
+import { getRegulatedAssetByMint } from "@/domain/constants";
+import { resolveAuthorityDisplay } from "@/domain/scoring/token-pillars";
 import { formatAgeHours, formatCompactUsd } from "./shield-score";
 import type { TokenShieldReport } from "./types";
 
@@ -47,8 +49,14 @@ export function buildShieldActionGetPayload(
       ? report.imageUrl
       : `${safeOrigin}/shield-badge.svg`;
 
-  const mintStatus = report.onchain.mintAuthority ? "ACTIVE" : "Revoked";
-  const freezeStatus = report.onchain.freezeAuthority ? "ACTIVE" : "Revoked";
+  const authDisplay = resolveAuthorityDisplay({
+    mintAuthorityPresent: Boolean(report.onchain.mintAuthority),
+    freezeAuthorityPresent: Boolean(report.onchain.freezeAuthority),
+    isPaused: report.onchain.isPaused,
+    regulatedAsset: getRegulatedAssetByMint(report.mint),
+  });
+  const mintStatus = authDisplay.mintShort;
+  const freezeStatus = authDisplay.freezeShort;
   const oldestAge = report.topPools.reduce<number | null>(
     (acc, p) => (p.ageHours !== null ? Math.max(acc ?? 0, p.ageHours) : acc),
     null

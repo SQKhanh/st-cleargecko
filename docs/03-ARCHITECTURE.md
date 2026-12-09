@@ -1,7 +1,13 @@
 # Architecture Constitution, Invariants & Refactor Blueprint (`03-ARCHITECTURE.md`)
 
-> **Document Status:** `ClearGecko v8.0 Target Clean Architecture`  
-> **Implemented `v7.0` Baseline (`de3bca4`):** `119` files, `0` ESLint `max-lines` (> 300) violations across `src/**/*.{ts,tsx}`, `0` `dependency-cruiser` violations (`393` dependencies cruised), `36/36` Vitest unit tests, `27/27` live API checks.
+> **Document Status:** `ClearGecko v9.0 Single-Source-of-Truth Clean Architecture`  
+> **Baseline (`7efe9f8`):** `126` modules `<= 300` LOC, `0` `depcruise` violations, `42/42` Vitest tests.
+
+### `ClearGecko v9.0` Additional Formal Invariants (`INV-13` .. `INV-16`)
+- **`INV-13` (Single Source of Truth Across Shield, Blink, Pay & OHLCV):** Web Shield (`/api/shield/[mint]`), Solana Actions/Blinks (`/api/actions/shield/[mint]`), and Solana Pay (`/api/pay/quote`) MUST read from `buildTokenShieldReport` / canonical authority labelers so score, active Mint/Freeze status (`ACTIVE — Regulated Issuer (...)` for Circle USDC & Backed NVDAx), liquidity, and volume NEVER contradict. CoinGecko/GeckoTerminal OHLCV fetches MUST resolve `token=quote` when the target mint is the pool's quote token and reject/invert candles diverging `> 5x` from live spot (`EPjF...` USDC must graph `~$1.00`, never `$282.11`).
+- **`INV-14` (Unified High-Risk Pay Block & Price Divergence Transparency):** `/api/pay/quote` MUST block QR creation whenever `shieldScore < 45`, `verdict === "HIGH_RUG_RISK"`, or `effectiveLiquidityUsd < 5,000` (locking both `LIBRA` and `REVBTC`), and `TokenShieldReport` MUST compute & display explicit `rawScore -> hardCapApplied` reasoning alongside any `> 25%` CoinGecko vs live DEX price divergence warning.
+- **`INV-15` (New-Launch Pool Age Safety Cap):** Unregulated tokens whose oldest liquidity pool is `< 24h` old (`TWO` 7h Pump.fun pool) MUST be capped at `<= 64/100` (`PROCEED WITH CAUTION`), and `< 72h` old at `<= 72/100` — never `SAFE TO SWAP`.
+- **`INV-16` (Attribution Lockups, Responsive Mobile & Endpoint Parity):** Official CoinGecko API & GeckoTerminal SVG combination marks (Light & Dark variants) link cleanly to `coingecko.com/en/api` and `geckoterminal.com`; `30-Day Holder Momentum` computes true `peakDate`; Watchlist auto-syncs live score on scan; `PayInvoiceCard` distinguishes `"Invalid Payment Amount"` from `"Invoice Paused for Address Safety"`; and `/.well-known/actions.json` mirrors `/actions.json` (`HTTP 200` + CORS).
 
 ---
 

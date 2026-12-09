@@ -1,7 +1,7 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v8.0 Spec-Driven UX Constitution`  
-> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode (daytime POS/desktop) or Obsidian Dark Mode (night ergonomics) on `390×844` Mobile with zero Alert Fatigue.*
+> **Document Status:** `ClearGecko v9.0 Spec-Driven UX Constitution`  
+> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode (daytime POS/desktop) or Obsidian Dark Mode (night ergonomics) on `390×844` Mobile with zero Alert Fatigue and `>= 44px` touch ergonomics.*
 
 ---
 
@@ -74,4 +74,4 @@ All surfaces, text layers, charts, modals, tooltips, and banners MUST bind to se
 - **MEV Safe-Slippage Guidance Copy:** Show recommended `maxSlippageBps` (`e.g., 0.5% Safe Slippage · Protected vs MEV Sandwich Bots`) directly inside `SwapPreviewModal` above `Verified Solana Transaction Built` — warning cleanly (`> 3%`: `"Volatile thin pool — tight slippage recommended to block sandwich bots"`).
 - **Address Poisoning Lookalike Banner (`PayView`):** If entered recipient shares prefix (`>= 3` chars) AND suffix (`>= 3` chars) with connected wallet / saved preset while differing in the middle:
   - Highlight exact middle substring distinctly (`text-amber-600 dark:text-amber-400 font-bold underline`), render `[data-testid="poisoning-warning"]`, and ask for explicit visual confirmation of the middle digits!
-- **Mobile `390×844` Budget:** Adding `ThemeToggle` icon (`~32px` wide) to `AppHeader` utility bar keeps mobile `<header>` height strictly **`<= 100px`** (`93–98px` target) and `0` horizontal overflow across Light and Dark sweeps.
+- **Mobile `390×844` Budget & WCAG Touch Targets (`v9.0`):** Adding `>= 44px` minimum interactive tap targets on Mobile header controls (`ThemeToggle`, `Guide`, `Currency`, `Connect Wallet`, and primary `nav` tabs) maintains crisp mobile usability while keeping mobile `<header>` height strictly **`<= 120px`** and `0` horizontal overflow across Light and Dark sweeps. Also enforces `bg-amber-50/70` & full Dark semantic palette (`>= 7:1` contrast on `/methodology`) and clean 2-row Mobile Market Radar cards (zero `"T.. pu..."` or `"Liq $6..."` truncation).

@@ -1,5 +1,5 @@
 import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "../constants";
-import type { FiatCurrency } from "../types";
+import type { FiatCurrency, RiskVerdict } from "../types";
 
 export function computePayTokenQuantity(params: {
   fiatAmount: number;
@@ -34,6 +34,11 @@ export interface PaySafetyGateInput {
   liquidityMessage: string;
   extremeConcentration: boolean;
   concentrationPct: number;
+  shieldScore?: number | null;
+  shieldVerdict?: RiskVerdict;
+  effectiveLiquidityUsd?: number;
+  hardCapReason?: string | null;
+  priceDivergenceWarning?: string | null;
 }
 
 export interface PaySafetyGateVerdict {
@@ -111,7 +116,29 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
       blockedHeadline: `Blocked ${sym}: Active Mint Authority can dilute settlement.`,
       blockedGuidance:
         "An unregulated creator can mint unlimited tokens at settlement time. Switch to USDC, SOL, or BONK to settle safely.",
-      trustScore: 40,
+      trustScore: input.shieldScore ?? 40,
+    };
+  }
+  if (
+    !isRegulated &&
+    (input.shieldVerdict === "HIGH_RUG_RISK" ||
+      (input.shieldScore !== null && input.shieldScore !== undefined && input.shieldScore < 45))
+  ) {
+    const scoreText = input.shieldScore !== null && input.shieldScore !== undefined ? `${input.shieldScore}/100` : "<45/100";
+    const reasonText = input.hardCapReason ? ` (${input.hardCapReason})` : "";
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: HIGH RUG RISK (${scoreText}).`,
+      blockedGuidance: `ClearGecko Shield blocked checkout settlement because ${sym} scored ${scoreText} HIGH RUG RISK${reasonText}. Switch payment token to USDC, SOL, or BONK to protect both buyer and merchant.`,
+      trustScore: input.shieldScore ?? 35,
+    };
+  }
+  if (!isRegulated && input.effectiveLiquidityUsd !== undefined && input.effectiveLiquidityUsd < 5_000) {
+    return {
+      safetyBlocked: true,
+      blockedHeadline: `Blocked ${sym}: Pool liquidity below $5,000 safety floor.`,
+      blockedGuidance: `Pool depth is too thin to settle reliably without exit failure. No QR was generated — switch to USDC, SOL, or BONK.`,
+      trustScore: input.shieldScore ?? 35,
     };
   }
   if (!input.liquiditySufficient) {
@@ -119,7 +146,7 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
       safetyBlocked: true,
       blockedHeadline: `Blocked ${sym}: Un-settleable liquidity or extreme slippage.`,
       blockedGuidance: `${input.liquidityMessage} Your funds stay untouched — switch payment token to USDC, SOL, or BONK to protect settlement.`,
-      trustScore: 25,
+      trustScore: input.shieldScore ?? 25,
     };
   }
   if (input.extremeConcentration) {
@@ -128,7 +155,7 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
       blockedHeadline: `Blocked ${sym}: Extreme insider concentration (${input.concentrationPct.toFixed(1)}% held by top wallets).`,
       blockedGuidance:
         "One whale sell can wipe out merchant proceeds before settlement. No QR was generated — use USDC, SOL, or BONK.",
-      trustScore: 30,
+      trustScore: input.shieldScore ?? 30,
     };
   }
 
@@ -136,7 +163,9 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
     safetyBlocked: false,
     blockedHeadline: null,
     blockedGuidance: null,
-    trustScore: input.payTokenMint === SOL_MINT || input.payTokenMint === USDC_MINT ? 98 : null,
+    trustScore:
+      input.shieldScore ??
+      (input.payTokenMint === SOL_MINT || input.payTokenMint === USDC_MINT ? 98 : null),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { RiskVerdict, ShieldPillar } from "../types";
+import type { HardCapApplied, RiskVerdict, ShieldPillar } from "../types";
 import { detectSpoofSymbol } from "./spoof-quarantine";
 import {
   scoreCreatorControl,
@@ -12,6 +12,8 @@ import {
 
 export interface ShieldScoreOutput {
   score: number;
+  rawScore: number;
+  hardCapApplied: HardCapApplied | null;
   verdict: RiskVerdict;
   verdictLabel: string;
   verdictColor: "emerald" | "amber" | "rose";
@@ -34,7 +36,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   const creatorEval = scoreCreatorControl(input);
   const liqPillar = scoreLiquidityDepth(input);
   const whalePillar = scoreWhaleConcentration(input);
-  const tradePillar = scoreTradePressure(input);
+  const tradePillar = scoreTradePressure(input, creatorEval.isRegulatedEntity);
   const slipEval = scoreSwapSlippage(input, creatorEval.isRegulatedEntity);
   const idPillar = scoreIdentityTrust(input);
 
@@ -47,7 +49,10 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     idPillar,
   ];
 
-  let totalScore = pillars.reduce((acc, p) => acc + p.score, 0);
+  const rawScore = Math.max(
+    0,
+    Math.min(100, Math.round(pillars.reduce((acc, p) => acc + p.score, 0)))
+  );
 
   const extremeConcentration =
     !creatorEval.isRegulatedEntity &&
@@ -58,33 +63,113 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     !creatorEval.isRegulatedEntity &&
     (slipEval.severeExitLoss || (slipEval.tier250 !== undefined && !slipEval.tier250.available));
 
-  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04, INV-11)
-  if (spoofWarning) totalScore = Math.min(totalScore, 20);
-  if (input.isHoneypot === "yes") totalScore = Math.min(totalScore, 15);
-  if (creatorEval.isPaused) totalScore = Math.min(totalScore, 20);
-  if (creatorEval.isNonTransferable) totalScore = Math.min(totalScore, 25);
-  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 2000) {
-    totalScore = Math.min(totalScore, 25);
-  }
-  if (unexitableOrNoRoute) totalScore = Math.min(totalScore, 28);
-  if (extremeConcentration || creatorEval.hasDefaultFrozen || creatorEval.freezeActive) {
-    totalScore = Math.min(totalScore, 30);
-  }
-  if (
-    !creatorEval.isRegulatedEntity &&
-    (input.hasPermanentDelegate || creatorEval.hasTransferHook)
-  ) {
-    totalScore = Math.min(totalScore, 35);
-  }
-  if (input.totalReserveUsd < 5_000) totalScore = Math.min(totalScore, 35);
-  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 500) {
-    totalScore = Math.min(totalScore, 45);
-  }
-  if (creatorEval.hasPauseAuthority) totalScore = Math.min(totalScore, 50);
-  if (creatorEval.mintActive) totalScore = Math.min(totalScore, 55);
-  if (creatorEval.hasUiScalingRisk) totalScore = Math.min(totalScore, 72);
+  const oldestAgeHours = input.pools.reduce<number | null>(
+    (acc, p) => (p.ageHours === null ? acc : acc === null ? p.ageHours : Math.max(acc, p.ageHours)),
+    null
+  );
 
-  totalScore = Math.max(0, Math.min(100, Math.round(totalScore)));
+  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04, INV-11, INV-14, INV-15)
+  const triggeredCaps: { maxScore: number; code: string; reason: string }[] = [];
+  if (spoofWarning) {
+    triggeredCaps.push({ maxScore: 20, code: "LOOKALIKE_SPOOF", reason: "Ticker mimics a protected token" });
+  }
+  if (input.isHoneypot === "yes") {
+    triggeredCaps.push({ maxScore: 15, code: "HONEYPOT", reason: "Confirmed honeypot safety flag" });
+  }
+  if (creatorEval.isPaused) {
+    triggeredCaps.push({ maxScore: 20, code: "PAUSED_MINT", reason: "Token-2022 globally paused transfers" });
+  }
+  if (creatorEval.isNonTransferable) {
+    triggeredCaps.push({ maxScore: 25, code: "NON_TRANSFERABLE", reason: "Token-2022 non-transferable restriction" });
+  }
+  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 2000) {
+    triggeredCaps.push({ maxScore: 25, code: "EXTREME_FEE_20PCT", reason: "Token-2022 transfer tax >= 20%" });
+  }
+  if (unexitableOrNoRoute) {
+    triggeredCaps.push({ maxScore: 28, code: "NO_EXIT_ROUTE", reason: "No clean $250 exit route or >25% round-trip slippage collapse" });
+  }
+  if (extremeConcentration || creatorEval.hasDefaultFrozen || creatorEval.freezeActive) {
+    triggeredCaps.push({
+      maxScore: 30,
+      code: creatorEval.freezeActive ? "FREEZE_AUTHORITY" : "INSIDER_OR_FROZEN",
+      reason: creatorEval.freezeActive
+        ? "Creator retains Freeze Authority"
+        : creatorEval.hasDefaultFrozen
+          ? "Token-2022 DefaultAccountState freezes accounts"
+          : "Extreme insider holder concentration (>90% Top 10 or >60% Top 1)",
+    });
+  }
+  if (!creatorEval.isRegulatedEntity && (input.hasPermanentDelegate || creatorEval.hasTransferHook)) {
+    triggeredCaps.push({
+      maxScore: 35,
+      code: "UNREGULATED_HOOK_OR_DELEGATE",
+      reason: "Unregulated Token-2022 Permanent Delegate or Transfer Hook",
+    });
+  }
+  if (input.totalReserveUsd < 5_000) {
+    triggeredCaps.push({
+      maxScore: 35,
+      code: "LOW_LIQUIDITY_LT_5K",
+      reason: "Effective Liquidity < $5,000 safety floor",
+    });
+  }
+  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 500) {
+    triggeredCaps.push({
+      maxScore: 45,
+      code: "HIGH_TRANSFER_FEE",
+      reason: "Token-2022 transfer fee >= 5%",
+    });
+  }
+  if (creatorEval.hasPauseAuthority) {
+    triggeredCaps.push({
+      maxScore: 50,
+      code: "PAUSE_AUTHORITY",
+      reason: "Unregulated creator holds Pause Authority",
+    });
+  }
+  if (creatorEval.mintActive) {
+    triggeredCaps.push({
+      maxScore: 55,
+      code: "MINT_AUTHORITY",
+      reason: "Unregulated creator retains Mint Authority",
+    });
+  }
+  if (!creatorEval.isRegulatedEntity && oldestAgeHours !== null && oldestAgeHours < 24) {
+    triggeredCaps.push({
+      maxScore: 64,
+      code: "NEW_POOL_LT_24H",
+      reason: "Newly launched liquidity pool (< 24 hours old)",
+    });
+  } else if (!creatorEval.isRegulatedEntity && oldestAgeHours !== null && oldestAgeHours < 72) {
+    triggeredCaps.push({
+      maxScore: 72,
+      code: "YOUNG_POOL_LT_72H",
+      reason: "Young liquidity pool (< 72 hours old)",
+    });
+  }
+  if (creatorEval.hasUiScalingRisk) {
+    triggeredCaps.push({
+      maxScore: 72,
+      code: "UI_SCALED_MULTIPLIER",
+      reason: "Token-2022 scaled UI / interest balance multiplier active",
+    });
+  }
+
+  triggeredCaps.sort((a, b) => a.maxScore - b.maxScore);
+  const bindingCap = triggeredCaps[0] ?? null;
+  const totalScore = bindingCap
+    ? Math.max(0, Math.min(100, Math.min(rawScore, bindingCap.maxScore)))
+    : rawScore;
+
+  const hardCapApplied: HardCapApplied | null =
+    bindingCap && totalScore < rawScore
+      ? {
+          code: bindingCap.code,
+          rawScore,
+          maxScore: bindingCap.maxScore,
+          reason: bindingCap.reason,
+        }
+      : null;
 
   let verdict: RiskVerdict = "PROCEED_WITH_CAUTION";
   let verdictLabel = "PROCEED WITH CAUTION";
@@ -112,6 +197,11 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   if (spoofWarning) criticalWarnings.push(spoofWarning);
   if (unexitableOrNoRoute) criticalWarnings.push(slipEval.pillar.plainSummary);
   if (extremeConcentration) criticalWarnings.push(whalePillar.plainSummary);
+  if (hardCapApplied?.code === "NEW_POOL_LT_24H" || hardCapApplied?.code === "YOUNG_POOL_LT_72H") {
+    criticalWarnings.push(
+      `New launch safety cap: ${hardCapApplied.reason} — verdict held at ${totalScore}/100 (${verdictLabel}).`
+    );
+  }
 
   const baseBullets = [
     ...pillars.filter((p) => p.status === "fail"),
@@ -126,6 +216,8 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
 
   return {
     score: totalScore,
+    rawScore,
+    hardCapApplied,
     verdict,
     verdictLabel,
     verdictColor,
