@@ -82,7 +82,9 @@ export function GeckoShieldApp({
   const [connectedWallet, setConnectedWallet] = useState<string | null>(null);
   const [walletNotice, setWalletNotice] = useState<string | null>(null);
   const [payTokenMint, setPayTokenMint] = useState<string | undefined>(undefined);
-  const [appOrigin, setAppOrigin] = useState<string>("http://localhost:3001");
+  const [appOrigin, setAppOrigin] = useState<string>(
+    process.env.NEXT_PUBLIC_APP_URL || "https://st-geckoshield.vercel.app"
+  );
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const latestReqRef = useRef<number>(0);
