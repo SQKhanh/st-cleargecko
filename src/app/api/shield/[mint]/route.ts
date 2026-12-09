@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit, sanitizePublicError } from "@/lib/security";
-import { buildTokenShieldReport } from "@/lib/shield-service";
-import { isValidSolanaAddress } from "@/lib/solana";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { createRequestTrace } from "@/infra/telemetry";
+import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export async function GET(
   req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
+  const trace = createRequestTrace("/api/shield/[mint]");
   const limit = checkRateLimit(req, "api:shield");
   if (!limit.ok) {
     return NextResponse.json(
@@ -24,10 +26,16 @@ export async function GET(
       );
     }
     const report = await buildTokenShieldReport(mint);
+    trace.finish({
+      status: 200,
+      cacheHits: report.provenanceDetails.filter((p) => p.cacheHit).length,
+      staleServed: report.cacheHit,
+    });
     return NextResponse.json(report, { status: 200 });
   } catch (err) {
     const message = sanitizePublicError(err, "Failed to inspect Solana token.");
     const status = /not found/i.test(message) ? 404 : /Invalid|Please enter/i.test(message) ? 400 : 500;
+    trace.finish({ status, error: message });
     return NextResponse.json({ error: message }, { status });
   }
 }

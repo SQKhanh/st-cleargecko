@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 
-const base = (process.argv[2] || "http://localhost:3001").replace(/\/+$/, "");
+const base = (process.argv[2] || "http://127.0.0.1:3001").replace(/\/+$/, "");
 
 async function check(name, fn) {
   const t0 = Date.now();
@@ -45,12 +45,32 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health", async () => {
+  await check("GET /api/health (shallow + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, true);
+    assert.equal(j.version, "v7.0");
     assert.equal(j.coingeckoConfigured, true);
+
+    const deep = await fetch(`${base}/api/health?mode=deep`);
+    assert.equal(deep.status, 200);
+    const dj = await deep.json();
+    assert.equal(dj.ok, true);
+    assert.equal(dj.mode, "deep");
+    assert.equal(dj.checks.coingecko.ok, true);
+    assert.equal(dj.checks.solanaRpc.ok, true);
+    assert.equal(dj.checks.jupiter.ok, true);
+    const serialized = JSON.stringify(dj);
+    assert.equal(/CG-|pro-api\.coingecko/i.test(serialized), false, "Deep health must never leak secrets/URLs");
+  });
+
+  await check("GET /api/prices (Watchlist batch price refresh)", async () => {
+    const r = await fetch(`${base}/api/prices?mints=${bonk},${jup}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.ok(j.prices?.[bonk]?.priceUsd > 0, "Expected BONK batch price");
+    assert.ok(j.prices?.[jup]?.priceUsd > 0, "Expected JUP batch price");
   });
 
   await check("GET /api/shield/[BONK] (CoinProfile, RoundTrip250 & HoldersChart 30D)", async () => {
@@ -265,7 +285,7 @@ async function main() {
     assert.ok(j.links.actions.length >= 3);
   });
 
-  await check("POST /api/actions/shield/[BONK] (Live Jupiter Swap Tx)", async () => {
+  await check("POST /api/actions/shield/[BONK] + POST /api/preflight + POST /api/wallet/reclaim", async () => {
     const r = await fetch(`${base}/api/actions/shield/${bonk}?amount=25`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -275,6 +295,34 @@ async function main() {
     const j = await r.json();
     assert.equal(j.type, "transaction");
     assert.ok(typeof j.transaction === "string" && j.transaction.length > 100);
+
+    const pf = await fetch(`${base}/api/preflight`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        transactionBase64: j.transaction,
+        ownerAddress: sampleWallet,
+        outputMint: bonk,
+      }),
+    });
+    assert.equal(pf.status, 200);
+    const pfJson = await pf.json();
+    assert.equal(typeof pfJson.ok, "boolean");
+    assert.equal(typeof pfJson.verifiedAt, "string");
+
+    const rec = await fetch(`${base}/api/wallet/reclaim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress: traderWallet }),
+    });
+    assert.ok(rec.status === 200 || rec.status === 400);
+    const recJson = await rec.json();
+    if (rec.status === 200) {
+      assert.ok(recJson.accountCount >= 1 && recJson.reclaimSol > 0);
+      assert.ok(typeof recJson.transactionBase64 === "string");
+    } else {
+      assert.ok(/No strictly empty/i.test(recJson.error));
+    }
   });
 
   await check("RED-TEAM: GET /api/wallet/[spoof ETH wallet] quarantines phantom ETH out of clean NAV", async () => {

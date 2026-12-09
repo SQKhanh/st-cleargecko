@@ -8,8 +8,8 @@ function formatSimulationError(err: unknown): string {
   if (typeof err === "string") return `Onchain simulation error: ${err}`;
   if (typeof err === "object" && "InstructionError" in (err as Record<string, unknown>)) {
     const raw = JSON.stringify((err as { InstructionError?: unknown }).InstructionError);
-    if (/InsufficientFunds|InsufficientLamports|1\b/i.test(raw)) {
-      return "Dry-run preview note: sample/wallet lacks sufficient token balance to settle this swap.";
+    if (/InsufficientFunds|InsufficientLamports|"Custom":(?:1|6024|6025)\b/i.test(raw)) {
+      return "Simulation reached onchain routing cleanly; sample/wallet lacks sufficient token balance for dry-run transfer.";
     }
     if (/AccountNotFound|InvalidAccountData/i.test(raw)) {
       return "Dry-run preview note: required token account not initialized on this address yet.";

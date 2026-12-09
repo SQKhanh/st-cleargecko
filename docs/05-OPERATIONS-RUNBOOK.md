@@ -1,6 +1,6 @@
 # Operations, CoinGecko Quota Model & Scale Runbook (`05-OPERATIONS-RUNBOOK.md`)
 
-> **Document Status:** `Spec-Driven Engineering Freeze (Ops & Scaling Standard v6.1 -> v7.0)`  
+> **Document Status:** `Implemented (ClearGecko v7.0 — Telemetry, Deep Health & Resilient Caching Live)`  
 > **Upstream Dependencies:** CoinGecko Analyst API (`pro-api.coingecko.com/api/v3`), Solana Mainnet JSON-RPC (`SOLANA_RPC_URL`), Jupiter Swap & Quote API v1 (`lite-api.jup.ag/swap/v1`).
 
 ---

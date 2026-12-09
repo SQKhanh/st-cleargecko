@@ -1,12 +1,25 @@
-# ClearGecko v6.1 — Know Before You Swap on Solana
+# ClearGecko v7.0 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Anti-Spoof $171M Phantom Airdrop Quarantine, Hard Safety Gates Blocking Dead/Un-Exitables, Tokenized Stock US Market Session Notice, 30-Day Holder Momentum, Dynamic Live OpenGraph Cards & Safety Receipt PNG, Personal Live-Price Watchlist, Wallet Realized/Unrealized PnL in Local Fiat (including `T ₫` Trillions), Pre-Sign Swap Tx Preview, and Guarded Solana Pay QR.*
+> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Real Onchain RPC `simulateTransaction` Pre-Flight & Safe Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Phantom Airdrop Quarantine, Full Token-2022 Risk Parity, Hard Safety Gates Blocking Dead/Un-Exitables, Tokenized Stock US Market Session Notice, 30-Day Holder Momentum, Dynamic Live OpenGraph Cards & Safety Receipt PNG, Personal Live-Price Watchlist, Wallet Realized/Unrealized PnL in Local Fiat (including `T ₫`), and Guarded Solana Pay QR.*
 
-![ClearGecko v6.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v7.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+
+---
+
+## Architecture & Engineering Spec Docs (`ClearGecko v7.0`)
+
+| Spec Document | Purpose |
+|---|---|
+| [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
+| [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | First-Principles Threat Model & Consumer Competitor Benchmark (vs Solscan, Birdeye, RugCheck, DexScreener) |
+| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Pluggable `CacheStore` & Domain Invariants `INV-01..INV-10` |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Calm 4-Zone Consumer Disclosure Contract, Accessibility, URL Sync & Mobile `390px` Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, Deep Health Checks (`/api/health?mode=deep`), Telemetry & Failure Playbook |
+| [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | 5-Slice Spec-Driven Refactor Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
 
@@ -26,15 +39,16 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 
 ## Key Capabilities & Fintech Guardrails
 
-### 1. Pre-Sign Swap Preview Modal, Dynamic OpenGraph & Safety Receipt PNG
-- **Swap Safely (`SwapPreviewModal`):** Displays a read-only `$0.00` fee receipt (`You Pay` → `Estimated Receive` → `Instant Cash-Out Back` → `Best DEX Route`) and builds a verifiable unsigned Jupiter Solana transaction via `POST /api/actions/shield/[mint]` (supporting both connected wallets and dry-run preview inspection with route, worst-case min receive, and network fee).
+### 1. Pre-Sign Swap Preview Modal, Onchain `simulateTransaction` Pre-Flight & Safety Receipt PNG
+- **Swap Safely (`SwapPreviewModal`):** Displays a read-only `$0.00` fee receipt (`You Pay` → `Estimated Receive` → `Instant Cash-Out Back` → `Best DEX Route`), builds a verifiable unsigned Jupiter swap tx via `POST /api/actions/shield/[mint]`, and executes live **Solana RPC `simulateTransaction` pre-flight** (`POST /api/preflight` + compute units, execution logs & opt-in connected wallet signing).
 - **Dynamic Live OpenGraph Previews (`/opengraph-image` & `/shield/[mint]/opengraph-image`) + `Save Receipt PNG`:** Server-rendered `1200×630` CoinGecko-backed preview cards for every shared `/shield/[mint]` link plus 1-tap Wise-style Safety Receipt PNG downloads (`$250 Cash-Out`, Mint/Freeze locks, Pool Liquidity, Top 10 Holders).
-- **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting saved tokens locally in `localStorage` with live fiat price & 24h `%` change indicator across mobile & desktop without sign-in.
+- **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting saved tokens locally in `localStorage` with batch CoinGecko `/api/prices` live refresh across mobile & desktop without sign-in.
 - **30-Day Holder Momentum (`HolderTrendCard`):** Plots 30-day wallet growth (`/holders_chart`) with honest Y-axis bounds and date lows/peaks.
 - **Verify Live Sources:** Opens an HTTP & latency receipt (`200 OK`, `ms` timing, cache age, Solscan/GeckoTerminal verification links).
 
-### 2. Wallet Paper Value vs Instant Cash-Out, Anti-Spoof Quarantine & Historical PnL (`My Wallet`)
+### 2. Wallet Paper Value vs Instant Cash-Out, Empty-ATA Rent Reclaim & Anti-Spoof Quarantine (`My Wallet`)
 Switch across **4 live Solana wallet presets** — **Clean Retail Wallet** (`vines1vzr...`), **Rug Haircut Test** (`2bFsDxjv...`, exposing an `-83%+` exit liquidity trap), **Trader Wallet ($5.0M PnL)** (`AW4jYyLF...`), and **Spoof $171M ETH** (`JUP6LkbZ...`) — or connect Phantom/Solflare:
+- **Reclaim Idle SOL Rent (0% Fee · Empty Accounts Only):** Scans strictly zero-balance SPL / Token-2022 ATAs and builds an RPC-simulated `CloseAccount`-only unsigned transaction (`POST /api/wallet/reclaim`, zero `Burn` instructions) so users recover locked `~0.00204 SOL` / account safely.
 - **Anti-Spoof Phantom Airdrop Quarantine (`classifyPhantomSpoofAirdrop` + Canonical Spoof Wash-Pool Defense):** Automatically catches unsellable canonical ticker spoofs and fake phantom airdrops (such as the `$171.06M` fake un-sellable `ETH` token inflating `JUP6LkbZ...` despite fake wash-LP reserve), quarantining `$171.06M` of phantom valuation into an expandable drawer so active net worth (`~$3.90K` real cash-out) and Wallet Hygiene Score stay uncorrupted while real listed rugs (`LIBRA`) retain full `-83%+` liquidity haircuts.
 - Syncs native SOL to live CoinGecko `/simple/price` spot so **True Jupiter Cash-Out never exceeds Paper Value**, separating live quote feed variance from real DEX liquidity haircuts.
 - Surfaces CoinGecko **Historical Realized & Unrealized DEX PnL**, Top Realized Movers, and per-holding liquidity/risk warnings formatted **100% consistently in selected fiat currency (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`)**, with inline historical scope explanation and spoof-dust detection.
@@ -52,7 +66,7 @@ Price invoices in **7 local currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AU
 
 ## How CoinGecko API is Used
 
-All CoinGecko Analyst API requests execute **exclusively on the server** (`src/lib/coingecko.ts`) using `COINGECKO_API_KEY` (`x-cg-pro-api-key` against `https://pro-api.coingecko.com/api/v3`), backed by a `30–300s` in-memory TTL cache with stale-on-error resilience (`src/lib/cache.ts`). **Zero API keys or upstream secrets are exposed to the client.**
+All CoinGecko Analyst API requests execute **exclusively on the server** (`src/adapters/coingecko/`) using `COINGECKO_API_KEY` (`x-cg-pro-api-key` against `https://pro-api.coingecko.com/api/v3`), backed by a pluggable `CacheStore` (`src/infra/cache.ts`: Bounded LRU + singleflight coalescing + `15m` stale-on-error fallback + optional Upstash Redis). **Zero API keys or upstream secrets are exposed to the client.**
 
 > **CoinGecko Attribution & Independence Notice:** Data provided by CoinGecko ([Data powered by CoinGecko API](https://www.coingecko.com/en/api) · [On-chain DEX data by GeckoTerminal](https://www.geckoterminal.com)). CoinGecko provides live market, onchain token, holder, and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and hard safety gates are computed independently by ClearGecko.
 
@@ -76,17 +90,17 @@ All CoinGecko Analyst API requests execute **exclusively on the server** (`src/l
 
 ## How Solana is Used
 
-1. **Solana Mainnet RPC (`src/lib/solana.ts`):**
-   - `getAccountInfo` (`jsonParsed`) verifies onchain **`mintAuthority`**, **`freezeAuthority`**, supply, decimals, and **Token-2022 extensions** (`transferFeeConfig`, `permanentDelegate`, `transferHook`).
-   - `getBalance` + `getTokenAccountsByOwner` scans both standard SPL (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`) and Token-2022 (`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`) accounts.
-2. **Jupiter Swap & Quote API v1 (`src/lib/jupiter.ts`):**
+1. **Solana Mainnet RPC (`src/adapters/solana/` & `src/services/`):**
+   - `getAccountInfo` (`jsonParsed`) verifies onchain **`mintAuthority`**, **`freezeAuthority`**, supply, decimals, and full **Token-2022 extensions** (`transferFeeConfig` BPS, `permanentDelegate`, `transferHook`, `mintCloseAuthority`, `defaultAccountState`, `nonTransferable`).
+   - `getBalance` + `getTokenAccountsByOwner` scans SPL / Token-2022 accounts AND strictly zero-balance (`0` balance) ATAs for safe `CloseAccount` rent reclaim (`src/services/rent-reclaim.service.ts`), plus live `simulateTransaction` pre-flight verification (`src/services/tx-preflight.service.ts`).
+2. **Jupiter Swap & Quote API v1 (`src/adapters/jupiter/`):**
    - Simulates `$50 / $250 / $1,000` slippage AND executes live **Buy (`USDC → Token`) + Sell (`Token → USDC`) round-trip exit checks** via `https://lite-api.jup.ag/swap/v1/quote`.
    - Values top wallet holdings via live sell quotes (`Token → USDC`) to calculate true **Instant Cash-Out** vs CoinGecko paper value.
    - Verifies USDC settlement liquidity for Solana Pay QR AND builds unsigned Solana `swapTransaction` payloads (`https://lite-api.jup.ag/swap/v1/swap`) with route, worst-case min receive, and network fee metadata.
 3. **Solana Actions & Blinks v2 (`src/app/actions.json/route.ts`, `src/app/api/actions/shield/[mint]/route.ts`):**
    - Serves `/actions.json` and `GET / POST / OPTIONS /api/actions/shield/[mint]` with CORS + `X-Action-Version: 2.1.3` + `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`.
    - Blocks `HIGH RUG RISK` swaps (`403`) unless explicitly overridden (`?confirmRisk=true`).
-4. **Guarded Solana Pay & Wallet Connect (`src/components/PayView.tsx`, `src/components/ClearGeckoApp.tsx`):**
+4. **Guarded Solana Pay & Wallet Connect (`src/features/pay/PayView.tsx`, `src/hooks/useWalletSession.ts`):**
    - Generates guarded `solana:` Pay URIs & QRs after passing settlement, typo, and creator safety checks + Phantom/Solflare wallet integration.
 
 ---
@@ -94,7 +108,7 @@ All CoinGecko Analyst API requests execute **exclusively on the server** (`src/l
 ## Security & Reliability Hardening
 
 - **HTTP Security Headers (`next.config.ts`):** Disables `X-Powered-By`, sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `X-Frame-Options: DENY` on app pages while keeping `/actions.json` & `/api/actions/*` CORS-open.
-- **API Input Validation & Error Hygiene (`src/lib/security.ts`):** Validates Solana Base58 mints/wallets, strict currency/timeframe/amount allowlists, fixed-window rate limits, stale-cache fallback, and URL/secret scrubbing from error messages.
+- **API Input Validation, Telemetry & Error Hygiene (`src/infra/security.ts`, `src/infra/telemetry.ts`):** Validates Solana Base58 mints/wallets, strict currency/timeframe/amount allowlists, bounded rate limits, stale-cache fallback, and URL/secret scrubbing across APIs and structured JSON logs.
 - **Fund Safety Guarantees:** Zero silent fallback on recipient typos (`400`), hard Solana Pay QR blocks on unsafe tokens, and explicit `$0.00` fee / read-only posture.
 
 ---
@@ -118,25 +132,24 @@ Edit `.env.local` (never commit `.env.local` to git):
 COINGECKO_API_KEY=your_coingecko_key_here
 COINGECKO_API_TIER=pro
 SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-NEXT_PUBLIC_APP_URL=http://localhost:3001
+NEXT_PUBLIC_APP_URL=https://st-cleargecko.vercel.app
 ```
 
 ### 2. Run Development Server (Port `3001`)
 ```bash
 npm run dev
-# Open http://localhost:3001
+# Bind local preview at http://127.0.0.1:3001
 ```
 
-### 3. Run Automated Tests, Lint & Production Build
+### 3. Run Architecture Gate, Automated Tests & Production Build
 ```bash
-# Unit tests (24 tests: LIBRA & wash-LP spoof defense, phantom quarantine, watchlist, equity sessions, VND localization, error hygiene, Actions v2)
-npm test
+# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 36 Vitest unit tests)
+npm run check:arch
 
-# ESLint + TypeScript + Production build
-npm run lint
+# Next.js Production build
 npm run build
 
-# Start production server on port 3001 and verify all 26 live SSR/API/OpenGraph/Red-Team checks
+# Start production server on port 3001 and verify all 27 live SSR/API/Deep-Health/Preflight/OpenGraph checks
 npm run start
 # In a second terminal:
 npm run test:live
@@ -144,55 +157,35 @@ npm run test:live
 
 ---
 
-## Project Structure
+## Project Structure (Clean Layered Architecture · `<= 300` LOC / File)
 
 ```text
 src/
-├── app/
-│   ├── actions.json/route.ts                     # Solana Actions v2 discovery rules
-│   ├── manifest.ts                               # PWA web app manifest (/manifest.webmanifest)
-│   ├── methodology/page.tsx                      # Transparent scoring, safety caps & zero-fee policy
-│   ├── opengraph-image.tsx                       # Dynamic 1200x630 brand OpenGraph image
-│   ├── shield/[mint]/page.tsx                    # Shareable token Shield route + dynamic metadata
-│   ├── shield/[mint]/opengraph-image.tsx         # Live CoinGecko-backed 1200x630 token OG card
-│   ├── api/
-│   │   ├── actions/shield/[mint]/route.ts        # Solana Blink GET/POST/OPTIONS handler
-│   │   ├── chart/route.ts                        # Multi-timeframe 24h/48h/30d OHLCV proxy
-│   │   ├── discover/route.ts                     # Trending, Megafilter, RWA & New Pools
-│   │   ├── health/route.ts                       # Runtime environment health check
-│   │   ├── pay/quote/route.ts                    # Guarded multi-currency Solana Pay QR builder
-│   │   ├── search/route.ts                       # CoinGecko Solana token search
-│   │   ├── shield/[mint]/route.ts                # Full 6-pillar Shield Report + 30D holders
-│   │   ├── simulate/route.ts                     # Live Jupiter Buy->Exit round-trip API
-│   │   └── wallet/[address]/route.ts             # Wallet Balances, PnL, Quarantine & Cash-Out API
-│   ├── layout.tsx
-│   └── page.tsx                                  # SSR-hydrated consumer dashboard
-├── components/
-│   ├── ClearGeckoApp.tsx                         # Main ClearGecko nav, search, Watchlist & router
-│   ├── ComparePanel.tsx                          # Side-by-side 2-token comparison view
-│   ├── ExplainTip.tsx                            # Floating UI Portal crypto glossary tooltips
-│   ├── HolderTrendCard.tsx                       # 30-day holder momentum SVG chart (honest scale)
-│   ├── OnboardingTour.tsx                        # Skippable 5-step driver.js spotlight tour
-│   ├── PayView.tsx                               # Guarded Solana Pay checkout with 3-step recovery
-│   ├── PriceChart.tsx                            # Interactive 24H/48H/30D SVG + Volume chart
-│   ├── ShieldView.tsx                            # Verdict banner, Watch button, US session & Radar
-│   ├── SpeechBriefButton.tsx                     # 1-tap ELI5 Web Speech audio summary button
-│   ├── SwapPreviewModal.tsx                      # Pre-sign Swap Receipt & real dry-run Blink tx builder
-│   ├── TokenAvatar.tsx                           # Safe token logo with monogram underlay
-│   ├── TradeSimulator.tsx                        # Interactive Buy->Exit Jupiter simulator
-│   └── WalletView.tsx                            # 4-preset Wallet Cash-Out, Quarantine, PnL & Haircuts
-└── lib/
-    ├── cache.ts                                  # TTL cache, stale-on-error resilience & telemetry
-    ├── coingecko.ts                              # Server-only CoinGecko Analyst API client
-    ├── constants.ts                              # Mints, canonical spoof guard, RWA & 4 sample wallets
-    ├── jupiter.ts                                # Jupiter v1 Quote, Round-Trip & Swap Tx
-    ├── og-card.tsx                               # Shared 1200x630 Next.js ImageResponse card builder
-    ├── security.ts                               # Rate limiting & URL/secret-scrubbed error hygiene
-    ├── share-card.ts                             # Client HTML5 Canvas 1200x630 Safety Receipt PNG
-    ├── shield-score.ts                           # 6-pillar risk, Hard Gates, Quarantine & FX
-    ├── shield-service.ts                         # Orchestration for Shield, Wallet & Guarded Pay
-    ├── solana-actions.ts                         # Solana Actions v2 JSON & CORS helpers
-    ├── solana.ts                                 # Solana Mainnet RPC client
-    ├── types.ts                                  # Shared TypeScript contracts
-    └── watchlist.ts                              # Zero-login localStorage Watchlist helpers
+├── domain/                         # Pure TypeScript business rules (0 React/Next/network deps)
+│   ├── constants.ts                # Mint allowlists (REGULATED_ASSETS_BY_MINT), presets & sample wallets
+│   ├── types/{token,wallet}.ts     # Shared domain TypeScript interfaces & DTOs
+│   ├── format/fiat.ts              # 7-currency localization (USD, VND/T₫, EUR, GBP, CAD, AUD, PHP)
+│   ├── validation/{solana-address,text}.ts
+│   ├── scoring/*                   # 6-pillar scoring, Token-2022 risk checks, caps & spoof quarantine
+│   ├── pay/pay-policy.ts           # INV-06 & INV-07 Solana Pay settlement safety gate
+│   └── wallet/wallet-policy.ts     # INV-01 cash-out normalization & BigInt empty-ATA rent math
+├── infra/                          # Cross-cutting runtime infrastructure
+│   ├── cache.ts                    # Pluggable CacheStore (Bounded LRU + Singleflight + Upstash Redis)
+│   ├── security.ts                 # Bounded rate limiter & URL/key-scrubbed error hygiene
+│   └── telemetry.ts                # Secret-scrubbed structured JSON request telemetry
+├── adapters/                       # External data gateways (CoinGecko Analyst, Solana RPC, Jupiter v1)
+├── services/                       # Use-case orchestration (Shield, Wallet Audit, Pay Quote, Preflight, Rent Reclaim)
+├── app/                            # Next.js App Router SSR pages, metadata, OpenGraph & /api/* routes
+│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes
+│   ├── api/preflight/route.ts      # Live Solana RPC simulateTransaction pre-flight verification
+│   ├── api/prices/route.ts         # Batch Watchlist live price refresh endpoint
+│   ├── api/wallet/reclaim/route.ts # Safe empty-ATA CloseAccount-only transaction builder
+│   └── ...
+├── features/                       # Cohesive UI modules (<= 300 LOC/file)
+│   ├── shell/                      # AppHeader, TokenSearchBar, SearchDropdown, WatchlistBar, AppFooter
+│   ├── shield/                     # VerdictHeroCard, ScoreTelemetryCard, SafeExecutionPanel, SwapPreviewModal, PillarsBreakdown, DeepMarketExplorer
+│   ├── pay/                        # PayView & PayInvoiceCard
+│   └── wallet/                     # WalletSearchHeader, WalletDigestAndPnl, QuarantineAndRentPanel, HoldingsTable
+├── components/                     # Shared pure UI primitives & charts (ExplainTip, PriceChart, HolderTrendCard, ComparePanel, TradeSimulator)
+└── hooks/                          # Client hooks (useClipboardFeedback, useWalletSession)
 ```

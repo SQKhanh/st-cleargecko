@@ -220,10 +220,10 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
 
           <button
             type="submit"
-            disabled={loadingMint || searching}
+            disabled={loadingMint}
             className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
           >
-            {loadingMint || searching ? (
+            {loadingMint ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Scanning...
