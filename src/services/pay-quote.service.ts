@@ -1,26 +1,15 @@
 import QRCode from "qrcode";
-import {
-  fetchCgFiatRates,
-  fetchCgTokenInfo,
-  fetchCgTokenOverview,
-  fetchCgTopHolders,
-} from "@/adapters/coingecko";
+import { fetchCgFiatRates } from "@/adapters/coingecko";
 import { fetchJupiterQuote, uiAmountToAtomicString } from "@/adapters/jupiter";
-import { fetchSolanaMintSecurity } from "@/adapters/solana";
-import {
-  getRegulatedAssetByMint,
-  PAY_TOKEN_OPTIONS,
-  SOL_MINT,
-  USDC_MINT,
-} from "@/domain/constants";
+import { getRegulatedAssetByMint, PAY_TOKEN_OPTIONS, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import {
   buildSolanaPayUri,
   computePayTokenQuantity,
   evaluatePaySafetyGate,
 } from "@/domain/pay/pay-policy";
-import { detectSpoofSymbol } from "@/domain/scoring/spoof-quarantine";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { buildTokenShieldReport } from "./token-shield.service";
 
 export async function buildPayQuote(params: {
   fiatCurrency: FiatCurrency;
@@ -31,7 +20,7 @@ export async function buildPayQuote(params: {
 }): Promise<PayQuoteResult> {
   const fiatAmount = Number(params.fiatAmount);
   if (!Number.isFinite(fiatAmount) || fiatAmount <= 0 || fiatAmount > 100_000_000) {
-    throw new Error("Please enter a valid payment amount greater than 0.");
+    throw new Error("Please enter a valid payment amount between 0.01 and 100,000,000.");
   }
 
   const recipient = (params.recipientAddress || "").trim();
@@ -46,120 +35,162 @@ export async function buildPayQuote(params: {
     throw new Error("Invalid payment token mint address.");
   }
 
-  const [fiatRes, overviewRes, tokenInfo, onchainSec, topHolders] = await Promise.all([
-    fetchCgFiatRates(),
-    payTokenMint === SOL_MINT
-      ? Promise.resolve({ overview: null, cacheHit: true })
-      : fetchCgTokenOverview(payTokenMint),
-    payTokenMint === SOL_MINT || payTokenMint === USDC_MINT
-      ? Promise.resolve(null)
-      : fetchCgTokenInfo(payTokenMint).catch(() => null),
-    payTokenMint === SOL_MINT || payTokenMint === USDC_MINT
-      ? Promise.resolve(null)
-      : fetchSolanaMintSecurity(payTokenMint).catch(() => null),
-    payTokenMint === SOL_MINT || payTokenMint === USDC_MINT
-      ? Promise.resolve([])
-      : fetchCgTopHolders(payTokenMint).catch(() => []),
-  ]);
-
   const knownOption = PAY_TOKEN_OPTIONS.find((p) => p.mint === payTokenMint);
-  const payTokenPriceUsd =
-    payTokenMint === SOL_MINT
-      ? fiatRes.solPriceUsd
-      : overviewRes.overview?.priceUsd ?? (payTokenMint === USDC_MINT ? 1 : 0);
 
+  // Fast path only for native SOL & canonical USDC; all other assets enforce full Shield SSOT (INV-14)
+  if (payTokenMint === SOL_MINT || payTokenMint === USDC_MINT) {
+    const fiatRes = await fetchCgFiatRates();
+    const isSol = payTokenMint === SOL_MINT;
+    const priceUsd = isSol ? fiatRes.solPriceUsd : 1;
+    if (priceUsd <= 0) {
+      throw new Error("Could not fetch a live CoinGecko SOL price right now.");
+    }
+    const payTokenDecimals = isSol ? 9 : 6;
+    const payTokenSymbol = isSol ? "SOL" : "USDC";
+    const payTokenName = isSol ? "Solana" : "USD Coin";
+    const poolReserveUsd = isSol ? 100_000_000 : 250_000_000;
+    const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
+      fiatAmount,
+      currency: params.fiatCurrency,
+      fiatRates: fiatRes.rates,
+      tokenPriceUsd: priceUsd,
+    });
+    let jupiterPriceImpactPct: number | null = 0;
+    const liquiditySufficient = true;
+    let liquidityMessage = "Clean settlement: 100% backed by deep liquidity.";
+    if (isSol) {
+      const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
+      const jupQuote = await fetchJupiterQuote(SOL_MINT, USDC_MINT, rawAtomic, 150);
+      if (jupQuote) {
+        const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
+        jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
+        liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
+      }
+    }
+    const cleanNote = params.memoNote?.trim() || "";
+    const solanaPayUri = buildSolanaPayUri({
+      safetyBlocked: false,
+      recipientAddress: recipient,
+      tokenAmount,
+      payTokenMint,
+      payTokenDecimals,
+      memoNote: cleanNote,
+    });
+    const qrDataUrl = await QRCode.toDataURL(solanaPayUri, {
+      width: 320,
+      margin: 2,
+      color: { dark: "#0F172A", light: "#FFFFFF" },
+    });
+    return {
+      fiatCurrency: params.fiatCurrency,
+      fiatAmount,
+      usdEquivalent,
+      payTokenMint,
+      payTokenSymbol,
+      payTokenName,
+      payTokenPriceUsd: priceUsd,
+      payTokenAmount: tokenAmount,
+      payTokenDecimals,
+      poolReserveUsd,
+      jupiterPriceImpactPct,
+      liquiditySufficient,
+      liquidityMessage,
+      safetyBlocked: false,
+      blockedHeadline: null,
+      blockedGuidance: null,
+      trustScore: 98,
+      recipientAddress: recipient,
+      memoNote: cleanNote || null,
+      solanaPayUri,
+      qrDataUrl,
+      fiatRates: fiatRes.rates,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+
+  const shieldReport = await buildTokenShieldReport(payTokenMint);
+  const payTokenPriceUsd = shieldReport.priceUsd;
   if (payTokenPriceUsd <= 0) {
     throw new Error("Could not fetch a live CoinGecko price for that payment token.");
   }
 
-  const payTokenDecimals =
-    onchainSec?.decimals ?? overviewRes.overview?.decimals ?? knownOption?.decimals ?? 6;
-  const payTokenSymbol = overviewRes.overview?.symbol || knownOption?.symbol || "TOKEN";
-  const payTokenName = overviewRes.overview?.name || knownOption?.name || "Solana Token";
+  const payTokenDecimals = shieldReport.decimals ?? knownOption?.decimals ?? 6;
+  const payTokenSymbol = shieldReport.symbol || knownOption?.symbol || "TOKEN";
+  const payTokenName = shieldReport.name || knownOption?.name || "Solana Token";
+  const poolReserveUsd = shieldReport.totalReserveUsd;
 
   const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
     fiatAmount,
     currency: params.fiatCurrency,
-    fiatRates: fiatRes.rates,
+    fiatRates: shieldReport.fiatRates,
     tokenPriceUsd: payTokenPriceUsd,
   });
 
-  const poolReserveUsd =
-    payTokenMint === SOL_MINT ? 100_000_000 : overviewRes.overview?.totalReserveUsd ?? 0;
+  const isExempt = Boolean(getRegulatedAssetByMint(payTokenMint));
+  const onchainSec = shieldReport.onchain;
+  const top1Pct = shieldReport.holders.top1Pct;
+  const top10Pct = shieldReport.holders.top10Pct;
 
-  const isExempt =
-    payTokenMint === SOL_MINT || Boolean(getRegulatedAssetByMint(payTokenMint));
-
-  const spoofWarning = isExempt
-    ? null
-    : detectSpoofSymbol({
-        mint: payTokenMint,
-        symbol: payTokenSymbol,
-        name: payTokenName,
-        coingeckoCoinId:
-          tokenInfo?.coingeckoCoinId ?? overviewRes.overview?.coingeckoCoinId ?? null,
-        totalReserveUsd: poolReserveUsd,
-        volume24hUsd: overviewRes.overview?.volume24hUsd,
-      });
-
-  const top1Pct = topHolders[0]?.percentage ?? null;
-  const computedTop10 =
-    topHolders.length > 0 ? topHolders.reduce((sum, h) => sum + h.percentage, 0) : null;
-  const top10Pct = tokenInfo?.top10DistributionPct ?? computedTop10;
-
-  const mintActive =
-    !isExempt && Boolean(onchainSec?.rpcVerified && onchainSec.mintAuthority !== null);
-  const freezeActive =
-    !isExempt && Boolean(onchainSec?.rpcVerified && onchainSec.freezeAuthority !== null);
+  const mintActive = !isExempt && Boolean(onchainSec.rpcVerified && onchainSec.mintAuthority !== null);
+  const freezeActive = !isExempt && Boolean(onchainSec.rpcVerified && onchainSec.freezeAuthority !== null);
   const extremeConcentration =
-    !isExempt &&
-    ((top10Pct !== null && top10Pct > 90) || (top1Pct !== null && top1Pct > 60));
+    !isExempt && ((top10Pct !== null && top10Pct > 90) || (top1Pct !== null && top1Pct > 60));
 
   let jupiterPriceImpactPct: number | null = 0;
   let liquiditySufficient = true;
-  let liquidityMessage = "Clean settlement: 100% backed by deep liquidity.";
+  let liquidityMessage = "Clean settlement: backed by verified Shield liquidity.";
 
-  if (payTokenMint !== USDC_MINT) {
-    const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
-    const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 150);
-    if (!jupQuote) {
+  const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
+  const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 150);
+  if (!jupQuote) {
+    liquiditySufficient = false;
+    jupiterPriceImpactPct = null;
+    liquidityMessage = "No active Jupiter settlement route to USDC for this payment size.";
+  } else {
+    const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
+    jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
+    const severeDivergence =
+      !isExempt &&
+      shieldReport.priceDivergencePct !== null &&
+      shieldReport.priceDivergencePct !== undefined &&
+      Math.abs(shieldReport.priceDivergencePct) >= 50;
+    if (
+      jupiterPriceImpactPct > 5 ||
+      poolReserveUsd < Math.max(5_000, usdEquivalent * 5) ||
+      severeDivergence
+    ) {
       liquiditySufficient = false;
-      jupiterPriceImpactPct = null;
-      liquidityMessage =
-        "No active Jupiter settlement route to USDC for this payment size.";
+      liquidityMessage = severeDivergence
+        ? shieldReport.priceDivergenceWarning || "Severe DEX vs CoinGecko price divergence makes checkout unsafe."
+        : `Severe settlement loss (${jupiterPriceImpactPct.toFixed(1)}% impact / pool ${poolReserveUsd < 5000 ? "<$5,000" : "too shallow"}) — unsafe for merchant settlement.`;
     } else {
-      const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
-      jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
-      if (
-        jupiterPriceImpactPct > 5 ||
-        poolReserveUsd < Math.max(5_000, usdEquivalent * 5)
-      ) {
-        liquiditySufficient = false;
-        liquidityMessage = `Severe settlement loss (${jupiterPriceImpactPct.toFixed(1)}% price impact) — unsafe for merchant settlement.`;
-      } else {
-        liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
-      }
+      liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
     }
   }
 
   const gate = evaluatePaySafetyGate({
     payTokenMint,
     payTokenSymbol,
-    spoofWarning,
-    isHoneypot: tokenInfo?.isHoneypot ?? null,
+    spoofWarning: shieldReport.spoofWarning,
+    isHoneypot: shieldReport.socials.isHoneypot,
     mintActive,
     freezeActive,
-    hasPermanentDelegate: Boolean(onchainSec?.hasPermanentDelegate),
-    hasTransferHook: Boolean(onchainSec?.hasTransferHook),
-    hasDefaultFrozen: Boolean(onchainSec?.hasDefaultFrozen),
-    isNonTransferable: Boolean(onchainSec?.isNonTransferable),
-    isPaused: Boolean(onchainSec?.isPaused),
-    hasPauseAuthority: Boolean(onchainSec?.hasPauseAuthority),
-    transferFeeBps: onchainSec?.transferFeeBps,
+    hasPermanentDelegate: Boolean(onchainSec.hasPermanentDelegate),
+    hasTransferHook: Boolean(onchainSec.hasTransferHook),
+    hasDefaultFrozen: Boolean(onchainSec.hasDefaultFrozen),
+    isNonTransferable: Boolean(onchainSec.isNonTransferable),
+    isPaused: Boolean(onchainSec.isPaused),
+    hasPauseAuthority: Boolean(onchainSec.hasPauseAuthority),
+    transferFeeBps: onchainSec.transferFeeBps,
     liquiditySufficient,
     liquidityMessage,
     extremeConcentration,
     concentrationPct: top10Pct ?? top1Pct ?? 90,
+    shieldScore: shieldReport.score,
+    shieldVerdict: shieldReport.verdict,
+    effectiveLiquidityUsd: poolReserveUsd,
+    hardCapReason: shieldReport.hardCapApplied?.reason ?? null,
+    priceDivergenceWarning: shieldReport.priceDivergenceWarning ?? null,
   });
 
   const cleanNote = params.memoNote?.trim() || "";
@@ -203,7 +234,7 @@ export async function buildPayQuote(params: {
     memoNote: cleanNote || null,
     solanaPayUri,
     qrDataUrl,
-    fiatRates: fiatRes.rates,
+    fiatRates: shieldReport.fiatRates,
     fetchedAt: new Date().toISOString(),
   };
 }

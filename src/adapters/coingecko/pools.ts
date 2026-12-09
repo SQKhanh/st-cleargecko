@@ -1,7 +1,6 @@
 import { SOL_MINT, USDC_MINT } from "@/domain/constants";
 import type {
   DiscoveryPoolItem,
-  OhlcvCandle,
   PoolSummary,
   SearchResultItem,
   TradePulseItem,
@@ -197,10 +196,14 @@ export async function fetchCgTokenPools(mint: string): Promise<PoolSummary[]> {
     const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
     const pc = (a.price_change_percentage as Record<string, unknown> | undefined) || {};
     const createdAt = typeof a.pool_created_at === "string" ? a.pool_created_at : null;
+    const baseId = item.relationships?.base_token?.data?.id || "";
+    const quoteId = item.relationships?.quote_token?.data?.id || "";
     return {
       address: String(a.address || ""),
       name: String(a.name || "Solana Pool"),
       dex: String(item.relationships?.dex?.data?.id || "solana-dex"),
+      baseTokenAddress: baseId ? baseId.replace(/^solana_/, "") : null,
+      quoteTokenAddress: quoteId ? quoteId.replace(/^solana_/, "") : null,
       reserveUsd: parseNum(a.reserve_in_usd, 0),
       volume24hUsd: parseNum(vol.h24, 0),
       priceChange24hPct: parseNullableNum(pc.h24),
@@ -269,37 +272,4 @@ export async function fetchCgTokenTrades(mint: string): Promise<{
     largestSellUsd,
     recentTrades: parsed,
   };
-}
-
-export async function fetchCgPoolOhlcv(
-  poolAddress: string,
-  timeframe: "24h" | "48h" | "30d" = "48h"
-): Promise<OhlcvCandle[]> {
-  if (!poolAddress) return [];
-  const pathSeg =
-    timeframe === "24h"
-      ? "minute?aggregate=15&limit=96"
-      : timeframe === "30d"
-        ? "day?aggregate=1&limit=30"
-        : "hour?aggregate=1&limit=48";
-
-  const res = await cgGet<{ data?: { attributes?: { ohlcv_list?: number[][] } } }>(
-    `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${pathSeg}`,
-    60_000
-  );
-
-  const list = res.data?.data?.attributes?.ohlcv_list;
-  if (!Array.isArray(list)) return [];
-
-  return list
-    .map((c) => ({
-      timestamp: Number(c[0] || 0),
-      open: Number(c[1] || 0),
-      high: Number(c[2] || 0),
-      low: Number(c[3] || 0),
-      close: Number(c[4] || 0),
-      volume: Number(c[5] || 0),
-    }))
-    .filter((c) => c.timestamp > 0 && c.close > 0)
-    .sort((a, b) => a.timestamp - b.timestamp);
 }

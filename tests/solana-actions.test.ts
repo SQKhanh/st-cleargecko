@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { GET as wellKnownActionsGet } from "@/app/.well-known/actions.json/route";
+import { GET as actionsGet } from "@/app/actions.json/route";
 import { isValidSolanaAddress } from "@/lib/solana";
 import {
   buildShieldActionGetPayload,
@@ -129,7 +131,7 @@ describe("Solana Actions v2 & Address Validation", () => {
     expect(payload.links.actions[2].parameters?.[0].name).toBe("amount");
   });
 
-  it("protects users with explicit confirmRisk=true action for HIGH_RUG_RISK tokens", () => {
+  it("protects users with explicit confirmRisk=true action for HIGH_RUG_RISK tokens", async () => {
     const payload = buildShieldActionGetPayload(
       makeReport("HIGH_RUG_RISK"),
       "https://st-cleargecko.vercel.app"
@@ -137,5 +139,12 @@ describe("Solana Actions v2 & Address Validation", () => {
     expect(payload.title).toContain("WARNING HIGH RUG RISK");
     expect(payload.links.actions).toHaveLength(1);
     expect(payload.links.actions[0].href).toContain("confirmRisk=true");
+
+    const rRoot = await actionsGet();
+    const rWellKnown = await wellKnownActionsGet();
+    expect(rRoot.status).toBe(200);
+    expect(rWellKnown.status).toBe(200);
+    expect(rWellKnown.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await rWellKnown.json()).toEqual(await rRoot.json());
   });
 });

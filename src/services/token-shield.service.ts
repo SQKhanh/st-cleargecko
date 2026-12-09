@@ -20,8 +20,13 @@ import { checkUsEquitySession } from "@/domain/scoring/equity-session";
 import { computeMevSlippageGuide } from "@/domain/scoring/mev-slippage";
 import { computeShieldScore } from "@/domain/scoring/safety-caps";
 import type { TokenShieldReport } from "@/domain/types";
+import {
+  detectPriceDivergence,
+  pickPreferredPoolForToken,
+  resolveEffectiveLiquidityAndVolume,
+} from "@/domain/validation/market-sanity";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildProvenanceEntry } from "./provenance";
+import { buildShieldProvenance } from "./provenance";
 
 export async function buildTokenShieldReport(mintInput: string): Promise<TokenShieldReport> {
   const mint = mintInput.trim();
@@ -64,15 +69,30 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
   const symbol = overview?.symbol || "UNKNOWN";
   const name = overview?.name || "Solana Token";
   const priceUsd = overview?.priceUsd ?? (mint === SOL_MINT ? fiatRes.solPriceUsd : 0);
-  const totalReserveUsd =
-    overview?.totalReserveUsd || pools.reduce((acc, p) => acc + p.reserveUsd, 0);
-
-  const primaryPoolAddress = pools[0]?.address || overview?.topPoolAddress || "";
   const coingeckoCoinId = info?.coingeckoCoinId ?? overview?.coingeckoCoinId ?? null;
+  const tradeSampleVolUsd = trades.buyVolumeUsd + trades.sellVolumeUsd;
+  const { effectiveReserveUsd: totalReserveUsd, effectiveVolume24hUsd: volume24hUsd } =
+    resolveEffectiveLiquidityAndVolume({
+      coingeckoCoinId,
+      overviewReserveUsd: overview?.totalReserveUsd ?? 0,
+      overviewVolume24hUsd: overview?.volume24hUsd ?? 0,
+      pools,
+      tradeSampleVolumeUsd: tradeSampleVolUsd,
+    });
+
+  const pickedPool = pickPreferredPoolForToken(pools, mint);
+  const primaryPoolAddress = pickedPool.pool?.address || overview?.topPoolAddress || "";
+  const tokenSide = pickedPool.isQuoteToken ? "quote" : "base";
   const slippageTiers = mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
   const [ohlcv48h, coinProfile, roundTrip250] = await Promise.all([
-    primaryPoolAddress ? fetchCgPoolOhlcv(primaryPoolAddress, "48h") : Promise.resolve([]),
+    primaryPoolAddress
+      ? fetchCgPoolOhlcv(primaryPoolAddress, "48h", {
+          tokenSide,
+          targetMint: mint,
+          expectedPriceUsd: priceUsd,
+        })
+      : Promise.resolve([]),
     fetchCgCoinProfile(coingeckoCoinId).catch(() => null),
     simulateRoundTripTrade({
       mint,
@@ -83,6 +103,15 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       existingBuyQuote: rawQuotes.q250,
     }).catch(() => null),
   ]);
+
+  const tier50 = slippageTiers.find((t) => t.usdAmount === 50);
+  const tier250 = slippageTiers.find((t) => t.usdAmount === 250);
+  const effectiveDexPriceUsd =
+    tier50?.effectivePriceUsd ?? tier250?.effectivePriceUsd ?? null;
+  const priceDivergence = detectPriceDivergence({
+    cgPriceUsd: priceUsd,
+    dexPriceUsd: effectiveDexPriceUsd,
+  });
 
   const top1Pct = topHolders[0]?.percentage ?? null;
   const computedTop10 =
@@ -96,7 +125,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     priceUsd,
     fdvUsd: overview?.fdvUsd ?? null,
     totalReserveUsd,
-    volume24hUsd: overview?.volume24hUsd ?? pools[0]?.volume24hUsd ?? 0,
+    volume24hUsd,
     mintAuthority: onchain.mintAuthority,
     freezeAuthority: onchain.freezeAuthority,
     rpcVerified: onchain.rpcVerified,
@@ -148,59 +177,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const lpLockedPct = lockedValues.length > 0 ? Math.max(...lockedValues) : null;
 
-  const encMint = encodeURIComponent(mint);
-  const solscanTokenUrl = `https://solscan.io/token/${mint}`;
-  const gtUrl = `https://www.geckoterminal.com/solana/tokens/${mint}`;
-  const provenanceDetails = [
-    buildProvenanceEntry(
-      `cg:/onchain/networks/solana/tokens/${encMint}?include=top_pools`,
-      "CoinGecko",
-      "Token Price & Reserves",
-      `/onchain/networks/solana/tokens/${mint.slice(0, 6)}..`,
-      overviewRes.cacheHit,
-      gtUrl
-    ),
-    buildProvenanceEntry(
-      `cg:/onchain/networks/solana/tokens/${encMint}/info`,
-      "CoinGecko",
-      "Metadata & Security",
-      `/tokens/${mint.slice(0, 6)}../info`,
-      undefined,
-      gtUrl
-    ),
-    buildProvenanceEntry(
-      `cg:/onchain/networks/solana/tokens/${encMint}/top_holders`,
-      "CoinGecko",
-      "Top Holders",
-      `/tokens/${mint.slice(0, 6)}../top_holders`,
-      undefined,
-      gtUrl
-    ),
-    buildProvenanceEntry(
-      `cg:/onchain/networks/solana/tokens/${encMint}/trades`,
-      "CoinGecko",
-      "Last 300 DEX Trades",
-      `/tokens/${mint.slice(0, 6)}../trades`,
-      undefined,
-      gtUrl
-    ),
-    buildProvenanceEntry(
-      `rpc:mint:${mint}`,
-      "Solana RPC",
-      "Onchain Mint & Freeze",
-      "getAccountInfo(jsonParsed)",
-      undefined,
-      solscanTokenUrl
-    ),
-    buildProvenanceEntry(
-      `jup:q:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v:${mint}:250000000:100`,
-      "Jupiter",
-      "Quote & Exit Route",
-      "/swap/v1/quote ($250)",
-      undefined,
-      `https://jup.ag/swap/USDC-${mint}`
-    ),
-  ];
+  const provenanceDetails = buildShieldProvenance(mint, overviewRes.cacheHit);
 
   return {
     mint,
@@ -214,8 +191,15 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     marketCapUsd: overview?.marketCapUsd ?? null,
     fdvUsd: overview?.fdvUsd ?? null,
     totalReserveUsd,
-    volume24hUsd: overview?.volume24hUsd ?? pools[0]?.volume24hUsd ?? 0,
+    volume24hUsd,
     score: scoring.score,
+    rawScore: scoring.rawScore,
+    hardCapApplied: scoring.hardCapApplied,
+    priceDivergenceWarning: priceDivergence.warning,
+    priceDivergencePct: priceDivergence.divergencePct,
+    effectiveDexPriceUsd,
+    primaryPoolAddress: primaryPoolAddress || null,
+    primaryPoolIsQuote: pickedPool.isQuoteToken,
     verdict: scoring.verdict,
     verdictLabel: scoring.verdictLabel,
     verdictColor: scoring.verdictColor,

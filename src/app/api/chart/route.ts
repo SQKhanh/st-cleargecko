@@ -18,6 +18,9 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const pool = (url.searchParams.get("pool") || "").trim();
     const tfRaw = (url.searchParams.get("timeframe") || "48h").toLowerCase().trim();
+    const mintParam = (url.searchParams.get("mint") || "").trim();
+    const tokenSideRaw = (url.searchParams.get("tokenSide") || "").toLowerCase().trim();
+    const expPriceRaw = Number(url.searchParams.get("expectedPrice") || "0");
 
     if (!isValidSolanaAddress(pool)) {
       return NextResponse.json(
@@ -33,7 +36,11 @@ export async function GET(req: Request) {
     }
 
     const timeframe = tfRaw as "24h" | "48h" | "30d";
-    const candles = await fetchCgPoolOhlcv(pool, timeframe);
+    const candles = await fetchCgPoolOhlcv(pool, timeframe, {
+      tokenSide: tokenSideRaw === "quote" ? "quote" : tokenSideRaw === "base" ? "base" : undefined,
+      targetMint: isValidSolanaAddress(mintParam) ? mintParam : undefined,
+      expectedPriceUsd: Number.isFinite(expPriceRaw) && expPriceRaw > 0 ? expPriceRaw : undefined,
+    });
     return NextResponse.json({ pool, timeframe, candles }, { status: 200 });
   } catch (err) {
     const message = sanitizePublicError(err, "Failed to fetch chart.");
