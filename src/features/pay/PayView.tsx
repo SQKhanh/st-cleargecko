@@ -5,12 +5,19 @@ import { AlertCircle, Loader2, QrCode } from "lucide-react";
 import { ExplainTip } from "@/components/ExplainTip";
 import {
   DEFAULT_DEMO_MERCHANT,
+  DEFAULT_SAMPLE_WALLET,
   FIAT_CONFIG,
   PAY_TOKEN_OPTIONS,
+  TRADER_SAMPLE_WALLET,
 } from "@/domain/constants";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
+import {
+  detectAddressPoisoningSimilarity,
+  splitAddressHighlight,
+} from "@/domain/validation/poisoning";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayInvoiceCard } from "./PayInvoiceCard";
+import { PayTokenSelector } from "./PayTokenSelector";
 
 const DEFAULT_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
   usd: "25",
@@ -139,6 +146,13 @@ export function PayView({
 
   const activeCurrencyCfg = FIAT_CONFIG[currency];
   const quickAmounts = QUICK_AMOUNTS_BY_CURRENCY[currency];
+  const poisoningMatch = detectAddressPoisoningSimilarity(recipient, [
+    connectedWallet,
+    DEFAULT_DEMO_MERCHANT,
+    DEFAULT_SAMPLE_WALLET,
+    TRADER_SAMPLE_WALLET,
+  ]);
+  const addrParts = poisoningMatch ? splitAddressHighlight(recipient) : null;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -196,57 +210,12 @@ export function PayView({
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                2. Customer Payment Token
-              </label>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setShowCustomMint((v) => !v)}
-                  className="inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  {showCustomMint ? "Hide custom mint" : "Or paste another mint ▾"}
-                </button>
-                <ExplainTip term="mint_address" />
-              </div>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {PAY_TOKEN_OPTIONS.map((opt) => {
-                const active = payTokenMint === opt.mint;
-                return (
-                  <button
-                    key={opt.mint}
-                    type="button"
-                    onClick={() => updatePayTokenMint(opt.mint)}
-                    className={`rounded-xl border px-3 py-2.5 text-left transition ${
-                      active
-                        ? "border-slate-900 bg-slate-900 text-white shadow-xs"
-                        : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="text-xs font-bold">{opt.symbol}</div>
-                    <div className={`truncate text-[10px] ${active ? "text-slate-300" : "text-slate-500"}`}>
-                      {opt.name}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            {showCustomMint && (
-              <div className="mt-2.5">
-                <input
-                  type="text"
-                  aria-label="Custom SPL Token Mint Address"
-                  value={payTokenMint}
-                  onChange={(e) => updatePayTokenMint(e.target.value)}
-                  placeholder="Paste any Solana SPL token mint address..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
-                />
-              </div>
-            )}
-          </div>
+          <PayTokenSelector
+            payTokenMint={payTokenMint}
+            showCustomMint={showCustomMint}
+            onToggleCustomMint={() => setShowCustomMint((v) => !v)}
+            onSelectMint={updatePayTokenMint}
+          />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -271,6 +240,23 @@ export function PayView({
                 placeholder="Solana recipient public key..."
                 className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 font-mono text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
               />
+              {poisoningMatch && addrParts && (
+                <div
+                  data-testid="poisoning-warning"
+                  className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900"
+                >
+                  <div className="font-bold">Possible Address Poisoning Lookalike!</div>
+                  <p className="mt-0.5 leading-snug">
+                    Prefix &amp; suffix mimic saved key ({poisoningMatch.matchedReference.slice(0, 4)}..
+                    {poisoningMatch.matchedReference.slice(-4)}). Check highlighted middle:{" "}
+                    <span className="font-mono">
+                      {addrParts.prefix}
+                      <strong className="underline">{addrParts.middle}</strong>
+                      {addrParts.suffix}
+                    </span>
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

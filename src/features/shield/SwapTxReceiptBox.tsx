@@ -94,6 +94,16 @@ export function SwapTxReceiptBox({
                 ? "Onchain state simulation passed with 0 execution errors."
                 : pf.errorMessage}
             </p>
+            {pf.decodedIntent && (
+              <p
+                data-testid="decoded-tx-intent"
+                className={`mt-1 font-medium ${
+                  pf.decodedIntent.hasDangerousAuthorityOp ? "text-rose-700" : "text-emerald-700"
+                }`}
+              >
+                Intent Decoder: {pf.decodedIntent.plainEnglishSummary}
+              </p>
+            )}
             {pf.logs.length > 0 && (
               <details className="mt-1">
                 <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-500 hover:text-slate-800">

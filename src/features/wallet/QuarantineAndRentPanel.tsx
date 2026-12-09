@@ -169,7 +169,7 @@ export function QuarantineAndRentPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900">Reclaim Idle SOL Rent</h3>
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 tabular-nums">
-                    {rentSummary.emptyAccountCount} empty accounts · +{rentSummary.totalRentSol.toFixed(4)} SOL (
+                    {rentSummary.emptyAccountCount} empty account{rentSummary.emptyAccountCount === 1 ? "" : "s"} · +{rentSummary.totalRentSol.toFixed(4)} SOL (
                     {formatFiatValue(rentSummary.totalRentUsd, currency, report.fiatRates)})
                   </span>
                 </div>
@@ -202,7 +202,7 @@ export function QuarantineAndRentPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-emerald-800">
                   {reclaimPlan.preflight.ok
-                    ? `RPC Pre-Flight Passed (${reclaimPlan.accountCount} accounts -> +${reclaimPlan.reclaimSol.toFixed(4)} SOL)`
+                    ? `RPC Pre-Flight Passed (${reclaimPlan.accountCount} account${reclaimPlan.accountCount === 1 ? "" : "s"} -> +${reclaimPlan.reclaimSol.toFixed(4)} SOL)`
                     : `Simulation Warning: ${reclaimPlan.preflight.errorMessage || "Check wallet RPC state"}`}
                 </span>
                 {reclaimPlan.preflight.unitsConsumed !== null && (
@@ -211,6 +211,11 @@ export function QuarantineAndRentPanel({
                   </span>
                 )}
               </div>
+              {reclaimPlan.preflight.decodedIntent && (
+                <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                  Intent Decoder: {reclaimPlan.preflight.decodedIntent.plainEnglishSummary}
+                </p>
+              )}
 
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button

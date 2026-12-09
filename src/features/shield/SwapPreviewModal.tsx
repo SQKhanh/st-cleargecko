@@ -26,16 +26,11 @@ interface SwapPreviewModalProps {
 
 const QUICK_USD = [25, 50, 100, 250];
 
-export function SwapPreviewModal({
-  open,
-  initialUsdAmount = 50,
-  onClose,
-  report,
-  currency,
-  connectedWallet,
-  onConnectWallet,
-  onSignAndSendTx,
-}: SwapPreviewModalProps) {
+export function SwapPreviewModal(props: SwapPreviewModalProps) {
+  const {
+    open, initialUsdAmount = 50, onClose, report, currency,
+    connectedWallet, onConnectWallet, onSignAndSendTx,
+  } = props;
   const [usdAmount, setUsdAmount] = useState<number>(initialUsdAmount);
   const [sim, setSim] = useState<RoundTripSimulation | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -259,6 +254,14 @@ export function SwapPreviewModal({
                 <span className="text-slate-500">Best DEX Route</span>
                 <span className="font-semibold text-slate-800">{sim.routeBuy || "Unavailable"}</span>
               </div>
+              {report.mevSlippageGuide && (
+                <div className="flex items-start justify-between gap-2 pt-0.5 text-[11px]">
+                  <span className="text-slate-500">MEV Safe Slippage</span>
+                  <span className={`text-right font-semibold ${report.mevSlippageGuide.sandwichWarning ? "text-amber-700" : "text-emerald-700"}`}>
+                    {(report.mevSlippageGuide.recommendedBps / 100).toFixed(1)}% max ({report.mevSlippageGuide.recommendedBps} bps){report.mevSlippageGuide.sandwichWarning ? " · Split swaps" : ""}
+                  </span>
+                </div>
+              )}
             </div>
           ) : null}
         </div>

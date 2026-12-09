@@ -112,6 +112,30 @@ export function ScoreTelemetryCard({
           <span className="font-bold text-rose-700">No Exit Route</span>
         )}
       </div>
+
+      {report.coinProfile?.change30dPct !== null &&
+        report.coinProfile?.change30dPct !== undefined &&
+        Number.isFinite(report.coinProfile.change30dPct) && (
+          <div
+            data-testid="what-if-30d"
+            className="flex items-center justify-between px-1 text-[11px] text-slate-500 tabular-nums"
+          >
+            <span>30D What-If ({formatFiatValue(100, currency, report.fiatRates)} held)</span>
+            <strong
+              className={
+                report.coinProfile.change30dPct >= 0 ? "text-emerald-700" : "text-rose-700"
+              }
+            >
+              {formatFiatValue(
+                Math.max(0, 100 * (1 + report.coinProfile.change30dPct / 100)),
+                currency,
+                report.fiatRates
+              )}{" "}
+              ({report.coinProfile.change30dPct >= 0 ? "+" : ""}
+              {report.coinProfile.change30dPct.toFixed(1)}%)
+            </strong>
+          </div>
+        )}
     </div>
   );
 }

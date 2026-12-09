@@ -41,7 +41,7 @@ export function AppFooter({ activeMint }: AppFooterProps) {
           </Link>
         </div>
         <div className="text-[11px] text-slate-400">
-          ClearGecko v7.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+          ClearGecko v8.0 · CoinGecko provides data; 0–100 Shield Scores are computed independently · 0% hidden fee.
         </div>
       </div>
     </footer>
