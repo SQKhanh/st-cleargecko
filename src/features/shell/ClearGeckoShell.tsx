@@ -14,6 +14,7 @@ import {
   buildWatchlistEntryFromReport,
   loadWatchlist,
   saveWatchlist,
+  syncWatchlistWithReport,
   toggleWatchlistItem,
   type WatchlistItem,
 } from "@/lib/watchlist";
@@ -94,6 +95,16 @@ export function ClearGeckoShell({
       // ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    if (!report) return;
+    setWatchlist((prev) => {
+      const { next, changed } = syncWatchlistWithReport(prev, report);
+      if (!changed) return prev;
+      saveWatchlist(next);
+      return next;
+    });
+  }, [report]);
 
   const loadTokenReport = useCallback(async (mint: string, pushHistory = true) => {
     const clean = mint.trim();

@@ -7,6 +7,9 @@ import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
 
 interface PriceChartProps {
   poolAddress: string | null;
+  mint?: string;
+  expectedPrice?: number;
+  isQuoteToken?: boolean;
   candles: OhlcvCandle[];
   currency: FiatCurrency;
   fiatRates: Record<FiatCurrency, number>;
@@ -17,6 +20,9 @@ type Timeframe = "24h" | "48h" | "30d";
 
 export function PriceChart({
   poolAddress,
+  mint,
+  expectedPrice,
+  isQuoteToken,
   candles,
   currency,
   fiatRates,
@@ -42,8 +48,12 @@ export function PriceChart({
     if (cacheByTf[tf] || !poolAddress) return;
     setLoadingTf(true);
     try {
+      const sideParam = isQuoteToken ? "&tokenSide=quote" : "";
+      const mintParam = mint ? `&mint=${encodeURIComponent(mint)}` : "";
+      const expParam =
+        expectedPrice && expectedPrice > 0 ? `&expectedPrice=${expectedPrice}` : "";
       const res = await fetch(
-        `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}`
+        `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}${mintParam}${sideParam}${expParam}`
       );
       if (res.ok) {
         const json = (await res.json()) as { candles?: OhlcvCandle[] };

@@ -10,6 +10,10 @@ import {
   PAY_TOKEN_OPTIONS,
   TRADER_SAMPLE_WALLET,
 } from "@/domain/constants";
+import {
+  DEFAULT_PAY_AMOUNT_BY_CURRENCY,
+  QUICK_PAY_AMOUNTS_BY_CURRENCY,
+} from "@/domain/pay/pay-policy";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import {
   detectAddressPoisoningSimilarity,
@@ -19,27 +23,7 @@ import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayInvoiceCard } from "./PayInvoiceCard";
 import { PayTokenSelector } from "./PayTokenSelector";
 
-const DEFAULT_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
-  usd: "25",
-  vnd: "500000",
-  eur: "25",
-  gbp: "20",
-  cad: "35",
-  aud: "40",
-  php: "1500",
-};
-
-const QUICK_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
-  usd: ["10", "25", "100"],
-  vnd: ["250000", "500000", "1500000"],
-  eur: ["10", "25", "100"],
-  gbp: ["10", "20", "75"],
-  cad: ["15", "35", "125"],
-  aud: ["15", "40", "150"],
-  php: ["500", "1500", "5000"],
-};
-
-const ALL_DEFAULTS = new Set(Object.values(DEFAULT_AMOUNT_BY_CURRENCY));
+const ALL_DEFAULTS = new Set(Object.values(DEFAULT_PAY_AMOUNT_BY_CURRENCY));
 
 interface PayViewProps {
   currency: FiatCurrency;
@@ -54,7 +38,7 @@ export function PayView({
   initialPayMint,
   onPayMintChange,
 }: PayViewProps) {
-  const [fiatAmount, setFiatAmount] = useState<string>(DEFAULT_AMOUNT_BY_CURRENCY[currency]);
+  const [fiatAmount, setFiatAmount] = useState<string>(DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]);
   const [payTokenMint, setPayTokenMint] = useState<string>(
     initialPayMint || PAY_TOKEN_OPTIONS[0].mint
   );
@@ -63,6 +47,7 @@ export function PayView({
   const [quote, setQuote] = useState<PayQuoteResult | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<"amount" | "address" | "token" | null>(null);
   const [showCustomMint, setShowCustomMint] = useState<boolean>(() =>
     Boolean(initialPayMint && !PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint))
   );
@@ -77,7 +62,7 @@ export function PayView({
   );
 
   useEffect(() => {
-    setFiatAmount((prev) => (ALL_DEFAULTS.has(prev) ? DEFAULT_AMOUNT_BY_CURRENCY[currency] : prev));
+    setFiatAmount((prev) => (ALL_DEFAULTS.has(prev) ? DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency] : prev));
   }, [currency]);
 
   useEffect(() => {
@@ -97,14 +82,22 @@ export function PayView({
 
   const fetchQuote = useCallback(async () => {
     const num = Number(fiatAmount);
-    if (!Number.isFinite(num) || num <= 0) {
+    if (!fiatAmount.trim() || !Number.isFinite(num) || num <= 0) {
       setQuote(null);
-      setError("Enter an amount greater than 0.");
+      setErrorKind("amount");
+      setError("Enter a valid positive payment amount greater than 0.");
+      return;
+    }
+    if (num > 100_000_000) {
+      setQuote(null);
+      setErrorKind("amount");
+      setError("Payment amount exceeds the 100,000,000 safety limit per invoice.");
       return;
     }
     const cleanRecipient = recipient.trim();
     if (!isValidSolanaAddress(cleanRecipient)) {
       setQuote(null);
+      setErrorKind("address");
       setError(
         "Enter a valid Solana recipient address (32–44 Base58 chars). ClearGecko never defaults away an empty or mistyped destination."
       );
@@ -114,6 +107,7 @@ export function PayView({
     const reqId = ++latestQuoteReqRef.current;
     setLoading(true);
     setError(null);
+    setErrorKind(null);
     try {
       const res = await fetch("/api/pay/quote", {
         method: "POST",
@@ -133,7 +127,15 @@ export function PayView({
     } catch (e) {
       if (reqId !== latestQuoteReqRef.current) return;
       setQuote(null);
-      setError(e instanceof Error ? e.message : "Quote error.");
+      const msg = e instanceof Error ? e.message : "Quote error.";
+      setError(msg);
+      setErrorKind(
+        /amount|0\.01|exceed/i.test(msg)
+          ? "amount"
+          : /recipient|destination|address/i.test(msg)
+            ? "address"
+            : "token"
+      );
     } finally {
       if (reqId === latestQuoteReqRef.current) setLoading(false);
     }
@@ -145,7 +147,7 @@ export function PayView({
   }, [fetchQuote]);
 
   const activeCurrencyCfg = FIAT_CONFIG[currency];
-  const quickAmounts = QUICK_AMOUNTS_BY_CURRENCY[currency];
+  const quickAmounts = QUICK_PAY_AMOUNTS_BY_CURRENCY[currency];
   const poisoningMatch = detectAddressPoisoningSimilarity(recipient, [
     connectedWallet,
     DEFAULT_DEMO_MERCHANT,
@@ -189,7 +191,7 @@ export function PayView({
                 value={fiatAmount}
                 onChange={(e) => setFiatAmount(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-lg font-semibold text-slate-900 tabular-nums outline-none transition focus:border-slate-900 focus:bg-white"
-                placeholder={DEFAULT_AMOUNT_BY_CURRENCY[currency]}
+                placeholder={DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]}
               />
               <span className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700">
                 {activeCurrencyCfg.code}
@@ -302,6 +304,7 @@ export function PayView({
         currency={currency}
         quote={quote}
         error={error}
+        errorKind={errorKind}
         onSwitchToken={updatePayTokenMint}
       />
     </div>

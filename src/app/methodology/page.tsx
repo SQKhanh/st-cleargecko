@@ -1,7 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Database, ShieldCheck } from "lucide-react";
-import { COINGECKO_ATTRIBUTION } from "@/domain/constants";
+import { CoinGeckoAttribution } from "@/components/shared/CoinGeckoAttribution";
+import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 
 export default async function MethodologyPage({
@@ -68,7 +69,8 @@ export default async function MethodologyPage({
             <ArrowLeft className="h-4 w-4" />
             Back to ClearGecko
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             <ShieldCheck className="h-5 w-5 text-emerald-600" />
             <span className="text-sm font-bold">ClearGecko Methodology</span>
           </div>
@@ -172,22 +174,16 @@ export default async function MethodologyPage({
             <li>• Unicode homoglyph / lookalike spoof ticker → capped at ≤ 20/100.</li>
             <li>• No executable $250 exit route or &gt;25% round-trip slippage collapse → capped at ≤ 28/100 (HIGH RUG RISK).</li>
             <li>• Extreme non-regulated insider concentration (Top 10 &gt; 90% or Top 1 &gt; 60%) or Active Freeze Authority → capped at ≤ 30/100 (HIGH RUG RISK).</li>
-            <li>• Unregulated Permanent Delegate extension or Liquidity &lt; $5,000 → capped at ≤ 35/100.</li>
-            <li>• Active Mint Authority → capped at ≤ 55/100 (never rated SAFE TO SWAP).</li>
-            <li>• Solana Pay Guardrails → Hard-blocks QR creation for un-settleable, frozen, spoofed, or extreme-concentration tokens, and never falls back silently on an invalid recipient address.</li>
+            <li>• Unregulated Permanent Delegate, Mutable Transfer Hook, or Effective Liquidity &lt; $5,000 → capped at ≤ 35/100 (HIGH RUG RISK).</li>
+            <li>• Token-2022 Transfer Fee ≥ 5% → capped at ≤ 45/100; Unregulated Pause Authority → ≤ 50/100; Active Unregulated Mint Authority → ≤ 55/100.</li>
+            <li>• Newly launched DEX pool (&lt; 24 hours old) → capped at ≤ 64/100 (PROCEED WITH CAUTION, never SAFE TO SWAP); pool &lt; 72 hours old → ≤ 72/100.</li>
+            <li>• Solana Pay Guardrails → Uses live Shield assessment to hard-block QR creation for HIGH RUG RISK, &lt;$5K liquidity, frozen, spoofed, or extreme-concentration tokens, and refuses silent fallback on invalid recipients or amounts.</li>
             <li>• Zero-Fee Read-Only Guarantee → ClearGecko charges 0% swap/pay fees and never requests blind off-chain signatures.</li>
           </ul>
         </section>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-500">
-          <a
-            href={COINGECKO_ATTRIBUTION.apiUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-slate-700 hover:underline"
-          >
-            {COINGECKO_ATTRIBUTION.text}
-          </a>
+        <footer className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">
+          <CoinGeckoAttribution compact />
           <Link href="/" className="font-semibold text-emerald-700 hover:underline">
             Return to Live Scanner →
           </Link>

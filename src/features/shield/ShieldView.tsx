@@ -109,7 +109,10 @@ export function ShieldView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
           <PriceChart
-            poolAddress={report.topPools[0]?.address ?? null}
+            poolAddress={report.primaryPoolAddress ?? report.topPools[0]?.address ?? null}
+            mint={report.mint}
+            expectedPrice={report.priceUsd}
+            isQuoteToken={report.primaryPoolIsQuote}
             candles={report.ohlcv48h}
             symbol={report.symbol}
             currency={currency}

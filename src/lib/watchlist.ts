@@ -125,3 +125,46 @@ export function buildWatchlistEntryFromReport(report: {
     savedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Keeps saved Watchlist scores, verdict colors, and prices synced whenever a mint is re-inspected.
+ */
+export function syncWatchlistWithReport(
+  current: WatchlistItem[],
+  report: {
+    mint: string;
+    symbol: string;
+    name: string;
+    score: number;
+    verdictColor: "emerald" | "amber" | "rose";
+    verdictLabel: string;
+    priceUsd: number;
+    priceChange24hPct: number | null;
+  }
+): { next: WatchlistItem[]; changed: boolean } {
+  let changed = false;
+  const next = current.map((item) => {
+    if (item.mint !== report.mint) return item;
+    if (
+      item.score === report.score &&
+      item.verdictColor === report.verdictColor &&
+      item.verdictLabel === report.verdictLabel &&
+      item.priceUsd === report.priceUsd &&
+      item.priceChange24hPct === report.priceChange24hPct
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      symbol: report.symbol,
+      name: report.name,
+      score: report.score,
+      verdictColor: report.verdictColor,
+      verdictLabel: report.verdictLabel,
+      priceUsd: report.priceUsd,
+      priceChange24hPct: report.priceChange24hPct,
+    };
+  });
+  return { next, changed };
+}

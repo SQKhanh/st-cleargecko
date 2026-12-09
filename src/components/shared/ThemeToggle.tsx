@@ -11,7 +11,7 @@ export function ThemeToggle() {
     return (
       <span
         aria-hidden="true"
-        className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white sm:h-8 sm:w-8"
       />
     );
   }
@@ -25,7 +25,7 @@ export function ThemeToggle() {
       data-testid="theme-toggle"
       aria-label={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
       title={isDark ? "Switch to Light Mode" : "Switch to Obsidian Dark Mode"}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:h-8 sm:w-8"
     >
       {isDark ? (
         <Sun className="h-4 w-4 text-amber-400" />

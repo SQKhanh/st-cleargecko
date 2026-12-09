@@ -11,6 +11,7 @@ import {
   resolveEffectiveLiquidityAndVolume,
 } from "../src/domain/validation/market-sanity";
 import { buildShieldActionGetPayload } from "../src/lib/solana-actions";
+import { syncWatchlistWithReport } from "../src/lib/watchlist";
 
 const REVBTC_MINT = "5ak8nkhs2wNGCPPEiDfbm73LzBHEXWC6ZvgsUKiFpump";
 const TWO_MINT = "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump";
@@ -373,5 +374,33 @@ describe("ClearGecko v9.0 Invariants (INV-13 .. INV-16)", () => {
     expect(twoOut.verdictLabel).toBe("PROCEED WITH CAUTION");
     expect(twoOut.hardCapApplied?.code).toBe("NEW_POOL_LT_24H");
     expect(twoOut.hardCapApplied?.reason).toContain("24 hours");
+
+    const synced = syncWatchlistWithReport(
+      [
+        {
+          mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          symbol: "BONK",
+          name: "Bonk",
+          score: 91,
+          verdictColor: "emerald",
+          verdictLabel: "SAFE TO SWAP",
+          priceUsd: 0.0000018,
+          priceChange24hPct: 1,
+          savedAt: "2026-12-08T00:00:00Z",
+        },
+      ],
+      {
+        mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        symbol: "BONK",
+        name: "Bonk",
+        score: 95,
+        verdictColor: "emerald",
+        verdictLabel: "SAFE TO SWAP",
+        priceUsd: 0.00000191,
+        priceChange24hPct: 2.4,
+      }
+    );
+    expect(synced.changed).toBe(true);
+    expect(synced.next[0].score).toBe(95);
   });
 });

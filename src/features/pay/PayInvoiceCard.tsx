@@ -23,6 +23,7 @@ interface PayInvoiceCardProps {
   currency: FiatCurrency;
   quote: PayQuoteResult | null;
   error: string | null;
+  errorKind?: "amount" | "address" | "token" | null;
   onSwitchToken: (mint: string) => void;
 }
 
@@ -30,6 +31,7 @@ export function PayInvoiceCard({
   currency,
   quote,
   error,
+  errorKind,
   onSwitchToken,
 }: PayInvoiceCardProps) {
   const { copy, isCopied } = useClipboardFeedback();
@@ -57,12 +59,19 @@ export function PayInvoiceCard({
         <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/80 p-5 text-xs text-rose-950">
           <div className="flex items-center gap-2 font-bold text-rose-800">
             <ShieldAlert className="h-4 w-4 text-rose-600" />
-            <span>Invoice Paused for Address Safety</span>
+            <span>
+              {errorKind === "amount"
+                ? "Invalid Payment Amount"
+                : errorKind === "token"
+                  ? "Invoice Paused for Token Check"
+                  : "Invoice Paused for Address Safety"}
+            </span>
           </div>
           <p className="mt-2 leading-relaxed">{error}</p>
           <p className="mt-1.5 text-[11px] text-rose-800/90">
-            Your funds remain untouched — ClearGecko refuses to generate a Solana Pay QR unless your destination wallet
-            address is valid.
+            {errorKind === "amount"
+              ? "Please enter a numeric amount between 0.01 and 100,000,000 before ClearGecko generates a QR code."
+              : "Your funds remain untouched — ClearGecko refuses to generate a Solana Pay QR unless both destination wallet and token check pass safely."}
           </p>
         </div>
       ) : quote ? (

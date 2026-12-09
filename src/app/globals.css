@@ -40,6 +40,10 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+[data-tour] {
+  scroll-margin-top: 112px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -66,7 +70,9 @@ html.dark .bg-white\/70 {
 
 html.dark .bg-slate-100,
 html.dark .bg-slate-100\/90,
-html.dark .bg-slate-200 {
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/75,
+html.dark .bg-slate-200\/60 {
   background-color: #1e293b;
 }
 
@@ -146,18 +152,25 @@ html.dark .ring-emerald-200\/80 {
 html.dark .text-emerald-950,
 html.dark .text-emerald-900,
 html.dark .text-emerald-800,
-html.dark .text-emerald-700 {
+html.dark .text-emerald-800\/80,
+html.dark .text-emerald-700,
+html.dark .text-emerald-700\/70 {
   color: #34d399;
 }
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/80,
 html.dark .bg-amber-50\/75,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/50,
 html.dark .bg-amber-100,
+html.dark .bg-amber-100\/60,
 html.dark .bg-amber-200\/80 {
   background-color: rgba(245, 158, 11, 0.14);
 }
 html.dark .border-amber-200,
+html.dark .border-amber-200\/90,
+html.dark .border-amber-200\/80,
 html.dark .border-amber-300,
 html.dark .ring-amber-200\/80,
 html.dark .ring-amber-300 {
@@ -166,6 +179,7 @@ html.dark .ring-amber-300 {
 }
 html.dark .text-amber-950,
 html.dark .text-amber-900,
+html.dark .text-amber-900\/90,
 html.dark .text-amber-800,
 html.dark .text-amber-700 {
   color: #fbbf24;
@@ -180,6 +194,7 @@ html.dark .bg-rose-100 {
   background-color: rgba(244, 63, 94, 0.15);
 }
 html.dark .border-rose-200,
+html.dark .border-rose-200\/90,
 html.dark .border-rose-300,
 html.dark .ring-rose-200\/80 {
   border-color: rgba(244, 63, 94, 0.36);
@@ -188,6 +203,7 @@ html.dark .ring-rose-200\/80 {
 html.dark .text-rose-950,
 html.dark .text-rose-900,
 html.dark .text-rose-800,
+html.dark .text-rose-800\/90,
 html.dark .text-rose-700,
 html.dark .text-rose-600 {
   color: #fb7185;

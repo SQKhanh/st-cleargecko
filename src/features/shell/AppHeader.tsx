@@ -31,7 +31,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-1.5 sm:gap-3 sm:px-6 sm:py-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-xs sm:h-9 sm:w-9">
             <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -56,7 +56,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => onModeChange("shield")}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
               mode === "shield" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -66,7 +66,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => onModeChange("pay")}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
               mode === "pay" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -77,7 +77,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => onModeChange("wallet")}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
               mode === "wallet" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -91,7 +91,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:min-h-0 sm:min-w-0"
             title="Open 20-second beginner guide"
           >
             <Compass className="h-3.5 w-3.5 text-emerald-600" />
@@ -102,7 +102,7 @@ export function AppHeader({
             aria-label="Display currency"
             value={currency}
             onChange={(e) => onCurrencyChange(e.target.value as FiatCurrency)}
-            className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 sm:px-2.5"
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none hover:border-slate-300 sm:min-h-0 sm:px-2.5"
           >
             {Object.entries(FIAT_CONFIG).map(([code, cfg]) => (
               <option key={code} value={code}>
@@ -115,7 +115,7 @@ export function AppHeader({
             <button
               type="button"
               onClick={onConnectWallet}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:px-3"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:min-h-0 sm:min-w-0 sm:px-3"
             >
               <Wallet className="h-3.5 w-3.5 text-emerald-400" />
               <span className="hidden sm:inline">
@@ -129,7 +129,7 @@ export function AppHeader({
                 type="button"
                 aria-label="Disconnect wallet"
                 onClick={onDisconnectWallet}
-                className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 sm:min-h-0 sm:min-w-0"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>

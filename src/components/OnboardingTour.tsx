@@ -69,10 +69,13 @@ export function OnboardingTour({
         const target = await waitForElement(selector, 1500);
         if (cancelled) return;
         if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          const rect = target.getBoundingClientRect();
+          const hdrHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 88;
+          const desiredTop = window.scrollY + rect.top - (hdrHeight + 24);
+          window.scrollTo({ top: Math.max(0, desiredTop), behavior: "instant" });
           setTimeout(() => {
             if (!cancelled) advanceFn();
-          }, 180);
+          }, 90);
         } else {
           advanceFn();
         }
@@ -175,13 +178,18 @@ export function OnboardingTour({
         },
       ];
 
+      const hdrHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 88;
+      const firstRect = firstEl.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, window.scrollY + firstRect.top - (hdrHeight + 24)), behavior: "instant" });
+
       const driverObj = driver({
         showProgress: true,
         progressText: "Step {{current}} of {{total}}",
         allowClose: true,
         allowKeyboardControl: true,
-        smoothScroll: true,
-        stagePadding: 8,
+        smoothScroll: false,
+        stagePadding: 6,
+        popoverOffset: 14,
         stageRadius: 20,
         overlayColor: "#0F172A",
         overlayOpacity: 0.45,

@@ -104,28 +104,30 @@ export function DeepMarketExplorer({
             {activeRadarItems.slice(0, 6).map((item) => (
               <div
                 key={`${radarTab}-${item.poolAddress || item.mint}`}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/75 bg-slate-50/50 p-3.5 transition hover:bg-white"
+                className="flex flex-col gap-2.5 rounded-2xl border border-slate-200/75 bg-slate-50/50 p-3.5 transition hover:bg-white sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
-                <button
-                  type="button"
-                  onClick={() => onSelectMint(item.mint)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <TokenAvatar imageUrl={item.imageUrl} symbol={item.symbol} size="md" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-slate-900">{item.symbol}</span>
-                      <span className="truncate text-[11px] text-slate-400">{item.dex}</span>
+                <div className="flex items-start justify-between gap-2 sm:min-w-0 sm:flex-1 sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => onSelectMint(item.mint)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <TokenAvatar imageUrl={item.imageUrl} symbol={item.symbol} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-slate-900">{item.symbol}</span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                          {item.dex}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 hidden text-xs text-slate-500 tabular-nums sm:block">
+                        Pool Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)} · Age{" "}
+                        {formatAgeHours(item.ageHours)}
+                      </div>
                     </div>
-                    <div className="truncate text-xs text-slate-500 tabular-nums">
-                      Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)} · Age{" "}
-                      {formatAgeHours(item.ageHours)}
-                    </div>
-                  </div>
-                </button>
+                  </button>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <div className="text-right tabular-nums">
+                  <div className="shrink-0 text-right tabular-nums sm:hidden">
                     <div className="text-xs font-bold text-slate-900">
                       {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
                     </div>
@@ -140,11 +142,35 @@ export function DeepMarketExplorer({
                       </div>
                     )}
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-slate-200/60 pt-2 sm:border-t-0 sm:pt-0">
+                  <div className="text-xs text-slate-500 tabular-nums sm:hidden">
+                    Pool Liq <strong className="text-slate-800">{formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}</strong> ·{" "}
+                    {formatAgeHours(item.ageHours)}
+                  </div>
+
+                  <div className="hidden shrink-0 text-right tabular-nums sm:block">
+                    <div className="text-xs font-bold text-slate-900">
+                      {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
+                    </div>
+                    {item.priceChange24hPct !== null && (
+                      <div
+                        className={`text-[11px] font-semibold ${
+                          item.priceChange24hPct >= 0 ? "text-emerald-600" : "text-rose-600"
+                        }`}
+                      >
+                        {item.priceChange24hPct >= 0 ? "+" : ""}
+                        {item.priceChange24hPct.toFixed(1)}%
+                      </div>
+                    )}
+                  </div>
+
                   {item.mint !== report.mint && (
                     <button
                       type="button"
                       onClick={() => onStartCompare(item.mint)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white"
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0"
                     >
                       <ArrowLeftRight className="h-3 w-3" />
                       Compare

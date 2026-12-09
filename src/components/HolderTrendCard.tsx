@@ -30,8 +30,16 @@ export function HolderTrendCard({
     const padY = 14;
 
     const vals = points.map((p) => p.holders);
-    const min = Math.min(...vals);
-    const max = Math.max(...vals);
+    let minIdx = 0;
+    let maxIdx = 0;
+    for (let i = 1; i < vals.length; i++) {
+      if (vals[i] < vals[minIdx]) minIdx = i;
+      if (vals[i] > vals[maxIdx]) maxIdx = i;
+    }
+    const min = vals[minIdx];
+    const max = vals[maxIdx];
+    const lowTimestamp = points[minIdx].timestamp;
+    const peakTimestamp = points[maxIdx].timestamp;
     const mid = (min + max) / 2;
     // Enforce >= ±4% scale floor so small +/-1% changes render as calm, honest slopes instead of fake crashes
     const rawSpan = max - min;
@@ -58,7 +66,7 @@ export function HolderTrendCard({
       height - padY
     ).toFixed(1)} L${pts[0].x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
 
-    return { width, height, pts, linePath, areaPath, min, max };
+    return { width, height, pts, linePath, areaPath, min, max, lowTimestamp, peakTimestamp };
   }, [points]);
 
   if (!chart) return null;
@@ -82,11 +90,11 @@ export function HolderTrendCard({
     month: "short",
     day: "numeric",
   });
-  const startLabel = new Date(points[0].timestamp).toLocaleDateString("en-US", {
+  const lowLabel = new Date(chart.lowTimestamp).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
-  const endLabel = new Date(points[points.length - 1].timestamp).toLocaleDateString("en-US", {
+  const peakLabel = new Date(chart.peakTimestamp).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
@@ -206,10 +214,10 @@ export function HolderTrendCard({
 
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
         <span>
-          {startLabel}: {chart.min.toLocaleString("en-US")} low
+          Low ({lowLabel}): {chart.min.toLocaleString("en-US")}
         </span>
         <span>
-          {endLabel}: {chart.max.toLocaleString("en-US")} peak · Now {latestHolders.toLocaleString("en-US")}
+          Peak ({peakLabel}): {chart.max.toLocaleString("en-US")} · Now {latestHolders.toLocaleString("en-US")}
         </span>
       </div>
     </div>

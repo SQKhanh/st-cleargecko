@@ -183,6 +183,11 @@ export function TradeSimulator({
           </div>
 
           <p className="mt-2 text-xs leading-relaxed opacity-90">{sim.verdictNote}</p>
+          {sim.buyTokensUi !== null && sim.buyTokensUi > 0 && (
+            <p className="mt-1 text-[11px] opacity-80 tabular-nums">
+              Live Jupiter implied entry price: {formatFiatValue(sim.usdAmount / sim.buyTokensUi, currency, fiatRates)} per {symbol}
+            </p>
+          )}
 
           <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/85 p-3 text-xs text-slate-800">
             <div>

@@ -61,6 +61,18 @@ export function PillarsBreakdown({ report, currency }: PillarsBreakdownProps) {
         </div>
       )}
 
+      {report.hardCapApplied && (
+        <div
+          data-testid="pillar-hard-cap-banner"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-2.5 text-xs text-amber-950"
+        >
+          <strong>
+            Raw Pillar Sum: {report.hardCapApplied.rawScore}/100 → Hard-Capped to {report.score}/100
+          </strong>{" "}
+          <span>(Reason: {report.hardCapApplied.reason})</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
         {report.pillars.map((pillar) => {
           const badgeCls =

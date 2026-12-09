@@ -1,6 +1,26 @@
 import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "../constants";
 import type { FiatCurrency, RiskVerdict } from "../types";
 
+export const DEFAULT_PAY_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
+  usd: "25",
+  vnd: "500000",
+  eur: "25",
+  gbp: "20",
+  cad: "35",
+  aud: "40",
+  php: "1500",
+};
+
+export const QUICK_PAY_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
+  usd: ["10", "25", "100"],
+  vnd: ["250000", "500000", "1500000"],
+  eur: ["10", "25", "100"],
+  gbp: ["10", "20", "75"],
+  cad: ["15", "35", "125"],
+  aud: ["15", "40", "150"],
+  php: ["500", "1500", "5000"],
+};
+
 export function computePayTokenQuantity(params: {
   fiatAmount: number;
   currency: FiatCurrency;

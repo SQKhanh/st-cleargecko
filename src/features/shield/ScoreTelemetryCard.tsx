@@ -113,6 +113,25 @@ export function ScoreTelemetryCard({
         )}
       </div>
 
+      {report.hardCapApplied && (
+        <div
+          data-testid="hard-cap-note"
+          className="rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-amber-900"
+        >
+          Raw {report.hardCapApplied.rawScore}/100 → capped ≤{report.hardCapApplied.maxScore}:{" "}
+          <strong>{report.hardCapApplied.reason}</strong>
+        </div>
+      )}
+
+      {report.priceDivergenceWarning && (
+        <div
+          data-testid="price-divergence-note"
+          className="rounded-xl border border-rose-200 bg-rose-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-rose-900"
+        >
+          {report.priceDivergenceWarning}
+        </div>
+      )}
+
       {report.coinProfile?.change30dPct !== null &&
         report.coinProfile?.change30dPct !== undefined &&
         Number.isFinite(report.coinProfile.change30dPct) && (
