@@ -18,6 +18,12 @@ interface TokenPresetsBarProps {
   watchlist: WatchlistItem[];
   currency: FiatCurrency;
   fiatRates: Record<FiatCurrency, number>;
+  checkingDrift?: boolean;
+  autoRefreshDrift?: boolean;
+  lastDriftCheckAt?: string | null;
+  driftError?: string | null;
+  onToggleAutoRefresh?: (enabled: boolean) => void;
+  onCheckDrift?: () => void;
   onSelectMint: (mint: string) => void;
   onRemoveWatchlistMint: (mint: string) => void;
 }
@@ -28,6 +34,12 @@ export function TokenPresetsBar({
   watchlist,
   currency,
   fiatRates,
+  checkingDrift,
+  autoRefreshDrift,
+  lastDriftCheckAt,
+  driftError,
+  onToggleAutoRefresh,
+  onCheckDrift,
   onSelectMint,
   onRemoveWatchlistMint,
 }: TokenPresetsBarProps) {
@@ -62,6 +74,12 @@ export function TokenPresetsBar({
         activeMint={activeMint}
         currency={currency}
         fiatRates={fiatRates}
+        checkingDrift={checkingDrift}
+        autoRefreshDrift={autoRefreshDrift}
+        lastDriftCheckAt={lastDriftCheckAt}
+        driftError={driftError}
+        onToggleAutoRefresh={onToggleAutoRefresh}
+        onCheckDrift={onCheckDrift}
         onSelectMint={onSelectMint}
         onRemoveMint={onRemoveWatchlistMint}
       />

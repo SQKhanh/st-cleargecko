@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v12.0 Production Wave 1 Release Lock`  
-> **Remediation Progress:** `v11.1.2` (`bb3ec69`) -> `v12.0` adds Wave 1 real-world consumer POS & financial workflows without adding any 5th header tab (`<= 4` tabs strictly preserved): **1)** Live On-Chain Solana Pay Reference Verification (`/api/pay/verify`, auto-poll + Solscan proof), Split-Bill (`÷1..÷20`) & Shareable Merchant Invoice Links; **2)** Consumer Weekly Wallet Money Digest with honest `No Realized Trading History` handling, Top Gainer/Loser insights, CSV-injection-guarded Tax & PnL CSV Export + Printable Summary; **3)** Full Shareable Deep-Links (`/?tab=pay&...`, `/?tab=wallet&address=...`, `/?compare=A,B`) and 1-click **`Check Shield`** / **`Pay With This Token`** wallet row cross-flows.
+> **Document Status:** `ClearGecko v12.1 Complete Production Wave 2 Release Lock`  
+> **Remediation Progress:** `v12.0` (`ef9ac73`) -> `v12.1` completes **4/4** Production features without adding any 5th tab: **1)** Two-Sided Pre-Swap Route Cost (`From -> To` in local fiat `USD/VND/EUR/JPY/SGD...`, dual-side rug check, live CoinGecko + Jupiter v1 + read-only `tx-decoder.ts` Pre-Sign Intent verification); **2)** Watchlist Safety Drift Monitor (`savedScore/savedPriceUsd/savedLiquidityUsd` snapshots + `Check Drift` / `Auto 30s` + delta badges); **3)** Global Quick-Jump (`Ctrl+K` / `/`) keyboard palette + 1-click **Export `JSON Audit Receipt`**.
 
 ---
 

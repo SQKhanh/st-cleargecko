@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v12.0.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v12.1.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "12.0.0");
+    assert.equal(j.version, "12.1.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -618,6 +618,50 @@ async function main() {
 
     const badVer = await fetch(`${base}/api/pay/verify?reference=invalid`);
     assert.equal(badVer.status, 400);
+  });
+
+  await check("v12.1 WAVE 2: Two-sided swap route cost & tx decoder (SOL -> BONK in JPY) + Watchlist drift", async () => {
+    const twoRes = await fetch(`${base}/api/swap/two-sided`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        inputMint: "So11111111111111111111111111111111111111112",
+        outputMint: bonk,
+        fiatCurrency: "jpy",
+        fiatAmount: 4000,
+        slippageBps: 150,
+      }),
+    });
+    assert.equal(twoRes.status, 200);
+    const tj = await twoRes.json();
+    assert.equal(tj.blocked, false);
+    assert.equal(tj.quoteAvailable, true);
+    assert.equal(tj.inputSide.symbol.toUpperCase(), "SOL");
+    assert.equal(tj.outputSide.symbol.toUpperCase(), "BONK");
+    assert.equal(tj.costSummary.currency, "jpy");
+    assert.ok(tj.costSummary.paidFiat === 4000, "Expected paidFiat in JPY");
+    assert.ok(tj.costSummary.receivedTokensUi > 0, "Expected positive BONK received");
+
+    const sameMintRes = await fetch(`${base}/api/swap/two-sided`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        inputMint: bonk,
+        outputMint: bonk,
+        fiatCurrency: "usd",
+        fiatAmount: 25,
+      }),
+    });
+    assert.equal(sameMintRes.status, 400);
+
+    const driftRes = await fetch(`${base}/api/watchlist/drift?mints=${bonk},${jup}`);
+    assert.equal(driftRes.status, 200);
+    const dj = await driftRes.json();
+    assert.ok(Array.isArray(dj.snapshots) && dj.snapshots.length === 2, "Expected 2 watchlist drift snapshots");
+    assert.ok(typeof dj.snapshots[0].score === "number" && typeof dj.snapshots[0].liquidityUsd === "number");
+
+    const badDriftRes = await fetch(`${base}/api/watchlist/drift?mints=invalid_mint`);
+    assert.equal(badDriftRes.status, 400);
   });
 
   await check("GET /manifest.webmanifest (PWA Manifest)", async () => {

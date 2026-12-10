@@ -18,6 +18,12 @@ interface TokenSearchBarProps {
   loadingMint: boolean;
   presets: PresetItem[];
   watchlist: WatchlistItem[];
+  checkingDrift?: boolean;
+  autoRefreshDrift?: boolean;
+  lastDriftCheckAt?: string | null;
+  driftError?: string | null;
+  onToggleAutoRefresh?: (enabled: boolean) => void;
+  onCheckDrift?: () => void;
   errorMsg: string | null;
   onDismissError: () => void;
   onSetError: (msg: string | null, clearStaleReport?: boolean) => void;
@@ -28,8 +34,10 @@ interface TokenSearchBarProps {
 
 export function TokenSearchBar(props: TokenSearchBarProps) {
   const {
-    currency, report, loadingMint, presets, watchlist, errorMsg,
-    onDismissError, onSetError, onSelectMint, onRetry, onRemoveWatchlistMint,
+    currency, report, loadingMint, presets, watchlist,
+    checkingDrift, autoRefreshDrift, lastDriftCheckAt, driftError,
+    onToggleAutoRefresh, onCheckDrift,
+    errorMsg, onDismissError, onSetError, onSelectMint, onRetry, onRemoveWatchlistMint,
   } = props;
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
@@ -273,6 +281,12 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         watchlist={watchlist}
         currency={currency}
         fiatRates={activeRates}
+        checkingDrift={checkingDrift}
+        autoRefreshDrift={autoRefreshDrift}
+        lastDriftCheckAt={lastDriftCheckAt}
+        driftError={driftError}
+        onToggleAutoRefresh={onToggleAutoRefresh}
+        onCheckDrift={onCheckDrift}
         onSelectMint={(mint) => {
           setSearchResults([]);
           setDropdownOpen(false);

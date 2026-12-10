@@ -1,5 +1,15 @@
-# ClearGecko v12.0 — Production Wave 1 Execution Plan (`06-EXECUTION-PLAN.md`)
+# ClearGecko v12.1 — Production Wave 2 Execution Plan (`06-EXECUTION-PLAN.md`)
 
+> **Document Status:** `Completed — ClearGecko v12.1 Wave 2 / 2 (Built on Verified v12.0 ef9ac73)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `160` modules, `585` deps, `0` violations, `0` TS/ESLint `<= 300 LOC/file`, **`12/12` suites / `84/84` Vitest passed**), `npm run build` (`exit 0`: `28` routes incl. `/api/swap/two-sided` & `/api/watchlist/drift`, `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: **`40/40` live checks passed** incl. `POST /api/swap/two-sided` `SOL -> BONK` in `JPY` & `GET /api/watchlist/drift`), Playwright Wave 2 & Wave 1 E2E (`audit_v18_wave2.mjs` + `audit_v17_wave1.mjs`: `23 <= 24` Shield `<main button>`s, `Export JSON Audit Receipt` v12.1.0 w/ live `solanaSlot`, Two-Sided Swap local cost + `0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth` pre-sign decoder, Watchlist `Check Drift` `Δ +17pt · Liq +100.0%`, Global `Ctrl+K` / `/` Quick-Jump isolated outside inputs, Split `÷4` & `/api/pay/verify`, Weekly Digest CSV, `48/48` zero-overflow checks across `320..1440px` Light/Dark, `0` console/page/CSP errors).  
+> **Wave 2 Scope (`INV-32..INV-34`, `<= 300 LOC/file`, `0` 5th Tab):**
+> 1. Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`two-sided-quote.ts`, `api/swap/two-sided/route.ts`, `TwoSidedSwapForm.tsx` + `TwoSidedSwapResultBox.tsx` + `TwoSidedCustomMints.tsx` inside `SwapPreviewModal`).
+> 2. Watchlist Safety Drift Monitor (`watchlist.ts` baseline snapshots + `computeWatchlistDrift`, `api/watchlist/drift/route.ts`, `WatchlistBar.tsx` `Check Drift` + `Auto 30s`).
+> 3. Power-User Ergonomics: Global Quick-Jump (`Ctrl+K` / `/`, `QuickJumpModal.tsx`, `quick-jump.ts`) + **Export JSON Audit Receipt** (`audit-receipt.ts`, `SafeExecutionPanel.tsx`, `solanaSlot` capture).
+
+---
+
+## Previous Milestone (`v12.0` Wave 1 `ef9ac73` — Archived Evidence)
 > **Document Status:** `Completed — ClearGecko v12.0 (Wave 1 Production Release built on 99.0/100 v11.1.2 bb3ec69)`  
 > **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `149` modules, `528` deps, `0` violations, `0` TS/ESLint `<= 300 LOC/file`, **`11/11` suites / `80/80` Vitest passed**), `npm run build` (`exit 0`: `26` routes incl. `/api/pay/verify`, `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: **`39/39` live checks passed** incl. Split-Bill `÷4`, `reference` URI & live `/api/pay/verify`), Playwright Wave 1 E2E & 6-Viewport Audit (`audit_v17_wave1.mjs`: `22 <= 24` Shield main buttons, `/?compare=BONK,JUP`, Pay Split `÷4` & `Verify`, `/?tab=pay` Deep-Link hydration, Weekly Digest Zero-History + Trader Gainer/Loser + CSV download, `Pay With This Token` row cross-flow, `48/48` zero-overflow checks across `320..1440px` Light/Dark, `0` console/page/CSP errors).
 

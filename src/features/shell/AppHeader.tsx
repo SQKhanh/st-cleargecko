@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Compass, LogOut, QrCode, Shield, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { Compass, LogOut, QrCode, Search, Shield, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { FIAT_CONFIG } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
@@ -17,6 +17,7 @@ interface AppHeaderProps {
   onConnectWallet: () => void;
   onDisconnectWallet: () => void;
   onOpenGuide: () => void;
+  onOpenQuickJump?: () => void;
 }
 
 export function AppHeader({
@@ -28,6 +29,7 @@ export function AppHeader({
   onConnectWallet,
   onDisconnectWallet,
   onOpenGuide,
+  onOpenQuickJump,
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
@@ -101,6 +103,18 @@ export function AppHeader({
         </nav>
 
         <div className="order-2 flex shrink-0 items-center gap-1 sm:gap-1.5 xl:order-3">
+          {onOpenQuickJump && (
+            <button
+              type="button"
+              data-testid="quick-jump-trigger"
+              onClick={onOpenQuickJump}
+              title="Open Quick Jump (Ctrl+K or /)"
+              className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 xl:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5 text-slate-400" />
+              <span>Ctrl+K</span>
+            </button>
+          )}
           <ThemeToggle />
           <button
             type="button"

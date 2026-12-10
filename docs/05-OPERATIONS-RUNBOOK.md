@@ -1,6 +1,6 @@
 # Operations, CoinGecko Quota Model & Scale Runbook (`05-OPERATIONS-RUNBOOK.md`)
 
-> **Document Status:** `ClearGecko v12.0 Production Operations, Upstash KV_REST_API_* / UPSTASH_REDIS_REST_* & <= 5s Pay Verifier Runbook`  
+> **Document Status:** `ClearGecko v12.1 Complete Runbook (Two-Sided <= 6s Pre-Sign Intent, Drift Batch Endpoint, Upstash & Multi-RPC Resilience)`  
 > **Upstream Dependencies:** CoinGecko Analyst API (`pro-api.coingecko.com/api/v3` w/ bounded retry), Solana Mainnet JSON-RPC (`SOLANA_RPC_URL` + multi-mirror `2,800ms`-per-attempt / `8,000ms`-total deadline failover), Jupiter Quote & Swap v1 (`lite-api.jup.ag/swap/v1` w/ `503` degradation).
 
 ---

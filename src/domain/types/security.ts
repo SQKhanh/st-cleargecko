@@ -17,6 +17,7 @@ export interface OnchainSecurityState {
   scaledUiMultiplier?: number | null;
   isInterestBearing?: boolean;
   rpcVerified: boolean;
+  solanaSlot?: number | null;
 }
 
 export interface DecodedTxIntent {

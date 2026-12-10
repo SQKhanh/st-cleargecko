@@ -1,24 +1,24 @@
-# ClearGecko v12.0 — Know Before You Swap on Solana
+# ClearGecko v12.1 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Production Solana Consumer App (`4` clean tabs): Pre-Swap Rug Shield & Verified Protocol/LST Exemptions (`INF`, `jupSOL`, `ORCA`, `RAY`, `DRIFT`, `PYTH`), Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, Auto-Poll + Solscan proof, `÷1..÷20` Split-Bill, Shareable Merchant Invoice Links & `8`-decimal micro-BTC precision across `9` fiat currencies), Consumer Weekly Wallet Money Digest w/ Top Gainer/Loser + Risky Token Alerts + Formula-Safe Tax CSV Export + Printable PnL Summary + 1-Click `Check Shield` / `Pay With This Token` Row Actions, Shareable Compare/Wallet/Pay Deep-Links, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow Light & Obsidian Dark Parity.*
+> *Wise/Stripe-Grade Production Solana Consumer App (`4` clean tabs): Pre-Swap Rug Shield & Verified Protocol/LST Exemptions (`INF`, `jupSOL`, `ORCA`, `RAY`, `DRIFT`, `PYTH`), **Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`POST /api/swap/two-sided`)**, **Watchlist Safety Drift Monitor (`/api/watchlist/drift` + `Check Drift` & `Auto 30s`)**, Global `Ctrl+K`/`/` Quick-Jump & Verified **JSON Audit Receipt Export**, Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, `÷1..÷20` Split-Bill, Shareable Invoice Links & `8`-decimal micro-BTC precision across `9` fiat currencies), Consumer Weekly Wallet Money Digest w/ Top Gainer/Loser + Risky Token Alerts + Formula-Safe Tax CSV Export + Printable PnL Summary, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow Light & Obsidian Dark Parity.*
 
-![ClearGecko v12.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v12.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v12.0`)
+## Architecture & Engineering Spec Docs (`ClearGecko v12.1`)
 
 | Spec Document | Purpose |
 |---|---|
 | [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
-| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-31` |
-| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Single-Row `<= 68px` Desktop Header, POS Split-Bill + Pay Verification UX, Weekly Tax Digest + Printable Summary, Shareable Deep-Links & `48/48` Zero-Overflow Multi-Viewport Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 12.0.0`) |
+| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-34` |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Single-Row `<= 68px` Desktop Header, Two-Sided Swap Preview, Watchlist Drift Badges, POS Split-Bill + Pay Verification UX, Quick-Jump (`Ctrl+K`/`/`) & `48/48` Zero-Overflow Multi-Viewport Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 12.1.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
@@ -41,9 +41,9 @@ Existing Solana explorers and alerts overwhelm everyday users with raw jargon (*
 
 ### 1. Pre-Sign Swap Preview Modal, MEV Guard, Human Tx Decoder & Dual-Theme UI
 - **Dual Light / Obsidian Dark Theme (`ThemeToggle` + Anti-FOUC):** 1-tap Light (Stripe/Wise daytime) and Obsidian Dark (`#0B0F17` / `#111827`, `WCAG 2.1 AA >= 4.5:1`) with synchronous pre-hydration `<script>`, chart/popover/tour dark parity, theme-aware Safety Receipt PNGs, and a strict `#FFFFFF` QR quiet zone in all modes (`INV-12`).
-- **Swap Safely (`SwapPreviewModal`):** Displays a read-only `$0.00` fee receipt, **MEV Safe-Slippage Recommender (`30–300 bps`)**, unsigned Jupiter swap build via `POST /api/actions/shield/[mint]`, live **Solana RPC `simulateTransaction` pre-flight** (`POST /api/preflight`), and offline **Tx Intent Instruction Decoder** (`src/adapters/solana/tx-decoder.ts`, verifying `0` `SetAuthority`/`Approve`/`Burn` traps).
-- **Dynamic Live OpenGraph Previews (`/opengraph-image` & `/shield/[mint]/opengraph-image`) + `30D What-If` (`$100 -> $X`):** Server-rendered `1200×630` preview cards + 30-day behavioral anchor inside `ScoreTelemetryCard` (`0` added API calls).
-- **Zero-Login Personal Watchlist & PWA Manifest (`/manifest.webmanifest`):** 1-tap `Watch` / `Saved` pill persisting locally with batch CoinGecko `/api/prices` live refresh.
+- **Swap Safely (`SwapPreviewModal` + `TwoSidedSwapForm`):** Supports both **Two-Sided Pre-Swap Route Cost** (choose any `From` & `To` mint, inspect both security verdicts with hard blocks on unsafe tokens, compute exact local currency cost from live CoinGecko FX + Jupiter v1, and inspect offline decoded instructions via `tx-decoder.ts` (`0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth`) bounded `<= 6s`) and `$25–$250` round-trip check, plus live `Export JSON Audit Receipt` (with Solana Slot, `hardCaps`, and CoinGecko/RPC/Jupiter provenance).
+- **Zero-Login Personal Watchlist Drift Monitor (`WatchlistBar` + `/api/watchlist/drift`):** Persists initial `savedScore` / `savedPriceUsd` / `savedLiquidityUsd` baselines locally and compares against live CoinGecko + Solana telemetry via `Check Drift` or `Auto 30s` polling, highlighting `Δ Score · Liq % · Px %` without mutating baselines.
+- **Global Quick-Jump (`Ctrl+K` / `/`) & `30D What-If` (`$100 -> $X`):** Keyboard-first command palette across all 4 tabs, preset tickers, pasted mints, and wallets (`ArrowUp`/`ArrowDown`/`Enter`/`Esc`), dynamic `1200×630` OpenGraph cards, and PWA Manifest (`/manifest.webmanifest`).
 - **30-Day Holder Momentum & Verify Live Sources:** Honest-scale 30-day holder trend plus HTTP `200 OK` & ms-latency receipts with Solscan/GeckoTerminal verification links.
 
 ![ClearGecko v9.1 Obsidian Dark Theme Desktop Shield Check](docs/screenshots/08-dark-mode-shield.png)
@@ -143,7 +143,7 @@ npm run dev
 
 ### 3. Run Architecture Gate, Automated Tests & Production Build
 ```bash
-# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, 47 Vitest unit tests)
+# Architecture Harness Gate (ESLint max-lines <= 300 globally, dependency-cruiser, TypeScript, Vitest unit/route suite)
 npm run check:arch
 
 # Next.js Production build
@@ -163,12 +163,13 @@ npm run test:live
 src/
 ├── domain/                         # Pure TypeScript business rules (0 React/Next/network deps)
 │   ├── constants.ts                # Mint allowlists (REGULATED_ASSETS_BY_MINT), presets & sample wallets
-│   ├── types/{token,wallet}.ts     # Shared domain TypeScript interfaces & DTOs
-│   ├── format/fiat.ts              # 7-currency localization (USD, VND/T₫, EUR, GBP, CAD, AUD, PHP)
-│   ├── validation/{solana-address,text}.ts
+│   ├── types/{security,token,wallet}.ts # Shared domain TypeScript interfaces & DTOs
+│   ├── format/{fiat,audit-receipt}.ts   # 9-currency localization & JSON audit receipt builder
+│   ├── navigation/{deep-link,quick-jump}.ts # Deep-link codecs & Ctrl+K / / quick-jump resolver
 │   ├── scoring/*                   # 6-pillar scoring, Token-2022 risk checks, caps & spoof quarantine
-│   ├── pay/pay-policy.ts           # INV-06 & INV-07 Solana Pay settlement safety gate
-│   └── wallet/wallet-policy.ts     # INV-01 cash-out normalization & BigInt empty-ATA rent math
+│   ├── pay/{pay-policy,two-sided-quote}.ts # Solana Pay gates & two-sided pre-swap cost/safety math
+│   ├── watchlist/watchlist.ts      # Personal watchlist snapshot baselines & drift delta math
+│   └── wallet/{wallet-policy,weekly-digest}.ts # Cash-out normalization, ATA rent & tax CSV digest
 ├── infra/                          # Cross-cutting runtime infrastructure
 │   ├── cache.ts                    # Pluggable CacheStore (Bounded LRU + Singleflight + Upstash Redis)
 │   ├── security.ts                 # Bounded rate limiter & URL/key-scrubbed error hygiene
@@ -176,16 +177,19 @@ src/
 ├── adapters/                       # External data gateways (CoinGecko Analyst, Solana RPC, Jupiter v1)
 ├── services/                       # Use-case orchestration (Shield, Wallet Audit, Pay Quote, Preflight, Rent Reclaim)
 ├── app/                            # Next.js App Router SSR pages, metadata, OpenGraph & /api/* routes
-│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes
+│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes (v12.1.0)
+│   ├── api/swap/two-sided/route.ts # Two-sided pre-swap cost, safety gate & read-only tx decoder
+│   ├── api/watchlist/drift/route.ts # Batch Watchlist safety/price/liquidity drift endpoint
+│   ├── api/pay/verify/route.ts     # Live Solana Pay on-chain reference confirmation
 │   ├── api/preflight/route.ts      # Live Solana RPC simulateTransaction pre-flight verification
 │   ├── api/prices/route.ts         # Batch Watchlist live price refresh endpoint
 │   ├── api/wallet/reclaim/route.ts # Safe empty-ATA CloseAccount-only transaction builder
 │   └── ...
 ├── features/                       # Cohesive UI modules (<= 300 LOC/file)
-│   ├── shell/                      # AppHeader, TokenSearchBar, SearchDropdown, WatchlistBar, AppFooter
-│   ├── shield/                     # VerdictHeroCard, ScoreTelemetryCard, SafeExecutionPanel, SwapPreviewModal, PillarsBreakdown, DeepMarketExplorer
-│   ├── pay/                        # PayView & PayInvoiceCard
-│   └── wallet/                     # WalletSearchHeader, WalletDigestAndPnl, QuarantineAndRentPanel, HoldingsTable
-├── components/                     # Shared pure UI primitives & charts (ExplainTip, PriceChart, HolderTrendCard, ComparePanel, TradeSimulator)
-└── hooks/                          # Client hooks (useClipboardFeedback, useWalletSession)
+│   ├── shell/                      # AppHeader, TokenSearchBar, WatchlistBar (Drift), ShellMainSections, AppFooter
+│   ├── shield/                     # VerdictHeroCard, SafeExecutionPanel (JSON Export), TwoSidedSwapForm, SwapPreviewModal, PillarsBreakdown, DeepMarketExplorer
+│   ├── pay/                        # PayView, PaySplitSelector, PayVerifyStatusBox & PayInvoiceCard
+│   └── wallet/                     # WalletSearchHeader, WalletDigestAndPnl, WalletTaxSummaryCard, QuarantineAndRentPanel, HoldingsTable
+├── components/                     # Shared pure UI primitives & charts (QuickJumpModal, ExplainTip, PriceChart, HolderTrendCard, ComparePanel)
+└── hooks/                          # Client hooks (useClipboardFeedback, useWalletSession, useWatchlistState, useClearGeckoPreferences)
 ```

@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { ExplainTipProvider } from "@/components/ExplainTip";
 import { OnboardingTour } from "@/components/OnboardingTour";
+import { QuickJumpModal } from "@/components/shared/QuickJumpModal";
 import { BONK_MINT } from "@/domain/constants";
+import type { QuickJumpAction } from "@/domain/navigation/quick-jump";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { PayView } from "@/features/pay/PayView";
-import { DeepMarketExplorer } from "@/features/shield/DeepMarketExplorer";
-import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
-import { ShieldView } from "@/features/shield/ShieldView";
-import { WalletView } from "@/features/wallet/WalletView";
 import { useClearGeckoPreferences } from "@/hooks/useClearGeckoPreferences";
 import { useDiscoveryFeeds } from "@/hooks/useDiscoveryFeeds";
 import { useWalletSession } from "@/hooks/useWalletSession";
@@ -19,7 +16,8 @@ import { useWatchlistState } from "@/hooks/useWatchlistState";
 import { safeFetchJson } from "@/shared/fetch-json";
 import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
-import { type PresetItem, TokenSearchBar } from "./TokenSearchBar";
+import { ShellSecondarySections, ShellShieldSection } from "./ShellMainSections";
+import { type PresetItem } from "./TokenSearchBar";
 
 interface ClearGeckoShellProps {
   initialReport: TokenShieldReport | null;
@@ -70,9 +68,16 @@ export function ClearGeckoShell({
   const [radarCompareMint, setRadarCompareMint] = useState<string | null>(initialCompareMint);
   const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
   const [tourOpen, setTourOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
 
   const {
     watchlist,
+    checkingDrift,
+    autoRefreshDrift,
+    setAutoRefreshDrift,
+    driftError,
+    lastDriftCheckAt,
+    handleCheckDrift,
     handleToggleWatchlist,
     handleRemoveWatchlistMint,
   } = useWatchlistState(report);
@@ -169,6 +174,28 @@ export function ClearGeckoShell({
     }
   }, []);
 
+  const handleQuickJumpAction = useCallback(
+    (action: QuickJumpAction) => {
+      if (action.tab === "pay" && action.mint) {
+        setPayTokenMint(action.mint);
+        handleModeChange("pay");
+        return;
+      }
+      if (action.tab === "wallet" && action.wallet) {
+        setInspectedWallet(action.wallet);
+        syncWalletUrl(action.wallet);
+        handleModeChange("wallet");
+        return;
+      }
+      if (action.tab === "shield" && action.mint) {
+        void loadTokenReport(action.mint);
+        return;
+      }
+      handleModeChange(action.tab);
+    },
+    [handleModeChange, loadTokenReport, syncWalletUrl]
+  );
+
   return (
     <ExplainTipProvider>
       <div className="flex min-h-screen flex-col">
@@ -181,6 +208,7 @@ export function ClearGeckoShell({
           onConnectWallet={() => void connectWallet().then((pk) => !pk && handleModeChange("wallet"))}
           onDisconnectWallet={() => void disconnectWallet()}
           onOpenGuide={() => setTourOpen(true)}
+          onOpenQuickJump={() => setQuickJumpOpen(true)}
         />
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
@@ -194,106 +222,67 @@ export function ClearGeckoShell({
           )}
 
           {mode === "shield" && (
-            <div className="space-y-6">
-              <TokenSearchBar
-                currency={currency}
-                report={report}
-                loadingMint={loadingMint}
-                presets={presets}
-                watchlist={watchlist}
-                errorMsg={errorMsg}
-                onDismissError={() => setErrorMsg(null)}
-                onSetError={handleSearchError}
-                onSelectMint={(m) => void loadTokenReport(m)}
-                onRetry={handleRetryLast}
-                onRemoveWatchlistMint={handleRemoveWatchlistMint}
-              />
-
-              {loadingMint && !report ? (
-                <div className="flex h-64 items-center justify-center rounded-3xl border border-slate-200/80 bg-white">
-                  <div className="flex items-center gap-2.5 text-sm font-medium text-slate-500">
-                    <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-                    Loading live CoinGecko, Solana RPC &amp; Jupiter data...
-                  </div>
-                </div>
-              ) : !report && errorMsg ? (
-                <ShieldErrorCard message={errorMsg} onRetry={handleRetryLast} />
-              ) : report ? (
-                <div className={loadingMint ? "opacity-60 transition-opacity" : ""}>
-                  <ShieldView
-                    report={report}
-                    currency={currency}
-                    onUseForPay={(m) => {
-                      setPayTokenMint(m);
-                      handleModeChange("pay");
-                    }}
-                    appOrigin={appOrigin}
-                    connectedWallet={connectedWallet}
-                    onConnectWallet={connectWallet}
-                    onSignAndSendTx={signAndSendBase64Tx}
-                    isWatchlisted={watchlist.some((w) => w.mint === report.mint)}
-                    onToggleWatchlist={() => handleToggleWatchlist(report)}
-                    initialCompareMint={radarCompareMint}
-                    onClearInitialCompare={() => setRadarCompareMint(null)}
-                  />
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          {mode === "radar" && (
-            <DeepMarketExplorer
+            <ShellShieldSection
+              currency={currency}
               report={report}
-              currency={currency}
-              trending={trending}
-              newPools={newPools}
-              safest={safest}
-              rwa={rwa}
-              onSelectMint={(m) => {
-                setRadarCompareMint(null);
-                void loadTokenReport(m);
-              }}
-              onStartCompare={(m) => {
-                setRadarCompareMint(m);
-                handleModeChange("shield");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              onInspectWallet={(addr) => {
-                setInspectedWallet(addr);
-                handleModeChange("wallet");
-              }}
-            />
-          )}
-
-          {mode === "pay" && (
-            <PayView
-              currency={currency}
-              connectedWallet={connectedWallet}
-              initialPayMint={payTokenMint}
-              initialPayConfig={initialPayConfig}
+              loadingMint={loadingMint}
+              presets={presets}
+              watchlist={watchlist}
+              checkingDrift={checkingDrift}
+              autoRefreshDrift={autoRefreshDrift}
+              lastDriftCheckAt={lastDriftCheckAt}
+              driftError={driftError}
+              errorMsg={errorMsg}
               appOrigin={appOrigin}
-              onPayMintChange={setPayTokenMint}
-            />
-          )}
-
-          {mode === "wallet" && (
-            <WalletView
-              currency={currency}
               connectedWallet={connectedWallet}
-              initialWalletAddress={inspectedWallet ?? deepLinkWallet}
-              appOrigin={appOrigin}
-              onInspectToken={(m) => void loadTokenReport(m)}
-              onPayWithToken={(m) => {
+              radarCompareMint={radarCompareMint}
+              onToggleAutoRefresh={setAutoRefreshDrift}
+              onCheckDrift={() => void handleCheckDrift()}
+              onDismissError={() => setErrorMsg(null)}
+              onSetError={handleSearchError}
+              onSelectMint={(m) => void loadTokenReport(m)}
+              onRetry={handleRetryLast}
+              onRemoveWatchlistMint={handleRemoveWatchlistMint}
+              onUseForPay={(m) => {
                 setPayTokenMint(m);
                 handleModeChange("pay");
               }}
-              onWalletAddressChange={(addr) => {
-                setInspectedWallet(addr);
-                syncWalletUrl(addr);
-              }}
+              onConnectWallet={connectWallet}
               onSignAndSendTx={signAndSendBase64Tx}
+              onToggleWatchlist={handleToggleWatchlist}
+              onClearInitialCompare={() => setRadarCompareMint(null)}
             />
           )}
+
+          <ShellSecondarySections
+            mode={mode}
+            report={report}
+            currency={currency}
+            trending={trending}
+            newPools={newPools}
+            safest={safest}
+            rwa={rwa}
+            connectedWallet={connectedWallet}
+            payTokenMint={payTokenMint}
+            initialPayConfig={initialPayConfig}
+            appOrigin={appOrigin}
+            inspectedWallet={inspectedWallet}
+            deepLinkWallet={deepLinkWallet}
+            onModeChange={handleModeChange}
+            onSelectMint={(m) => {
+              setRadarCompareMint(null);
+              void loadTokenReport(m);
+            }}
+            onStartCompare={(m) => {
+              setRadarCompareMint(m);
+              handleModeChange("shield");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onPayMintChange={setPayTokenMint}
+            onInspectWallet={setInspectedWallet}
+            onSyncWalletUrl={syncWalletUrl}
+            onSignAndSendTx={signAndSendBase64Tx}
+          />
         </main>
 
         <AppFooter activeMint={report?.mint ?? null} />
@@ -302,6 +291,13 @@ export function ClearGeckoShell({
           open={tourOpen}
           onClose={() => setTourOpen(false)}
           onJumpMode={handleModeChange}
+        />
+
+        <QuickJumpModal
+          open={quickJumpOpen}
+          onOpen={() => setQuickJumpOpen(true)}
+          onClose={() => setQuickJumpOpen(false)}
+          onExecuteAction={handleQuickJumpAction}
         />
       </div>
     </ExplainTipProvider>

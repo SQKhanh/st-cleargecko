@@ -15,7 +15,11 @@ const JUP_SWAP_ENDPOINTS = [
 export async function buildJupiterSwapTransaction(params: {
   userPublicKey: string;
   outputMint: string;
-  usdcAmount: number;
+  usdcAmount?: number;
+  inputMint?: string;
+  inputDecimals?: number;
+  inputAmountUi?: number;
+  slippageBps?: number;
 }): Promise<{
   swapTransaction: string;
   outAmount: string;
@@ -24,13 +28,22 @@ export async function buildJupiterSwapTransaction(params: {
   routeSummary: string;
   networkFeeSol: number;
 }> {
-  const inputMint = params.outputMint === USDC_MINT ? SOL_MINT : USDC_MINT;
+  const inputMint =
+    params.inputMint || (params.outputMint === USDC_MINT ? SOL_MINT : USDC_MINT);
+  const usdcAmt = params.usdcAmount ?? 25;
   const atomicIn =
-    inputMint === USDC_MINT
-      ? uiAmountToAtomicString(Math.max(0.1, params.usdcAmount), 6)
-      : uiAmountToAtomicString(Math.max(0.001, params.usdcAmount / 60), 9);
+    params.inputAmountUi !== undefined && params.inputDecimals !== undefined
+      ? uiAmountToAtomicString(Math.max(0.000001, params.inputAmountUi), params.inputDecimals)
+      : inputMint === USDC_MINT
+        ? uiAmountToAtomicString(Math.max(0.1, usdcAmt), 6)
+        : uiAmountToAtomicString(Math.max(0.001, usdcAmt / 60), 9);
 
-  const quote = await fetchJupiterQuote(inputMint, params.outputMint, atomicIn, 150);
+  const quote = await fetchJupiterQuote(
+    inputMint,
+    params.outputMint,
+    atomicIn,
+    params.slippageBps ?? 150
+  );
   if (!quote) {
     throw new Error("No executable Jupiter route available for this token right now.");
   }

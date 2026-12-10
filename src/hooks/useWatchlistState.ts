@@ -7,14 +7,21 @@ import {
   buildWatchlistEntryFromReport,
   loadWatchlist,
   saveWatchlist,
+  syncWatchlistDriftSnapshots,
   syncWatchlistWithReport,
   toggleWatchlistItem,
+  type WatchlistDriftSnapshot,
   type WatchlistItem,
 } from "@/domain/watchlist/watchlist";
 
 export function useWatchlistState(report: TokenShieldReport | null) {
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
+  const [checkingDrift, setCheckingDrift] = useState(false);
+  const [autoRefreshDrift, setAutoRefreshDrift] = useState(false);
+  const [driftError, setDriftError] = useState<string | null>(null);
+  const [lastDriftCheckAt, setLastDriftCheckAt] = useState<string | null>(null);
   const syncedMintsKeyRef = useRef("");
+  const driftAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setWatchlist(loadWatchlist());
@@ -86,8 +93,56 @@ export function useWatchlistState(report: TokenShieldReport | null) {
     });
   }, []);
 
+  const handleCheckDrift = useCallback(async () => {
+    if (!watchlistMintsKey) return;
+    driftAbortRef.current?.abort();
+    const controller = new AbortController();
+    driftAbortRef.current = controller;
+    setCheckingDrift(true);
+    setDriftError(null);
+    try {
+      const res = await safeFetchJson<{
+        snapshots?: WatchlistDriftSnapshot[];
+        checkedAt?: string;
+      }>(`/api/watchlist/drift?mints=${encodeURIComponent(watchlistMintsKey)}`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const snaps = res.snapshots ?? [];
+      setWatchlist((prev) => {
+        const { next, changed } = syncWatchlistDriftSnapshots(prev, snaps);
+        if (!changed) return prev;
+        saveWatchlist(next);
+        return next;
+      });
+      setLastDriftCheckAt(res.checkedAt ?? new Date().toISOString());
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setDriftError(e instanceof Error ? e.message : "Failed to check watchlist drift.");
+      }
+    } finally {
+      if (!controller.signal.aborted) setCheckingDrift(false);
+    }
+  }, [watchlistMintsKey]);
+
+  useEffect(() => {
+    if (!autoRefreshDrift || !watchlistMintsKey) return;
+    const id = setInterval(() => {
+      void handleCheckDrift();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [autoRefreshDrift, watchlistMintsKey, handleCheckDrift]);
+
+  useEffect(() => () => driftAbortRef.current?.abort(), []);
+
   return {
     watchlist,
+    checkingDrift,
+    autoRefreshDrift,
+    setAutoRefreshDrift,
+    driftError,
+    lastDriftCheckAt,
+    handleCheckDrift,
     handleToggleWatchlist,
     handleRemoveWatchlistMint,
   };

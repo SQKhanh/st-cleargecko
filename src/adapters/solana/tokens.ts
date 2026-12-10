@@ -55,6 +55,7 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
 
   const { data } = await cachedFetch<OnchainMintSecurity>(`rpc:mint:${mint}`, 60_000, async () => {
     const result = await rpcCall<{
+      context?: { slot?: number };
       value?: {
         owner?: string;
         data?: {
@@ -136,6 +137,7 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
       scaledUiMultiplier,
       isInterestBearing,
       rpcVerified: true,
+      solanaSlot: typeof result?.context?.slot === "number" ? result.context.slot : null,
     };
   });
 
