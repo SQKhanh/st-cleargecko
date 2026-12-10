@@ -20,8 +20,8 @@ export function ScoreTelemetryCard({
   const strokeDashoffset = circumference - (report.score / 100) * circumference;
 
   return (
-    <div className="flex shrink-0 flex-col items-stretch justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-5 sm:min-w-[260px]">
-      <div className="flex items-center gap-4">
+    <div className="flex min-w-0 max-w-full flex-col items-stretch justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-4 sm:min-w-[260px] sm:shrink-0 sm:p-5">
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
         <div className="relative h-22 w-22 shrink-0">
           <svg className="h-22 w-22 -rotate-90" viewBox="0 0 88 88">
             <circle cx="44" cy="44" r={radius} stroke="var(--cg-chart-track)" strokeWidth="8" fill="none" />
@@ -45,9 +45,12 @@ export function ScoreTelemetryCard({
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="text-xs font-medium text-slate-500">Live Price</div>
-          <div className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+          <div
+            data-testid="live-price-value"
+            className="break-words text-lg font-bold tracking-tight text-slate-900 tabular-nums min-[380px]:text-xl sm:text-2xl"
+          >
             {formatFiatValue(report.priceUsd, currency, report.fiatRates)}
           </div>
           {currency !== "usd" && (

@@ -335,7 +335,7 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
 
     const healthRes = await healthGet(new Request("http://localhost:3001/api/health"));
     const healthJson = await healthRes.json();
-    expect(healthJson.version).toBe("11.1.0");
+    expect(healthJson.version).toBe("11.1.1");
   });
 
   it("v11.1 CG-V11-02: parent API routes missing path segments return JSON 400 with no-store headers", async () => {
