@@ -1,7 +1,21 @@
-import { decodeSolanaTransactionIntent, rpcCall, simulateSolanaTransaction } from "@/adapters/solana";
-import { LAMPORTS_PER_SOL } from "@/domain/constants";
-import type { SimulatePreFlightResult } from "@/domain/types";
+import { PublicKey } from "@solana/web3.js";
+import {
+  decodeSolanaTransactionIntent,
+  type RpcInnerInstruction,
+  rpcCall,
+  simulateSolanaTransaction,
+} from "@/adapters/solana";
+import {
+  LAMPORTS_PER_SOL,
+  SOL_MINT,
+  SPL_TOKEN_PROGRAM,
+  TOKEN_2022_PROGRAM,
+} from "@/domain/constants";
+import type { DecodedTxIntent, SimulatePreFlightResult } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+
+const ATOKEN_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+const MAX_TX_BASE64_CHARS = 4096;
 
 function formatSimulationError(err: unknown): string {
   if (!err) return "Simulation failed cleanly.";
@@ -19,9 +33,62 @@ function formatSimulationError(err: unknown): string {
   return "Transaction simulation reported an execution error.";
 }
 
+async function deriveOwnerAtas(ownerAddress: string, mintAddress: string): Promise<string[]> {
+  try {
+    const owner = new PublicKey(ownerAddress);
+    const mint = new PublicKey(mintAddress);
+    const [splAta, tok22Ata] = await Promise.all([
+      PublicKey.findProgramAddress(
+        [owner.toBytes(), new PublicKey(SPL_TOKEN_PROGRAM).toBytes(), mint.toBytes()],
+        ATOKEN_PROGRAM_ID
+      ),
+      PublicKey.findProgramAddress(
+        [owner.toBytes(), new PublicKey(TOKEN_2022_PROGRAM).toBytes(), mint.toBytes()],
+        ATOKEN_PROGRAM_ID
+      ),
+    ]);
+    return [splAta[0].toBase58(), tok22Ata[0].toBase58()];
+  } catch {
+    return [];
+  }
+}
+
+function parseTokenUiFromAccount(
+  account: { data?: { parsed?: { info?: { tokenAmount?: { uiAmountString?: string } } } } } | null | undefined
+): number | null {
+  const s = account?.data?.parsed?.info?.tokenAmount?.uiAmountString;
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function mergeInnerInstructionDanger(
+  baseIntent: DecodedTxIntent | null,
+  innerList: RpcInnerInstruction[]
+): DecodedTxIntent | null {
+  if (!baseIntent || innerList.length === 0) return baseIntent;
+  const dangerous = new Set<string>(baseIntent.dangerousOps);
+  for (const group of innerList) {
+    for (const ix of group.instructions || []) {
+      const pType = ix.parsed?.type || "";
+      if (/^(setAuthority|approve|approveChecked|burn|burnChecked|assign)$/i.test(pType)) {
+        dangerous.add(`Inner ${pType}`);
+      }
+    }
+  }
+  if (dangerous.size === baseIntent.dangerousOps.length) return baseIntent;
+  const ops = Array.from(dangerous);
+  return {
+    ...baseIntent,
+    hasDangerousAuthorityOp: true,
+    dangerousOps: ops,
+    plainEnglishSummary: `Alert: CPI/inner instruction triggers sensitive ${ops.join(", ")} — verify before signing.`,
+  };
+}
+
 /**
  * Executes sandboxed Solana RPC `simulateTransaction` (`sigVerify: false`,
- * `replaceRecentBlockhash: true`) and computes real pre-vs-post SOL balance delta.
+ * `replaceRecentBlockhash: true`), tracks SOL & ATA token deltas, and audits inner CPI instructions.
  */
 export async function runSolanaTxPreflight(params: {
   serializedTxBase64: string;
@@ -30,10 +97,10 @@ export async function runSolanaTxPreflight(params: {
 }): Promise<SimulatePreFlightResult> {
   const nowIso = new Date().toISOString();
   const base64 = params.serializedTxBase64.trim();
-  if (!base64 || base64.length < 32) {
+  if (!base64 || base64.length < 32 || base64.length > MAX_TX_BASE64_CHARS) {
     return {
       ok: false,
-      errorMessage: "Empty or invalid serialized Solana transaction.",
+      errorMessage: "Empty, oversized, or invalid serialized Solana transaction.",
       unitsConsumed: null,
       logs: [],
       solDeltaUi: null,
@@ -44,14 +111,32 @@ export async function runSolanaTxPreflight(params: {
   }
 
   const validOwner = isValidSolanaAddress(params.ownerAddress);
-  const [preBalRes, sim] = await Promise.all([
+  const trackOutputMint =
+    validOwner &&
+    params.outputMint &&
+    params.outputMint !== SOL_MINT &&
+    isValidSolanaAddress(params.outputMint)
+      ? params.outputMint
+      : null;
+  const atas = trackOutputMint
+    ? await deriveOwnerAtas(params.ownerAddress, trackOutputMint)
+    : [];
+  const inspectAddresses = validOwner ? [params.ownerAddress, ...atas] : [];
+
+  const [preBalRes, preAtaRes, sim] = await Promise.all([
     validOwner
       ? rpcCall<{ value?: number }>("getBalance", [params.ownerAddress]).catch(() => null)
       : Promise.resolve(null),
-    simulateSolanaTransaction(base64, validOwner ? [params.ownerAddress] : []).catch(() => null),
+    atas.length > 0
+      ? rpcCall<{ value?: ({ data?: { parsed?: { info?: { tokenAmount?: { uiAmountString?: string } } } } } | null)[] }>(
+          "getMultipleAccounts",
+          [atas, { encoding: "jsonParsed" }]
+        ).catch(() => null)
+      : Promise.resolve(null),
+    simulateSolanaTransaction(base64, inspectAddresses).catch(() => null),
   ]);
 
-  const decodedIntent = decodeSolanaTransactionIntent(base64);
+  const decodedStatic = decodeSolanaTransactionIntent(base64);
 
   if (!sim) {
     return {
@@ -63,7 +148,7 @@ export async function runSolanaTxPreflight(params: {
       tokenDeltaUi: null,
       outputMint: params.outputMint ?? null,
       verifiedAt: nowIso,
-      decodedIntent,
+      decodedIntent: decodedStatic,
     };
   }
 
@@ -75,13 +160,33 @@ export async function runSolanaTxPreflight(params: {
       ? (postLamports - preLamports) / LAMPORTS_PER_SOL
       : null;
 
+  let tokenDeltaUi: number | null = null;
+  if (atas.length > 0 && sim.accounts.length > 1) {
+    for (let i = 0; i < atas.length; i++) {
+      const postUi = parseTokenUiFromAccount(sim.accounts[i + 1]);
+      if (postUi === null) continue;
+      const preVal = Array.isArray(preAtaRes?.value) ? preAtaRes.value[i] : null;
+      const preUi = parseTokenUiFromAccount(preVal) ?? 0;
+      const diff = postUi - preUi;
+      if (diff !== 0 || postUi > 0) {
+        tokenDeltaUi = diff;
+        break;
+      }
+    }
+  }
+
+  const decodedIntent = mergeInnerInstructionDanger(
+    decodedStatic,
+    Array.isArray(sim.innerInstructions) ? sim.innerInstructions : []
+  );
+
   return {
     ok: sim.err === null,
     errorMessage: sim.err !== null ? formatSimulationError(sim.err) : null,
     unitsConsumed: sim.unitsConsumed,
     logs: sim.logs.slice(0, 8),
     solDeltaUi,
-    tokenDeltaUi: null,
+    tokenDeltaUi,
     outputMint: params.outputMint ?? null,
     verifiedAt: nowIso,
     decodedIntent,

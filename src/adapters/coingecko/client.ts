@@ -1,4 +1,4 @@
-import { cachedFetch } from "@/infra/cache";
+import { type CacheStore, cachedFetch, defaultCacheStore } from "@/infra/cache";
 
 export class UpstreamHttpError extends Error {
   constructor(
@@ -18,6 +18,8 @@ export interface CgCallMeta {
   ageSeconds: number;
 }
 
+const MAX_CG_RETRIES = 2;
+
 function assertServerOnly(): void {
   if (typeof window !== "undefined") {
     throw new Error("CoinGecko API client must only execute on the server.");
@@ -36,9 +38,59 @@ function getCoinGeckoConfig() {
   return { apiKey, baseUrl, headerName };
 }
 
+async function fetchCgWithRetry<T>(
+  url: string,
+  headerName: string,
+  apiKey: string
+): Promise<{ data: T | null; status: number }> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= MAX_CG_RETRIES; attempt++) {
+    try {
+      const resp = await fetch(url, {
+        headers: { [headerName]: apiKey, Accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (resp.status === 429 || resp.status >= 500) {
+        lastErr = new UpstreamHttpError(
+          resp.status,
+          `Upstream CoinGecko temporary error (${resp.status}).`
+        );
+        if (attempt < MAX_CG_RETRIES) {
+          const retryAfter = Number(resp.headers.get("retry-after") || "0");
+          const baseDelay = process.env.VITEST ? 5 : 220 * (attempt + 1);
+          const delayMs =
+            Number.isFinite(retryAfter) && retryAfter > 0 && retryAfter <= 2
+              ? retryAfter * 1000
+              : baseDelay;
+          await new Promise((r) => setTimeout(r, delayMs));
+          continue;
+        }
+        throw lastErr;
+      }
+      if (!resp.ok) {
+        return { data: null, status: resp.status };
+      }
+      const json = (await resp.json()) as T;
+      return { data: json, status: resp.status };
+    } catch (err) {
+      lastErr = err;
+      if (attempt < MAX_CG_RETRIES) {
+        const delayMs = process.env.VITEST ? 5 : 200 * (attempt + 1);
+        await new Promise((r) => setTimeout(r, delayMs));
+        continue;
+      }
+    }
+  }
+  throw lastErr instanceof Error
+    ? lastErr
+    : new UpstreamHttpError(503, "Upstream CoinGecko service unavailable.");
+}
+
 export async function cgGet<T>(
   path: string,
-  ttlMs = 45_000
+  ttlMs = 45_000,
+  store: CacheStore = defaultCacheStore
 ): Promise<{ data: T | null; status: number; cacheHit: boolean; meta: CgCallMeta }> {
   const { apiKey, baseUrl, headerName } = getCoinGeckoConfig();
   if (!apiKey) {
@@ -48,25 +100,8 @@ export async function cgGet<T>(
   const res = await cachedFetch<{ data: T | null; status: number }>(
     `cg:${path}`,
     ttlMs,
-    async () => {
-      const resp = await fetch(`${baseUrl}${path}`, {
-        headers: { [headerName]: apiKey, Accept: "application/json" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      // Throw on 429/5xx so cachedFetch invokes staleStore instead of caching null!
-      if (resp.status === 429 || resp.status >= 500) {
-        throw new UpstreamHttpError(
-          resp.status,
-          `Upstream CoinGecko temporary error (${resp.status}).`
-        );
-      }
-      if (!resp.ok) {
-        return { data: null, status: resp.status };
-      }
-      const json = (await resp.json()) as T;
-      return { data: json, status: resp.status };
-    }
+    () => fetchCgWithRetry<T>(`${baseUrl}${path}`, headerName, apiKey),
+    store
   );
 
   return {

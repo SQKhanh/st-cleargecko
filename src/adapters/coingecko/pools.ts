@@ -7,6 +7,7 @@ import type {
 } from "@/domain/types";
 import { dedupeAndPrioritizeDiscoveryPools } from "@/domain/validation/market-sanity";
 import { hasHomoglyphChars } from "@/domain/validation/text";
+import { searchCacheStore } from "@/infra/cache";
 import { calcAgeHours, cgGet, parseNullableNum, parseNum } from "./client";
 
 interface PoolIncludedToken {
@@ -171,7 +172,8 @@ export async function fetchCgSearchPools(query: string): Promise<SearchResultIte
 
   const res = await cgGet<RawPoolListPayload>(
     `/onchain/search/pools?query=${encodeURIComponent(clean)}&network=solana&include=base_token,quote_token,dex`,
-    45_000
+    45_000,
+    searchCacheStore
   );
 
   return parseIncludedTokens(res.data, 12).map((i) => ({

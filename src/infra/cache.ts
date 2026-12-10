@@ -14,14 +14,19 @@ export interface CacheStore {
   readonly backendName: "memory-lru" | "upstash-redis";
 }
 
-const MAX_MEMORY_ENTRIES = 1_000;
-const MAX_STALE_ENTRIES = 1_500;
+const DEFAULT_MAX_MEMORY_ENTRIES = 1_000;
+const DEFAULT_MAX_STALE_ENTRIES = 1_500;
 const STALE_WINDOW_MS = 900_000; // 15 minutes
 
 class BoundedMemoryCacheStore implements CacheStore {
   readonly backendName = "memory-lru" as const;
   private memory = new Map<string, CacheEntry<unknown>>();
   private stale = new Map<string, CacheEntry<unknown>>();
+
+  constructor(
+    private readonly maxMemoryEntries = DEFAULT_MAX_MEMORY_ENTRIES,
+    private readonly maxStaleEntries = DEFAULT_MAX_STALE_ENTRIES
+  ) {}
 
   getFresh<T>(key: string, now: number): CacheEntry<T> | null {
     const hit = this.memory.get(key) as CacheEntry<T> | undefined;
@@ -48,14 +53,14 @@ class BoundedMemoryCacheStore implements CacheStore {
 
   set<T>(key: string, entry: CacheEntry<T>): void {
     this.memory.delete(key);
-    if (this.memory.size >= MAX_MEMORY_ENTRIES) {
+    if (this.memory.size >= this.maxMemoryEntries) {
       const oldestKey = this.memory.keys().next().value;
       if (oldestKey !== undefined) this.memory.delete(oldestKey);
     }
     this.memory.set(key, entry);
 
     this.stale.delete(key);
-    if (this.stale.size >= MAX_STALE_ENTRIES) {
+    if (this.stale.size >= this.maxStaleEntries) {
       const oldestStale = this.stale.keys().next().value;
       if (oldestStale !== undefined) this.stale.delete(oldestStale);
     }
@@ -156,7 +161,11 @@ function createDefaultCacheStore(): CacheStore {
 }
 
 export const defaultCacheStore: CacheStore = createDefaultCacheStore();
-const inflightRequests = new Map<string, Promise<CacheEntry<unknown>>>();
+export const searchCacheStore: CacheStore = new BoundedMemoryCacheStore(500, 500);
+const inflightRequests = new Map<
+  string,
+  Promise<{ entry: CacheEntry<unknown>; staleUsed: boolean }>
+>();
 
 export async function cachedFetch<T>(
   key: string,
@@ -195,20 +204,21 @@ export async function cachedFetch<T>(
     }
   }
 
-  const inflight = inflightRequests.get(key) as Promise<CacheEntry<T>> | undefined;
+  const inflight = inflightRequests.get(key) as
+    | Promise<{ entry: CacheEntry<T>; staleUsed: boolean }>
+    | undefined;
   if (inflight) {
-    const entry = await inflight;
+    const coalesced = await inflight;
     return {
-      data: entry.value,
+      data: coalesced.entry.value,
       cacheHit: true,
-      staleServed: false,
-      ageSeconds: Math.max(0, Math.round((Date.now() - entry.fetchedAt) / 1000)),
-      latencyMs: entry.latencyMs,
+      staleServed: coalesced.staleUsed,
+      ageSeconds: Math.max(0, Math.round((Date.now() - coalesced.entry.fetchedAt) / 1000)),
+      latencyMs: coalesced.entry.latencyMs,
     };
   }
 
-  let staleUsed = false;
-  const work = (async (): Promise<CacheEntry<T>> => {
+  const work = (async (): Promise<{ entry: CacheEntry<T>; staleUsed: boolean }> => {
     const t0 = Date.now();
     try {
       const value = await fetcher();
@@ -220,12 +230,11 @@ export async function cachedFetch<T>(
         latencyMs: Math.max(1, finished - t0),
       };
       store.set(key, entry);
-      return entry;
+      return { entry, staleUsed: false };
     } catch (err) {
       const stale = store.getStale<T>(key, Date.now(), STALE_WINDOW_MS);
       if (stale) {
-        staleUsed = true;
-        return stale;
+        return { entry: stale, staleUsed: true };
       }
       throw err;
     } finally {
@@ -234,13 +243,13 @@ export async function cachedFetch<T>(
   })();
 
   inflightRequests.set(key, work);
-  const entry = await work;
+  const res = await work;
   return {
-    data: entry.value,
-    cacheHit: staleUsed,
-    staleServed: staleUsed,
-    ageSeconds: Math.max(0, Math.round((Date.now() - entry.fetchedAt) / 1000)),
-    latencyMs: entry.latencyMs,
+    data: res.entry.value,
+    cacheHit: res.staleUsed,
+    staleServed: res.staleUsed,
+    ageSeconds: Math.max(0, Math.round((Date.now() - res.entry.fetchedAt) / 1000)),
+    latencyMs: res.entry.latencyMs,
   };
 }
 
@@ -270,16 +279,19 @@ export function getCacheSnapshot(key: string): {
 
 export function clearCacheKey(prefix?: string): void {
   defaultCacheStore.deleteByPrefix(prefix);
+  searchCacheStore.deleteByPrefix(prefix);
 }
 
 export function getCacheStats(): {
   backend: "memory-lru" | "upstash-redis";
   entries: number;
+  searchEntries: number;
   inflight: number;
 } {
   return {
     backend: defaultCacheStore.backendName,
     entries: defaultCacheStore.size(),
+    searchEntries: searchCacheStore.size(),
     inflight: inflightRequests.size,
   };
 }

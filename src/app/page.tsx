@@ -5,6 +5,7 @@ import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
 import { ClearGeckoShell } from "@/features/shell/ClearGeckoShell";
 import type { PresetItem } from "@/features/shell/TokenSearchBar";
+import { resolveTrustedOrigin } from "@/infra/security";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,12 @@ export default async function HomePage({
   const sp = await searchParams;
   const targetMint = sp.mint?.trim() || BONK_MINT;
   const reqHeaders = await headers();
-  const host = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host") || "";
-  const proto = reqHeaders.get("x-forwarded-proto") || "https";
-  const initialOrigin =
-    host && !/localhost|127\.0\.0\.1/i.test(host) ? `${proto}://${host}` : "";
+  const trustedOrigin = resolveTrustedOrigin({
+    forwardedHost: reqHeaders.get("x-forwarded-host"),
+    forwardedProto: reqHeaders.get("x-forwarded-proto"),
+    hostHeader: reqHeaders.get("host"),
+  });
+  const initialOrigin = /localhost|127\.0\.0\.1/i.test(trustedOrigin) ? "" : trustedOrigin;
 
   let initialReport: TokenShieldReport | null = null;
   let initialTrending: DiscoveryPoolItem[] = [];

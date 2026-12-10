@@ -1,8 +1,12 @@
 function getRpcEndpoints(): string[] {
-  const configured = process.env.SOLANA_RPC_URL?.trim();
+  const multi = (process.env.SOLANA_RPC_URLS || "")
+    .split(",")
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const single = process.env.SOLANA_RPC_URL?.trim();
   const fallback = "https://api.mainnet-beta.solana.com";
-  if (!configured || configured === fallback) return [fallback];
-  return [configured, fallback];
+  const ordered = [...multi, ...(single ? [single] : []), fallback];
+  return Array.from(new Set(ordered));
 }
 
 export class SolanaRpcError extends Error {
@@ -15,32 +19,51 @@ export class SolanaRpcError extends Error {
   }
 }
 
+const MAX_ATTEMPTS_PER_ENDPOINT = 2;
+
 export async function rpcCall<T>(method: string, params: unknown[]): Promise<T | null> {
   const endpoints = getRpcEndpoints();
   let lastErr: unknown = null;
 
   for (const endpoint of endpoints) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(4500),
-      });
-      if (res.status === 429 || res.status >= 500) {
-        lastErr = new SolanaRpcError(res.status, `Solana RPC transient status (${res.status})`);
-        continue;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_ENDPOINT; attempt++) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(4500),
+        });
+        if (res.status === 429 || res.status >= 500) {
+          lastErr = new SolanaRpcError(res.status, `Solana RPC transient status (${res.status})`);
+          if (attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT) {
+            const delayMs = process.env.VITEST ? 5 : 150 * (attempt + 1);
+            await new Promise((r) => setTimeout(r, delayMs));
+            continue;
+          }
+          break;
+        }
+        if (!res.ok) return null;
+        const json = (await res.json()) as {
+          result?: T;
+          error?: { code?: number; message?: string };
+        };
+        if (json.error) {
+          lastErr = new SolanaRpcError(
+            502,
+            `Solana RPC error: ${json.error.message || "unknown"}`
+          );
+          break;
+        }
+        return json.result ?? null;
+      } catch (err) {
+        lastErr = err;
+        if (attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT) {
+          const delayMs = process.env.VITEST ? 5 : 140 * (attempt + 1);
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
       }
-      if (!res.ok) return null;
-      const json = (await res.json()) as { result?: T; error?: { code?: number; message?: string } };
-      if (json.error) {
-        lastErr = new SolanaRpcError(502, `Solana RPC error: ${json.error.message || "unknown"}`);
-        continue;
-      }
-      return json.result ?? null;
-    } catch (err) {
-      lastErr = err;
     }
   }
 
@@ -52,10 +75,21 @@ export async function rpcCall<T>(method: string, params: unknown[]): Promise<T |
   return null;
 }
 
+export interface RpcInnerInstruction {
+  index?: number;
+  instructions?: {
+    programId?: string;
+    programIdIndex?: number;
+    data?: string;
+    parsed?: { type?: string };
+  }[];
+}
+
 export interface RpcSimulationRawResult {
   err: unknown;
   logs: string[];
   unitsConsumed: number | null;
+  innerInstructions?: RpcInnerInstruction[];
   accounts: ({
     lamports?: number;
     data?: {
@@ -77,6 +111,7 @@ export async function simulateSolanaTransaction(
     sigVerify: false,
     replaceRecentBlockhash: true,
     encoding: "base64",
+    innerInstructions: true,
   };
   if (inspectAccounts.length > 0) {
     cfg.accounts = {
@@ -89,6 +124,7 @@ export async function simulateSolanaTransaction(
       err?: unknown;
       logs?: string[];
       unitsConsumed?: number;
+      innerInstructions?: RpcInnerInstruction[];
       accounts?: RpcSimulationRawResult["accounts"];
     };
   }>("simulateTransaction", [base64Tx, cfg]);
@@ -99,6 +135,9 @@ export async function simulateSolanaTransaction(
     logs: Array.isArray(result.value.logs) ? result.value.logs.slice(0, 25) : [],
     unitsConsumed:
       typeof result.value.unitsConsumed === "number" ? result.value.unitsConsumed : null,
+    innerInstructions: Array.isArray(result.value.innerInstructions)
+      ? result.value.innerInstructions
+      : [],
     accounts: Array.isArray(result.value.accounts) ? result.value.accounts : [],
   };
 }
@@ -119,16 +158,49 @@ export async function fetchLatestBlockhash(): Promise<{
 }
 
 /**
- * Queries Solana RPC getAccountInfo to reject executable program/contract accounts as payment recipients.
+ * Inspects Solana RPC getAccountInfo (jsonParsed) to fail-closed reject executable programs,
+ * token mint accounts, or unreachable RPC verification (`INV-17`).
  */
-export async function isSolanaExecutableAccount(address: string): Promise<boolean> {
+export async function inspectPayRecipientAccount(
+  address: string
+): Promise<{ blocked: boolean; reason: string | null }> {
   try {
-    const res = await rpcCall<{ value?: { executable?: boolean } | null }>(
-      "getAccountInfo",
-      [address, { encoding: "base64" }]
+    const res = await rpcCall<{
+      value?: {
+        executable?: boolean;
+        data?: { parsed?: { type?: string } };
+      } | null;
+    }>("getAccountInfo", [address, { encoding: "jsonParsed" }]);
+
+    const val = res?.value;
+    if (val?.executable) {
+      return {
+        blocked: true,
+        reason: "Recipient address is an executable Solana program / smart contract.",
+      };
+    }
+    if (val?.data?.parsed?.type === "mint") {
+      return {
+        blocked: true,
+        reason: "Recipient address is a token mint account and cannot receive payment transfers.",
+      };
+    }
+    return { blocked: false, reason: null };
+  } catch (err) {
+    if (err instanceof SolanaRpcError) {
+      throw new SolanaRpcError(
+        503,
+        "Solana RPC verification unavailable — refusing unverified settlement recipient."
+      );
+    }
+    throw new SolanaRpcError(
+      503,
+      "Solana RPC verification unavailable — refusing unverified settlement recipient."
     );
-    return Boolean(res?.value?.executable);
-  } catch {
-    return false;
   }
+}
+
+export async function isSolanaExecutableAccount(address: string): Promise<boolean> {
+  const check = await inspectPayRecipientAccount(address);
+  return check.blocked;
 }

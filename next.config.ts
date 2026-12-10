@@ -30,7 +30,6 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Cache-Control", value: "no-store" },
         ],
       },
     ];
