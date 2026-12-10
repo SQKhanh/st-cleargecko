@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Link2,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -162,6 +163,32 @@ export function VerdictHeroCard({
                     {isWatchlisted ? "Saved" : "Watch"}
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  data-testid="copy-shield-link-btn"
+                  onClick={() =>
+                    void copy(
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/shield/${report.mint}`
+                        : `/shield/${report.mint}`,
+                      "shield-link"
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 transition hover:bg-slate-50"
+                >
+                  {isCopied("shield-link") ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3 w-3 text-slate-500" />
+                      Share
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>

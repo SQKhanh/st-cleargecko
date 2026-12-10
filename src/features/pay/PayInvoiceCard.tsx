@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Copy, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, Link2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { BONK_MINT, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
+import { PayVerifyStatusBox } from "./PayVerifyStatusBox";
 
 function formatPayTokenDisplay(amount: number, symbol: string): string {
   if (!Number.isFinite(amount) || amount <= 0) return "0";
@@ -22,6 +23,7 @@ function formatPayTokenDisplay(amount: number, symbol: string): string {
 interface PayInvoiceCardProps {
   currency: FiatCurrency;
   quote: PayQuoteResult | null;
+  shareInvoiceUrl?: string;
   error: string | null;
   errorKind?: "amount" | "address" | "token" | null;
   onRetry?: () => void;
@@ -31,6 +33,7 @@ interface PayInvoiceCardProps {
 export function PayInvoiceCard({
   currency,
   quote,
+  shareInvoiceUrl,
   error,
   errorKind,
   onRetry,
@@ -162,7 +165,11 @@ export function PayInvoiceCard({
                   {quote.memoNote}
                 </div>
               )}
-              <div className="text-xs text-slate-500">Customer Pays Exactly</div>
+              <div className="text-xs text-slate-500">
+                {(quote.splitCount ?? 1) > 1
+                  ? `Each Person Pays (÷${quote.splitCount} of ${(quote.totalFiatAmount ?? quote.fiatAmount).toLocaleString("en-US")} ${quote.fiatCurrency.toUpperCase()})`
+                  : "Customer Pays Exactly"}
+              </div>
               <div className="mt-1 break-all text-xl font-bold text-slate-900 tabular-nums sm:text-2xl">
                 {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)} {quote.payTokenSymbol}
               </div>
@@ -187,7 +194,9 @@ export function PayInvoiceCard({
               </div>
             </div>
 
-            <div className="mt-4 flex w-full gap-2">
+            {quote.reference && <PayVerifyStatusBox reference={quote.reference} />}
+
+            <div className="mt-4 flex w-full flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void copy(quote.solanaPayUri, "pay-uri")}
@@ -201,11 +210,32 @@ export function PayInvoiceCard({
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">Copy Pay URI</span>
-                    <span className="hidden sm:inline">Copy Solana Pay URI</span>
+                    <span className="sm:hidden">Copy URI</span>
+                    <span className="hidden sm:inline">Copy Pay URI</span>
                   </>
                 )}
               </button>
+
+              {shareInvoiceUrl && (
+                <button
+                  type="button"
+                  data-testid="copy-invoice-link-btn"
+                  onClick={() => void copy(shareInvoiceUrl, "pay-link")}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  {isCopied("pay-link") ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      Copied Link
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="h-3.5 w-3.5 shrink-0" />
+                      Copy Invoice Link
+                    </>
+                  )}
+                </button>
+              )}
 
               <a
                 href={quote.solanaPayUri}

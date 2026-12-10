@@ -405,3 +405,16 @@ html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-top
 html.dark .driver-popover.cleargecko-tour-popover .driver-popover-arrow-side-bottom {
   border-bottom-color: var(--cg-bg-surface);
 }
+
+@media print {
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

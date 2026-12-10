@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { ExplainTipProvider } from "@/components/ExplainTip";
 import { OnboardingTour } from "@/components/OnboardingTour";
-import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
+import { BONK_MINT } from "@/domain/constants";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayView } from "@/features/pay/PayView";
@@ -13,6 +13,7 @@ import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
 import { ShieldView } from "@/features/shield/ShieldView";
 import { WalletView } from "@/features/wallet/WalletView";
 import { useClearGeckoPreferences } from "@/hooks/useClearGeckoPreferences";
+import { useDiscoveryFeeds } from "@/hooks/useDiscoveryFeeds";
 import { useWalletSession } from "@/hooks/useWalletSession";
 import { useWatchlistState } from "@/hooks/useWatchlistState";
 import { safeFetchJson } from "@/shared/fetch-json";
@@ -29,16 +30,8 @@ interface ClearGeckoShellProps {
   initialPresets: PresetItem[];
   initialOrigin?: string;
   initialMint?: string;
+  initialCompareMint?: string | null;
 }
-
-const FALLBACK_PRESETS: PresetItem[] = [
-  { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
-  { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
-  { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
-  { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },
-  { id: "trending", label: "Trending #1", tag: "Trending", mint: BONK_MINT },
-  { id: "new_pool", label: "New Pool", tag: "Rug Test", mint: WIF_MINT },
-];
 
 export function ClearGeckoShell({
   initialReport,
@@ -49,6 +42,7 @@ export function ClearGeckoShell({
   initialPresets,
   initialOrigin = "",
   initialMint,
+  initialCompareMint = null,
 }: ClearGeckoShellProps) {
   const [report, setReport] = useState<TokenShieldReport | null>(initialReport);
   const {
@@ -57,20 +51,23 @@ export function ClearGeckoShell({
     handleModeChange,
     currency,
     handleCurrencyChange,
+    initialPayConfig,
+    deepLinkWallet,
+    syncWalletUrl,
   } = useClearGeckoPreferences(report);
-  const [presets, setPresets] = useState<PresetItem[]>(
-    initialPresets.length > 0 ? initialPresets : FALLBACK_PRESETS
-  );
-  const [trending, setTrending] = useState<DiscoveryPoolItem[]>(initialTrending);
-  const [newPools, setNewPools] = useState<DiscoveryPoolItem[]>(initialNewPools);
-  const [safest, setSafest] = useState<DiscoveryPoolItem[]>(initialSafest);
-  const [rwa, setRwa] = useState<DiscoveryPoolItem[]>(initialRwa);
+  const { presets, trending, newPools, safest, rwa } = useDiscoveryFeeds({
+    presets: initialPresets,
+    trending: initialTrending,
+    newPools: initialNewPools,
+    safest: initialSafest,
+    rwa: initialRwa,
+  });
 
   const [loadingMint, setLoadingMint] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [payTokenMint, setPayTokenMint] = useState<string | undefined>(undefined);
   const [inspectedWallet, setInspectedWallet] = useState<string | null>(null);
-  const [radarCompareMint, setRadarCompareMint] = useState<string | null>(null);
+  const [radarCompareMint, setRadarCompareMint] = useState<string | null>(initialCompareMint);
   const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
   const [tourOpen, setTourOpen] = useState(false);
 
@@ -156,26 +153,7 @@ export function ClearGeckoShell({
 
   useEffect(() => {
     if (!initialReport) void loadTokenReport(initialMint || BONK_MINT, false);
-    if (initialTrending.length > 0) return;
-
-    const controller = new AbortController();
-    safeFetchJson<{
-      presets?: PresetItem[];
-      trending?: DiscoveryPoolItem[];
-      newPools?: DiscoveryPoolItem[];
-      safest?: DiscoveryPoolItem[];
-      rwa?: DiscoveryPoolItem[];
-    }>("/api/discover", { signal: controller.signal })
-      .then((d) => {
-        if (Array.isArray(d.presets) && d.presets.length > 0) setPresets(d.presets);
-        if (Array.isArray(d.trending)) setTrending(d.trending);
-        if (Array.isArray(d.newPools)) setNewPools(d.newPools);
-        if (Array.isArray(d.safest)) setSafest(d.safest);
-        if (Array.isArray(d.rwa)) setRwa(d.rwa);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [initialReport, initialTrending.length, initialMint, loadTokenReport]);
+  }, [initialReport, initialMint, loadTokenReport]);
 
   const handleRetryLast = () => {
     void loadTokenReport(lastRequestedMintRef.current || BONK_MINT, false);
@@ -292,6 +270,8 @@ export function ClearGeckoShell({
               currency={currency}
               connectedWallet={connectedWallet}
               initialPayMint={payTokenMint}
+              initialPayConfig={initialPayConfig}
+              appOrigin={appOrigin}
               onPayMintChange={setPayTokenMint}
             />
           )}
@@ -300,8 +280,17 @@ export function ClearGeckoShell({
             <WalletView
               currency={currency}
               connectedWallet={connectedWallet}
-              initialWalletAddress={inspectedWallet}
+              initialWalletAddress={inspectedWallet ?? deepLinkWallet}
+              appOrigin={appOrigin}
               onInspectToken={(m) => void loadTokenReport(m)}
+              onPayWithToken={(m) => {
+                setPayTokenMint(m);
+                handleModeChange("pay");
+              }}
+              onWalletAddressChange={(addr) => {
+                setInspectedWallet(addr);
+                syncWalletUrl(addr);
+              }}
               onSignAndSendTx={signAndSendBase64Tx}
             />
           )}

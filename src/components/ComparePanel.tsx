@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowLeftRight, Loader2, Search, Trophy, X } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Link2, Loader2, Trophy, X } from "lucide-react";
 import { BONK_MINT, CORE_PRESET_TOKENS, JUP_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
-import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
-import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { buildCompareDeepLink } from "@/domain/navigation/deep-link";
+import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
+import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 import { safeFetchJson } from "@/shared/fetch-json";
+import { CompareSearchControl } from "./CompareSearchControl";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface ComparePanelProps {
@@ -33,8 +35,7 @@ export function ComparePanel({
   const [secondary, setSecondary] = useState<TokenShieldReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [customQuery, setCustomQuery] = useState<string>("");
-  const [matches, setMatches] = useState<SearchResultItem[]>([]);
+  const { copy, isCopied } = useClipboardFeedback();
 
   useEffect(() => {
     if (initialCompareMint && initialCompareMint !== primary.mint) {
@@ -64,45 +65,11 @@ export function ComparePanel({
     return () => controller.abort();
   }, [targetMint]);
 
-  useEffect(() => {
-    const clean = customQuery.trim();
-    if (clean.length < 2 || isValidSolanaAddress(clean)) {
-      setMatches([]);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const j = await safeFetchJson<{ results?: SearchResultItem[] }>(
-          `/api/search?q=${encodeURIComponent(clean)}`,
-          { signal: controller.signal }
-        );
-        if (!controller.signal.aborted) {
-          setMatches((j.results || []).filter((x) => x.mint !== primary.mint).slice(0, 4));
-        }
-      } catch {
-        // ignore transient/aborted errors
-      }
-    }, 260);
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [customQuery, primary.mint]);
-
-  const handleArbitrarySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = customQuery.trim();
-    if (isValidSolanaAddress(clean) && clean !== primary.mint) {
-      setTargetMint(clean);
-      setCustomQuery("");
-      setMatches([]);
-    } else if (matches.length > 0) {
-      setTargetMint(matches[0].mint);
-      setCustomQuery("");
-      setMatches([]);
-    }
-  };
+  const compareLink = buildCompareDeepLink(
+    typeof window !== "undefined" ? window.location.origin : "",
+    primary.mint,
+    targetMint
+  );
 
   const winner =
     secondary && primary.score !== secondary.score
@@ -136,36 +103,28 @@ export function ComparePanel({
               {c.label}
             </button>
           ))}
-          <form onSubmit={handleArbitrarySubmit} className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={customQuery}
-              onChange={(e) => setCustomQuery(e.target.value)}
-              placeholder="Other ticker/mint..."
-              aria-label="Search token to compare"
-              className="w-36 rounded-full border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-7 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
-            />
-            {matches.length > 0 && (
-              <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-                {matches.map((m) => (
-                  <button
-                    key={m.mint}
-                    type="button"
-                    onClick={() => {
-                      setTargetMint(m.mint);
-                      setCustomQuery("");
-                      setMatches([]);
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-50"
-                  >
-                    <span className="truncate font-semibold text-slate-900">{m.symbol}</span>
-                    <span className="text-[10px] text-slate-400">{m.dex}</span>
-                  </button>
-                ))}
-              </div>
+          <CompareSearchControl
+            primaryMint={primary.mint}
+            onSelectTargetMint={setTargetMint}
+          />
+          <button
+            type="button"
+            data-testid="copy-compare-link-btn"
+            onClick={() => void copy(compareLink, "compare-link")}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            {isCopied("compare-link") ? (
+              <>
+                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                Copied Link
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3 w-3" />
+                Share Compare
+              </>
             )}
-          </form>
+          </button>
           <button
             type="button"
             onClick={onClose}

@@ -1,16 +1,17 @@
-import QRCode from "qrcode";
 import { fetchCgFiatRates } from "@/adapters/coingecko";
 import { fetchJupiterQuote, uiAmountToAtomicString } from "@/adapters/jupiter";
+import { inspectPayRecipientAccount, SolanaRpcError } from "@/adapters/solana";
 import { getRegulatedAssetByMint, PAY_TOKEN_OPTIONS, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import {
-  buildSolanaPayUri,
   computePayTokenQuantity,
+  computeSplitFiatAmount,
   evaluatePaySafetyGate,
+  sanitizeSplitCount,
   validatePayFiatAmount,
 } from "@/domain/pay/pay-policy";
-import { inspectPayRecipientAccount, SolanaRpcError } from "@/adapters/solana";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { buildPayReferenceQr } from "./pay-quote.helper";
 import { buildTokenShieldReport } from "./token-shield.service";
 
 export async function buildPayQuote(params: {
@@ -19,12 +20,17 @@ export async function buildPayQuote(params: {
   payTokenMint?: string;
   recipientAddress?: string;
   memoNote?: string;
+  splitCount?: number;
+  reference?: string;
 }): Promise<PayQuoteResult> {
   const fiatAmount = Number(params.fiatAmount);
   const amtErr = validatePayFiatAmount(fiatAmount);
   if (amtErr) {
     throw new Error("Please enter a valid payment amount between 0.01 and 1,000,000,000.");
   }
+  const splitCount = sanitizeSplitCount(params.splitCount);
+  const totalFiatAmount = fiatAmount;
+  const effectiveFiatAmount = computeSplitFiatAmount(totalFiatAmount, splitCount);
 
   const recipient = (params.recipientAddress || "").trim();
   if (!recipient || !isValidSolanaAddress(recipient)) {
@@ -63,7 +69,7 @@ export async function buildPayQuote(params: {
     const payTokenName = isSol ? "Solana" : "USD Coin";
     const poolReserveUsd = isSol ? 100_000_000 : 250_000_000;
     const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
-      fiatAmount,
+      fiatAmount: effectiveFiatAmount,
       currency: params.fiatCurrency,
       fiatRates: fiatRes.rates,
       tokenPriceUsd: priceUsd,
@@ -81,27 +87,20 @@ export async function buildPayQuote(params: {
       }
     }
     const cleanNote = params.memoNote?.trim() || "";
-    const solanaPayUri = buildSolanaPayUri({
+    const { reference, solanaPayUri, qrDataUrl } = await buildPayReferenceQr({
       safetyBlocked: false,
       recipientAddress: recipient,
       tokenAmount,
       payTokenMint,
       payTokenDecimals,
       memoNote: cleanNote,
-    });
-    if (!solanaPayUri) {
-      throw new Error(
-        "Invalid payment amount: invoice converts to zero smallest units for this asset."
-      );
-    }
-    const qrDataUrl = await QRCode.toDataURL(solanaPayUri, {
-      width: 320,
-      margin: 2,
-      color: { dark: "#0F172A", light: "#FFFFFF" },
+      reference: params.reference,
     });
     return {
       fiatCurrency: params.fiatCurrency,
-      fiatAmount,
+      fiatAmount: effectiveFiatAmount,
+      totalFiatAmount,
+      splitCount,
       usdEquivalent,
       payTokenMint,
       payTokenSymbol,
@@ -119,6 +118,7 @@ export async function buildPayQuote(params: {
       trustScore: 98,
       recipientAddress: recipient,
       memoNote: cleanNote || null,
+      reference,
       solanaPayUri,
       qrDataUrl,
       fiatRates: fiatRes.rates,
@@ -138,7 +138,7 @@ export async function buildPayQuote(params: {
   const poolReserveUsd = shieldReport.totalReserveUsd;
 
   const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
-    fiatAmount,
+    fiatAmount: effectiveFiatAmount,
     currency: params.fiatCurrency,
     fiatRates: shieldReport.fiatRates,
     tokenPriceUsd: payTokenPriceUsd,
@@ -243,33 +243,21 @@ export async function buildPayQuote(params: {
   });
 
   const cleanNote = params.memoNote?.trim() || "";
-  const solanaPayUri = buildSolanaPayUri({
+  const { reference, solanaPayUri, qrDataUrl } = await buildPayReferenceQr({
     safetyBlocked: gate.safetyBlocked,
     recipientAddress: recipient,
     tokenAmount,
     payTokenMint,
     payTokenDecimals,
     memoNote: cleanNote,
+    reference: params.reference,
   });
-
-  if (!gate.safetyBlocked && !solanaPayUri) {
-    throw new Error(
-      "Invalid payment amount: invoice converts to zero smallest units or unsupported precision."
-    );
-  }
-
-  const qrDataUrl =
-    gate.safetyBlocked || !solanaPayUri
-      ? ""
-      : await QRCode.toDataURL(solanaPayUri, {
-          width: 320,
-          margin: 2,
-          color: { dark: "#0F172A", light: "#FFFFFF" },
-        });
 
   return {
     fiatCurrency: params.fiatCurrency,
-    fiatAmount,
+    fiatAmount: effectiveFiatAmount,
+    totalFiatAmount,
+    splitCount,
     usdEquivalent,
     payTokenMint,
     payTokenSymbol,
@@ -287,6 +275,7 @@ export async function buildPayQuote(params: {
     trustScore: gate.trustScore,
     recipientAddress: recipient,
     memoNote: cleanNote || null,
+    reference,
     solanaPayUri,
     qrDataUrl,
     fiatRates: shieldReport.fiatRates,

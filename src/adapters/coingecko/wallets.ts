@@ -73,7 +73,7 @@ export async function fetchCgWalletPnl(
   if (!attr) return null;
 
   const stats = Array.isArray(attr.token_stats) ? attr.token_stats : [];
-  const topTokenStats = stats.slice(0, 6).map((s) => ({
+  const parsedStats = stats.map((s) => ({
     address: String(s.address || ""),
     symbol: String(s.symbol || "TOKEN"),
     name: String(s.name || "Token"),
@@ -84,6 +84,21 @@ export async function fetchCgWalletPnl(
     buyCount: parseNum(s.total_buy_count, 0),
     sellCount: parseNum(s.total_sell_count, 0),
   }));
+  // Keep both top realized gainers & top realized losers cleanly (`INV-29`)
+  const topGainers = [...parsedStats]
+    .filter((s) => s.realizedPnlUsd >= 0)
+    .sort((a, b) => b.realizedPnlUsd - a.realizedPnlUsd)
+    .slice(0, 4);
+  const topLosers = [...parsedStats]
+    .filter((s) => s.realizedPnlUsd < 0)
+    .sort((a, b) => a.realizedPnlUsd - b.realizedPnlUsd)
+    .slice(0, 4);
+  const seenAddr = new Set<string>();
+  const topTokenStats = [...topGainers, ...topLosers].filter((s) => {
+    if (seenAddr.has(s.address)) return false;
+    seenAddr.add(s.address);
+    return true;
+  });
 
   return {
     totalRealizedPnlUsd: parseNum(attr.total_realized_pnl_usd, 0),

@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v11.1.2 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v12.0.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "11.1.2");
+    assert.equal(j.version, "12.0.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -587,6 +587,37 @@ async function main() {
     assert.equal(coldJupRes.status, 200);
     const coldHtml = await coldJupRes.text();
     assert.ok(/<title>JUP:\s*\d+\/100\s*·\s*ClearGecko<\/title>/.test(coldHtml), "Expected dynamic SSR <title> on cold /?mint=JUP...");
+  });
+
+  await check("v12.0 WAVE 1: Split-Bill quote + Solana Pay reference URI + /api/pay/verify live check", async () => {
+    const splitRes = await fetch(`${base}/api/pay/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        fiatCurrency: "usd",
+        fiatAmount: 100,
+        splitCount: 4,
+        payTokenMint: usdc,
+        recipientAddress: "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg",
+        memoNote: "v12 Split Test",
+      }),
+    });
+    assert.equal(splitRes.status, 200);
+    const sq = await splitRes.json();
+    assert.equal(sq.splitCount, 4);
+    assert.equal(sq.totalFiatAmount, 100);
+    assert.equal(sq.fiatAmount, 25);
+    assert.ok(typeof sq.reference === "string" && sq.reference.length >= 32, "Expected reference pubkey");
+    assert.ok(sq.solanaPayUri.includes(`reference=${sq.reference}`), "Expected reference inside Solana Pay URI");
+
+    const verRes = await fetch(`${base}/api/pay/verify?reference=${encodeURIComponent(sq.reference)}`);
+    assert.equal(verRes.status, 200);
+    const vj = await verRes.json();
+    assert.equal(vj.reference, sq.reference);
+    assert.equal(vj.confirmed, false);
+
+    const badVer = await fetch(`${base}/api/pay/verify?reference=invalid`);
+    assert.equal(badVer.status, 400);
   });
 
   await check("GET /manifest.webmanifest (PWA Manifest)", async () => {

@@ -1,24 +1,24 @@
-# ClearGecko v11.1 — Know Before You Swap on Solana
+# ClearGecko v12.0 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Production-Hardened Solana Protection Layer: Multi-Viewport Responsive Parity (`320×568` square `1:1` Solana Pay QR & `0px` overflow · `390×844` `>= 44px` tap targets · `1024×768` wrapped header · `1440×900` `<= 68px` single-row desktop header), Verified Protocol & Staking Pool Exemptions (`INF`, `jupSOL`, `ORCA`, `bSOL`, `RAY`, `DRIFT`, `PYTH` + `$250K+` CoinGecko heuristics), Compound `<CANONICAL>-SOL` Spoof Quarantine (`13/13`), 100%-Normalized Portfolio Safety Allocation Bar (`0px` green when `0%`), `<= 8s` Multi-RPC Failover & Strict `503` `/api/simulate` + `/api/wallet/reclaim` Resilience, V8 JSON Error Scrubbing, `MintTo`/`AuthorizeNonceAccount` Decoding, `1,600+`-Key Orphan-Free Redis Prefix Cleanup + `500ms`/`15s` Circuit Breaker + `1x` Pre-Hydration Singleflight, `9` Fiat Currencies (`JPY`/`SGD` + `localStorage` persistence + `8`-decimal `cbBTC` precision), `>= 10%` Divergence Guard, Crisp SSR `ThemeToggle`, and Live `document.title` Sync.*
+> *Wise/Stripe-Grade Production Solana Consumer App (`4` clean tabs): Pre-Swap Rug Shield & Verified Protocol/LST Exemptions (`INF`, `jupSOL`, `ORCA`, `RAY`, `DRIFT`, `PYTH`), Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, Auto-Poll + Solscan proof, `÷1..÷20` Split-Bill, Shareable Merchant Invoice Links & `8`-decimal micro-BTC precision across `9` fiat currencies), Consumer Weekly Wallet Money Digest w/ Top Gainer/Loser + Risky Token Alerts + Formula-Safe Tax CSV Export + Printable PnL Summary + 1-Click `Check Shield` / `Pay With This Token` Row Actions, Shareable Compare/Wallet/Pay Deep-Links, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow Light & Obsidian Dark Parity.*
 
-![ClearGecko v11.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v12.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v11.1`)
+## Architecture & Engineering Spec Docs (`ClearGecko v12.0`)
 
 | Spec Document | Purpose |
 |---|---|
 | [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
-| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-28` |
-| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Single-Row `<= 68px` Desktop Header, `1024×768` & `320×568` Multi-Viewport Parity, `100%` Normalized Allocation Bar, Live `document.title` Sync, Crisp SSR `ThemeToggle` & `>= 44px` Mobile Touch Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `500ms`/`15s` Redis Breaker w/ `pendingDeleteKeys` Queue + `1x` Singleflight, Edge CDN (`s-maxage=60`) & Deep Health (`/api/health?mode=deep`, `version: 11.1.0`) |
+| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-31` |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Single-Row `<= 68px` Desktop Header, POS Split-Bill + Pay Verification UX, Weekly Tax Digest + Printable Summary, Shareable Deep-Links & `48/48` Zero-Overflow Multi-Viewport Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 12.0.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---

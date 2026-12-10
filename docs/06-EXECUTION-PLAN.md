@@ -1,5 +1,11 @@
-# ClearGecko v11.1 — Zero-Defect Final Polish (`06-EXECUTION-PLAN.md`)
+# ClearGecko v12.0 — Production Wave 1 Execution Plan (`06-EXECUTION-PLAN.md`)
 
+> **Document Status:** `Completed — ClearGecko v12.0 (Wave 1 Production Release built on 99.0/100 v11.1.2 bb3ec69)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `149` modules, `528` deps, `0` violations, `0` TS/ESLint `<= 300 LOC/file`, **`11/11` suites / `80/80` Vitest passed**), `npm run build` (`exit 0`: `26` routes incl. `/api/pay/verify`, `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: **`39/39` live checks passed** incl. Split-Bill `÷4`, `reference` URI & live `/api/pay/verify`), Playwright Wave 1 E2E & 6-Viewport Audit (`audit_v17_wave1.mjs`: `22 <= 24` Shield main buttons, `/?compare=BONK,JUP`, Pay Split `÷4` & `Verify`, `/?tab=pay` Deep-Link hydration, Weekly Digest Zero-History + Trader Gainer/Loser + CSV download, `Pay With This Token` row cross-flow, `48/48` zero-overflow checks across `320..1440px` Light/Dark, `0` console/page/CSP errors).
+
+---
+
+## Previous Milestone (`v11.1.2` / `v11.1` `9746d3e` -> `bb3ec69` — Archived Evidence)
 > **Document Status:** `Completed — ClearGecko v11.1 (Zero-Defect Polish on Verified v11.0 9410917)`  
 > **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `137` modules, `467` deps, `0` violations, `0` tsc errors, `10/10` suites / `75/75` Vitest), `npm run build` (`exit 0`, `25` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `38/38` checks incl. `CG-V11-02` JSON `400` parent APIs & cold `/?mint=JUP` `<title>`), Playwright Multi-Viewport Audit (`48/48` checks `0px` overflow across `320×568`, `390×844`, `768×1024`, `1024×768`, `1280×800`, `1440×900` Light/Dark + `768×1024` `bodyW===768` + cold `JUP: 86/100 · ClearGecko` title + `Vote111...` `0px` green & `0.99998` bar, `0` console/page/CSP errors).
 

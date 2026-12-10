@@ -11,11 +11,17 @@ interface HoldingsTableProps {
   report: WalletSafetyReport;
   currency: FiatCurrency;
   onInspectToken: (mint: string) => void;
+  onPayWithToken?: (mint: string) => void;
 }
 
 type RiskFilter = "ALL" | "SAFE" | "RISK";
 
-export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTableProps) {
+export function HoldingsTable({
+  report,
+  currency,
+  onInspectToken,
+  onPayWithToken,
+}: HoldingsTableProps) {
   const [hideDust, setHideDust] = useState(false);
   const [riskFilter, setRiskFilter] = useState<RiskFilter>("ALL");
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -97,11 +103,9 @@ export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTabl
           </div>
         ) : (
           visibleHoldings.map((h) => (
-            <button
+            <div
               key={h.mint}
-              type="button"
-              onClick={() => onInspectToken(h.mint)}
-              className="flex w-full flex-col justify-between gap-3 px-6 py-4 text-left transition hover:bg-slate-50 sm:flex-row sm:items-center"
+              className="flex w-full flex-col justify-between gap-3 px-4 py-4 text-left transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:px-6"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <TokenAvatar imageUrl={h.imageUrl} symbol={h.symbol} size="md" />
@@ -129,8 +133,8 @@ export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTabl
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
-                <div className="text-right tabular-nums">
+              <div className="flex flex-wrap shrink-0 items-center justify-between gap-4 sm:justify-end">
+                <div className="text-left sm:text-right tabular-nums">
                   <div className="text-sm font-semibold text-slate-900">
                     {formatFiatValue(h.valueUsd, currency, report.fiatRates)}
                   </div>
@@ -153,11 +157,27 @@ export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTabl
                     {h.balanceUi.toLocaleString("en-US", { maximumFractionDigits: 4 })} {h.symbol}
                   </div>
                 </div>
-                <span className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600">
-                  Inspect →
-                </span>
+
+                <div className="no-print flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onInspectToken(h.mint)}
+                    className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0 sm:py-1"
+                  >
+                    Check Shield
+                  </button>
+                  {onPayWithToken && (
+                    <button
+                      type="button"
+                      onClick={() => onPayWithToken(h.mint)}
+                      className="inline-flex min-h-[44px] items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 sm:min-h-0 sm:py-1"
+                    >
+                      Pay With This Token
+                    </button>
+                  )}
+                </div>
               </div>
-            </button>
+            </div>
           ))
         )}
       </div>

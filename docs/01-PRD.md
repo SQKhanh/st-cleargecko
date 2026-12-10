@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v11.1 Zero-Defect Production Release Lock`  
-> **Remediation Progress:** `v11.0` (`9410917`) -> `v11.1` closes all `[LOW]`/`[MINOR]` final polish items (`CG-V11-01` `UpstashRedisCacheStore.pendingDeleteKeys` orphan-free flush queue across circuit recovery, `CG-V11-02` SSR `generateMetadata` dynamic `<title>` on cold `/?mint=...` + JSON `400` on missing-segment API routes `/api/{shield,wallet,actions/shield,actions/quote}`, and multi-viewport `768×1024` / `320×568` `0px` horizontal overflow polish).
+> **Document Status:** `ClearGecko v12.0 Production Wave 1 Release Lock`  
+> **Remediation Progress:** `v11.1.2` (`bb3ec69`) -> `v12.0` adds Wave 1 real-world consumer POS & financial workflows without adding any 5th header tab (`<= 4` tabs strictly preserved): **1)** Live On-Chain Solana Pay Reference Verification (`/api/pay/verify`, auto-poll + Solscan proof), Split-Bill (`÷1..÷20`) & Shareable Merchant Invoice Links; **2)** Consumer Weekly Wallet Money Digest with honest `No Realized Trading History` handling, Top Gainer/Loser insights, CSV-injection-guarded Tax & PnL CSV Export + Printable Summary; **3)** Full Shareable Deep-Links (`/?tab=pay&...`, `/?tab=wallet&address=...`, `/?compare=A,B`) and 1-click **`Check Shield`** / **`Pay With This Token`** wallet row cross-flows.
 
 ---
 

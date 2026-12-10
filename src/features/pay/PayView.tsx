@@ -1,35 +1,35 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React from "react";
 import { AlertCircle, Loader2, QrCode } from "lucide-react";
 import { ExplainTip } from "@/components/ExplainTip";
 import {
   DEFAULT_DEMO_MERCHANT,
   DEFAULT_SAMPLE_WALLET,
   FIAT_CONFIG,
-  PAY_TOKEN_OPTIONS,
   TRADER_SAMPLE_WALLET,
 } from "@/domain/constants";
+import { buildPayDeepLink, type PayDeepLinkConfig } from "@/domain/navigation/deep-link";
 import {
   DEFAULT_PAY_AMOUNT_BY_CURRENCY,
   QUICK_PAY_AMOUNTS_BY_CURRENCY,
 } from "@/domain/pay/pay-policy";
-import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
+import type { FiatCurrency } from "@/domain/types";
 import {
   detectAddressPoisoningSimilarity,
   splitAddressHighlight,
 } from "@/domain/validation/poisoning";
-import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { safeFetchJson } from "@/shared/fetch-json";
+import { usePayQuoteState } from "@/hooks/usePayQuoteState";
 import { PayInvoiceCard } from "./PayInvoiceCard";
+import { PaySplitSelector } from "./PaySplitSelector";
 import { PayTokenSelector } from "./PayTokenSelector";
-
-const ALL_DEFAULTS = new Set(Object.values(DEFAULT_PAY_AMOUNT_BY_CURRENCY));
 
 interface PayViewProps {
   currency: FiatCurrency;
   connectedWallet: string | null;
   initialPayMint?: string;
+  initialPayConfig?: PayDeepLinkConfig | null;
+  appOrigin?: string;
   onPayMintChange?: (mint: string) => void;
 }
 
@@ -37,123 +37,35 @@ export function PayView({
   currency,
   connectedWallet,
   initialPayMint,
+  initialPayConfig,
+  appOrigin = "",
   onPayMintChange,
 }: PayViewProps) {
-  const [fiatAmount, setFiatAmount] = useState<string>(DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]);
-  const [payTokenMint, setPayTokenMint] = useState<string>(
-    initialPayMint || PAY_TOKEN_OPTIONS[0].mint
-  );
-  const [recipient, setRecipient] = useState<string>(connectedWallet || DEFAULT_DEMO_MERCHANT);
-  const [memoNote, setMemoNote] = useState<string>("Coffee & Matcha");
-  const [quote, setQuote] = useState<PayQuoteResult | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<"amount" | "address" | "token" | null>(null);
-  const [showCustomMint, setShowCustomMint] = useState<boolean>(() =>
-    Boolean(initialPayMint && !PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint))
-  );
-  const latestQuoteReqRef = useRef<number>(0);
-  const quoteAbortRef = useRef<AbortController | null>(null);
-
-  const updatePayTokenMint = useCallback(
-    (nextMint: string) => {
-      setPayTokenMint(nextMint);
-      onPayMintChange?.(nextMint);
-    },
-    [onPayMintChange]
-  );
-
-  useEffect(() => {
-    setFiatAmount((prev) => (ALL_DEFAULTS.has(prev) ? DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency] : prev));
-  }, [currency]);
-
-  useEffect(() => {
-    if (initialPayMint && initialPayMint !== payTokenMint) {
-      setPayTokenMint(initialPayMint);
-      if (!PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint)) {
-        setShowCustomMint(true);
-      }
-    }
-  }, [initialPayMint, payTokenMint]);
-
-  useEffect(() => {
-    return () => quoteAbortRef.current?.abort();
-  }, []);
-
-  useEffect(() => {
-    if (connectedWallet && recipient === DEFAULT_DEMO_MERCHANT) {
-      setRecipient(connectedWallet);
-    }
-  }, [connectedWallet, recipient]);
-
-  const fetchQuote = useCallback(async () => {
-    const num = Number(fiatAmount);
-    if (!fiatAmount.trim() || !Number.isFinite(num) || num < 0.01) {
-      setQuote(null);
-      setErrorKind("amount");
-      setError("Enter a valid positive payment amount of at least 0.01.");
-      return;
-    }
-    if (num > 1_000_000_000) {
-      setQuote(null);
-      setErrorKind("amount");
-      setError("Payment amount exceeds the 1,000,000,000 safety limit per invoice.");
-      return;
-    }
-    const cleanRecipient = recipient.trim();
-    const guardErr = !isValidSolanaAddress(cleanRecipient)
-      ? "Enter a valid 32-byte Solana recipient address. ClearGecko never defaults away an empty or mistyped destination."
-      : isDisallowedPayRecipient(cleanRecipient);
-    if (guardErr) {
-      setQuote(null);
-      setErrorKind("address");
-      setError(guardErr);
-      return;
-    }
-
-    quoteAbortRef.current?.abort();
-    const controller = new AbortController();
-    quoteAbortRef.current = controller;
-    const reqId = ++latestQuoteReqRef.current;
-    setLoading(true);
-    setError(null);
-    setErrorKind(null);
-    try {
-      const json = await safeFetchJson<PayQuoteResult>("/api/pay/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          fiatCurrency: currency,
-          fiatAmount: num,
-          payTokenMint,
-          recipientAddress: cleanRecipient,
-          memoNote: memoNote.trim(),
-        }),
-      });
-      if (reqId !== latestQuoteReqRef.current) return;
-      setQuote(json);
-    } catch (e) {
-      if (controller.signal.aborted || reqId !== latestQuoteReqRef.current) return;
-      setQuote(null);
-      const msg = e instanceof Error ? e.message : "Quote error.";
-      setError(msg);
-      setErrorKind(
-        /amount|0\.01|exceed|smallest units/i.test(msg)
-          ? "amount"
-          : /recipient|destination|address/i.test(msg)
-            ? "address"
-            : "token"
-      );
-    } finally {
-      if (reqId === latestQuoteReqRef.current) setLoading(false);
-    }
-  }, [currency, fiatAmount, payTokenMint, recipient, memoNote]);
-
-  useEffect(() => {
-    const t = setTimeout(() => void fetchQuote(), 250);
-    return () => clearTimeout(t);
-  }, [fetchQuote]);
+  const {
+    fiatAmount,
+    setFiatAmount,
+    splitCount,
+    setSplitCount,
+    payTokenMint,
+    updatePayTokenMint,
+    recipient,
+    setRecipient,
+    memoNote,
+    setMemoNote,
+    quote,
+    loading,
+    error,
+    errorKind,
+    showCustomMint,
+    setShowCustomMint,
+    fetchQuote,
+  } = usePayQuoteState({
+    currency,
+    connectedWallet,
+    initialPayMint,
+    initialPayConfig,
+    onPayMintChange,
+  });
 
   const activeCurrencyCfg = FIAT_CONFIG[currency];
   const quickAmounts = QUICK_PAY_AMOUNTS_BY_CURRENCY[currency];
@@ -164,6 +76,11 @@ export function PayView({
     TRADER_SAMPLE_WALLET,
   ]);
   const addrParts = poisoningMatch ? splitAddressHighlight(recipient) : null;
+
+  const shareInvoiceUrl = buildPayDeepLink(
+    appOrigin || (typeof window !== "undefined" ? window.location.origin : ""),
+    { recipient, amount: fiatAmount, currency, tokenMint: payTokenMint, splitCount, memo: memoNote }
+  );
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -218,6 +135,9 @@ export function PayView({
                   {Number(amt).toLocaleString("en-US")} {activeCurrencyCfg.code}
                 </button>
               ))}
+            </div>
+            <div className="mt-3">
+              <PaySplitSelector splitCount={splitCount} onChangeSplitCount={setSplitCount} />
             </div>
           </div>
 
@@ -312,6 +232,7 @@ export function PayView({
       <PayInvoiceCard
         currency={currency}
         quote={quote}
+        shareInvoiceUrl={shareInvoiceUrl}
         error={error}
         errorKind={errorKind}
         onRetry={() => void fetchQuote()}

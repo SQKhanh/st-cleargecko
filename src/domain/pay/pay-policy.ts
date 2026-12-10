@@ -1,5 +1,6 @@
 import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "../constants";
 import type { FiatCurrency, RiskVerdict } from "../types";
+import { isValidSolanaAddress } from "../validation/solana-address";
 
 export const DEFAULT_PAY_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
   usd: "25",
@@ -24,6 +25,18 @@ export const QUICK_PAY_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
   jpy: ["1500", "4000", "15000"],
   sgd: ["15", "35", "125"],
 };
+
+export function sanitizeSplitCount(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(20, Math.max(1, Math.trunc(n)));
+}
+
+export function computeSplitFiatAmount(totalFiat: number, splitCount: number): number {
+  const safeSplit = sanitizeSplitCount(splitCount);
+  if (safeSplit <= 1 || !Number.isFinite(totalFiat)) return totalFiat;
+  return totalFiat / safeSplit;
+}
 
 export function validatePayFiatAmount(fiatAmount: number): string | null {
   if (!Number.isFinite(fiatAmount) || fiatAmount < 0.01) {
@@ -210,6 +223,7 @@ export function buildSolanaPayUri(params: {
   payTokenMint: string;
   payTokenDecimals: number;
   memoNote?: string;
+  reference?: string | null;
 }): string {
   if (
     params.safetyBlocked ||
@@ -236,10 +250,15 @@ export function buildSolanaPayUri(params: {
     cleanNote ? `ClearGecko Verified Checkout: ${cleanNote}` : "ClearGecko Verified Solana Checkout"
   );
   const memoParam = cleanNote ? `&memo=${encodeURIComponent(cleanNote)}` : "";
+  const cleanRef = params.reference?.trim() || "";
+  const refParam =
+    cleanRef && isValidSolanaAddress(cleanRef)
+      ? `&reference=${encodeURIComponent(cleanRef)}`
+      : "";
   const tokenParam =
     params.payTokenMint === SOL_MINT
       ? ""
       : `&spl-token=${encodeURIComponent(params.payTokenMint)}`;
 
-  return `solana:${params.recipientAddress}?amount=${amountStr}${tokenParam}&label=${label}&message=${message}${memoParam}`;
+  return `solana:${params.recipientAddress}?amount=${amountStr}${tokenParam}${refParam}&label=${label}&message=${message}${memoParam}`;
 }

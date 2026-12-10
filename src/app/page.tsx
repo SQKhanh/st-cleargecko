@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { fetchCgDiscovery } from "@/adapters/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
+import { parseCompareDeepLink } from "@/domain/navigation/deep-link";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { ClearGeckoShell } from "@/features/shell/ClearGeckoShell";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ mint?: string; tab?: string }>;
+  searchParams: Promise<{ mint?: string; tab?: string; compare?: string }>;
 }): Promise<Metadata> {
   const sp = await searchParams;
   const tab = sp.tab?.trim().toLowerCase();
@@ -23,7 +24,8 @@ export async function generateMetadata({
   if (tab === "pay") return { title: "Pay With Token · ClearGecko" };
   if (tab === "wallet") return { title: "My Wallet · ClearGecko" };
 
-  const mint = sp.mint?.trim();
+  const compare = sp.compare ? parseCompareDeepLink(new URLSearchParams({ compare: sp.compare })) : null;
+  const mint = sp.mint?.trim() || compare?.primaryMint;
   if (!mint || !isValidSolanaAddress(mint)) {
     return { title: "ClearGecko — Know Before You Swap on Solana" };
   }
@@ -48,10 +50,13 @@ const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pu
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ mint?: string }>;
+  searchParams: Promise<{ mint?: string; compare?: string }>;
 }) {
   const sp = await searchParams;
-  const targetMint = sp.mint?.trim() || BONK_MINT;
+  const compare = sp.compare
+    ? parseCompareDeepLink(new URLSearchParams({ compare: sp.compare }))
+    : null;
+  const targetMint = sp.mint?.trim() || compare?.primaryMint || BONK_MINT;
   const reqHeaders = await headers();
   const trustedOrigin = resolveTrustedOrigin({
     forwardedHost: reqHeaders.get("x-forwarded-host"),
@@ -130,6 +135,7 @@ export default async function HomePage({
       initialPresets={initialPresets}
       initialOrigin={initialOrigin}
       initialMint={targetMint}
+      initialCompareMint={compare?.secondaryMint ?? null}
     />
   );
 }

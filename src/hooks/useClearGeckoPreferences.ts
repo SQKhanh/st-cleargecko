@@ -2,30 +2,39 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { FIAT_CONFIG } from "@/domain/constants";
+import {
+  buildWalletDeepLink,
+  parsePayDeepLink,
+  parseWalletDeepLink,
+  type PayDeepLinkConfig,
+} from "@/domain/navigation/deep-link";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 
 export type ClearGeckoMode = "shield" | "radar" | "pay" | "wallet";
 
-export function useClearGeckoPreferences(
-  report: TokenShieldReport | null
-): {
-  mode: ClearGeckoMode;
-  setMode: (nextMode: ClearGeckoMode) => void;
-  handleModeChange: (nextMode: ClearGeckoMode) => void;
-  currency: FiatCurrency;
-  handleCurrencyChange: (next: FiatCurrency) => void;
-} {
+export function useClearGeckoPreferences(report: TokenShieldReport | null) {
   const [mode, setMode] = useState<ClearGeckoMode>("shield");
   const [currency, setCurrency] = useState<FiatCurrency>("usd");
+  const [initialPayConfig, setInitialPayConfig] = useState<PayDeepLinkConfig | null>(null);
+  const [deepLinkWallet, setDeepLinkWallet] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
+      const sp = new URLSearchParams(window.location.search);
+      const payCfg = parsePayDeepLink(sp);
+      const walletAddr = parseWalletDeepLink(sp);
+
       const savedCurr = window.localStorage
         .getItem("cleargecko_currency")
         ?.toLowerCase() as FiatCurrency | undefined;
-      if (savedCurr && savedCurr in FIAT_CONFIG) setCurrency(savedCurr);
-      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (payCfg.currency) setCurrency(payCfg.currency);
+      else if (savedCurr && savedCurr in FIAT_CONFIG) setCurrency(savedCurr);
+
+      if (Object.keys(payCfg).length > 0) setInitialPayConfig(payCfg);
+      if (walletAddr) setDeepLinkWallet(walletAddr);
+
+      const tabParam = sp.get("tab");
       if (tabParam === "radar" || tabParam === "pay" || tabParam === "wallet") {
         setMode(tabParam);
       }
@@ -48,13 +57,24 @@ export function useClearGeckoPreferences(
           ? report?.mint
             ? `/shield/${report.mint}`
             : "/"
-          : `/?tab=${nextMode}`;
+          : nextMode === "wallet" && deepLinkWallet
+            ? buildWalletDeepLink("", deepLinkWallet)
+            : `/?tab=${nextMode}`;
       if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
         window.history.replaceState({ mode: nextMode }, "", nextUrl);
       }
     },
-    [report?.mint]
+    [report?.mint, deepLinkWallet]
   );
+
+  const syncWalletUrl = useCallback((addr: string) => {
+    setDeepLinkWallet(addr);
+    if (typeof window === "undefined") return;
+    const nextUrl = buildWalletDeepLink("", addr);
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState({ mode: "wallet" }, "", nextUrl);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -77,5 +97,8 @@ export function useClearGeckoPreferences(
     handleModeChange,
     currency,
     handleCurrencyChange,
+    initialPayConfig,
+    deepLinkWallet,
+    syncWalletUrl,
   };
 }

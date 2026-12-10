@@ -13,12 +13,16 @@ import { HoldingsTable } from "./HoldingsTable";
 import { QuarantineAndRentPanel } from "./QuarantineAndRentPanel";
 import { WalletDigestAndPnl } from "./WalletDigestAndPnl";
 import { WalletSearchHeader } from "./WalletSearchHeader";
+import { WalletTaxSummaryCard } from "./WalletTaxSummaryCard";
 
 interface WalletViewProps {
   currency: FiatCurrency;
   connectedWallet: string | null;
   initialWalletAddress?: string | null;
+  appOrigin?: string;
   onInspectToken: (mint: string) => void;
+  onPayWithToken?: (mint: string) => void;
+  onWalletAddressChange?: (addr: string) => void;
   onSignAndSendTx?: (txBase64: string) => Promise<string>;
 }
 
@@ -26,7 +30,10 @@ export function WalletView({
   currency,
   connectedWallet,
   initialWalletAddress = null,
+  appOrigin = "",
   onInspectToken,
+  onPayWithToken,
+  onWalletAddressChange,
   onSignAndSendTx,
 }: WalletViewProps) {
   const [address, setAddress] = useState<string>(
@@ -163,6 +170,7 @@ export function WalletView({
 
   const handleSelectAndScan = (nextAddr: string) => {
     setAddress(nextAddr);
+    onWalletAddressChange?.(nextAddr);
     void scanWallet(nextAddr);
   };
 
@@ -204,6 +212,12 @@ export function WalletView({
             onSelectWalletPreset={handleSelectAndScan}
             onInspectToken={onInspectToken}
           />
+          <WalletTaxSummaryCard
+            report={report}
+            currency={currency}
+            appOrigin={appOrigin}
+            onInspectToken={onInspectToken}
+          />
           <QuarantineAndRentPanel
             report={report}
             currency={currency}
@@ -231,7 +245,12 @@ export function WalletView({
             </div>
           )}
 
-          <HoldingsTable report={report} currency={currency} onInspectToken={onInspectToken} />
+          <HoldingsTable
+            report={report}
+            currency={currency}
+            onInspectToken={onInspectToken}
+            onPayWithToken={onPayWithToken}
+          />
         </div>
       )}
     </div>

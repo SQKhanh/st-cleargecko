@@ -35,16 +35,22 @@ function isTimeoutError(err: unknown): boolean {
   );
 }
 
-export async function rpcCall<T>(method: string, params: unknown[]): Promise<T | null> {
+export async function rpcCall<T>(
+  method: string,
+  params: unknown[],
+  opts?: { totalDeadlineMs?: number; attemptTimeoutMs?: number }
+): Promise<T | null> {
   const endpoints = getRpcEndpoints();
-  const deadlineAt = Date.now() + TOTAL_RPC_DEADLINE_MS;
+  const totalDeadlineMs = opts?.totalDeadlineMs ?? TOTAL_RPC_DEADLINE_MS;
+  const perAttemptCapMs = opts?.attemptTimeoutMs ?? PER_ATTEMPT_TIMEOUT_MS;
+  const deadlineAt = Date.now() + totalDeadlineMs;
   let lastErr: unknown = null;
 
   for (const endpoint of endpoints) {
     for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_ENDPOINT; attempt++) {
       const remainingMs = deadlineAt - Date.now();
       if (remainingMs <= 100) break;
-      const attemptTimeoutMs = Math.max(250, Math.min(PER_ATTEMPT_TIMEOUT_MS, remainingMs));
+      const attemptTimeoutMs = Math.max(250, Math.min(perAttemptCapMs, remainingMs));
 
       try {
         const res = await fetch(endpoint, {

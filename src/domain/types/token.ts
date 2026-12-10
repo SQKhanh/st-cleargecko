@@ -262,8 +262,21 @@ export interface PayQuoteResult {
   trustScore: number | null;
   recipientAddress: string;
   memoNote: string | null;
+  reference?: string | null;
+  splitCount?: number;
+  totalFiatAmount?: number;
   solanaPayUri: string;
   qrDataUrl: string;
   fiatRates: Record<FiatCurrency, number>;
   fetchedAt: string;
+}
+
+export interface PayReferenceVerifyResult {
+  reference: string;
+  confirmed: boolean;
+  status: "confirmed" | "pending" | "failed_onchain";
+  signature: string | null;
+  slot: number | null;
+  blockTime: number | null;
+  explorerUrl: string | null;
 }

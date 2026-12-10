@@ -41,6 +41,8 @@ export async function GET(req: Request) {
     const payTokenMint = url.searchParams.get("token") || USDC_MINT;
     const recipient = url.searchParams.get("recipient") ?? undefined;
     const memoNote = (url.searchParams.get("note") || "").slice(0, 80);
+    const splitCount = url.searchParams.get("split") ? Number(url.searchParams.get("split")) : 1;
+    const reference = url.searchParams.get("reference") ?? undefined;
 
     const quote = await buildPayQuote({
       fiatCurrency: currency,
@@ -48,6 +50,8 @@ export async function GET(req: Request) {
       payTokenMint,
       recipientAddress: recipient,
       memoNote,
+      splitCount,
+      reference,
     });
     return NextResponse.json(quote, {
       status: 200,
@@ -106,6 +110,8 @@ export async function POST(req: Request) {
       payTokenMint: typeof body.payTokenMint === "string" ? body.payTokenMint : USDC_MINT,
       recipientAddress: body.recipientAddress,
       memoNote: (typeof body.memoNote === "string" ? body.memoNote : "").slice(0, 80),
+      splitCount: typeof body.splitCount === "number" ? body.splitCount : 1,
+      reference: typeof body.reference === "string" ? body.reference : undefined,
     });
     return NextResponse.json(quote, {
       status: 200,

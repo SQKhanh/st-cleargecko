@@ -64,8 +64,10 @@ const { mockCg, mockJup, MockSolanaRpcError, mockSolana } = vi.hoisted(() => {
       isSolanaExecutableAccount: vi.fn(),
       decodeSolanaTransactionIntent: vi.fn(),
       fetchLatestBlockhash: vi.fn(),
+      generateSolanaPayReference: vi.fn(),
       rpcCall: vi.fn(),
       simulateSolanaTransaction: vi.fn(),
+      verifySolanaPayReferenceOnChain: vi.fn(),
     },
   };
 });
@@ -76,6 +78,7 @@ vi.mock("@/adapters/solana", () => mockSolana);
 
 import { GET as healthGet } from "@/app/api/health/route";
 import { POST as payPost } from "@/app/api/pay/quote/route";
+import { GET as payVerifyGet } from "@/app/api/pay/verify/route";
 import { POST as preflightPost } from "@/app/api/preflight/route";
 import { GET as actionsQuoteGet, POST as actionsQuotePost } from "@/app/api/actions/quote/route";
 import { GET as actionsShieldRootGet } from "@/app/api/actions/shield/route";
@@ -335,7 +338,39 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
 
     const healthRes = await healthGet(new Request("http://localhost:3001/api/health"));
     const healthJson = await healthRes.json();
-    expect(healthJson.version).toBe("11.1.2");
+    expect(healthJson.version).toBe("12.0.0");
+  });
+
+  it("v12.0 INV-30: /api/pay/verify validates reference keys (400), confirms slot/Solscan (200), and maps RPC timeouts to 503", async () => {
+    const badRef = await payVerifyGet(new Request("http://localhost:3001/api/pay/verify?reference=invalid"));
+    expect(badRef.status).toBe(400);
+    expect(badRef.headers.get("cache-control")).toBe("no-store");
+
+    const refPk = (await Keypair.generate()).publicKey.toBase58();
+    mockSolana.verifySolanaPayReferenceOnChain.mockResolvedValueOnce({
+      reference: refPk,
+      confirmed: true,
+      status: "confirmed",
+      signature: "5xSigConfirmed",
+      slot: 310_000_123,
+      blockTime: 1_765_000_000,
+      explorerUrl: "https://solscan.io/tx/5xSigConfirmed",
+    });
+    const okRef = await payVerifyGet(
+      new Request(`http://localhost:3001/api/pay/verify?reference=${refPk}`)
+    );
+    expect(okRef.status).toBe(200);
+    const okJson = await okRef.json();
+    expect(okJson.confirmed).toBe(true);
+    expect(okJson.slot).toBe(310_000_123);
+
+    mockSolana.verifySolanaPayReferenceOnChain.mockRejectedValueOnce(
+      new MockSolanaRpcError(503, "Solana RPC mirrors unavailable.")
+    );
+    const downRef = await payVerifyGet(
+      new Request(`http://localhost:3001/api/pay/verify?reference=${refPk}`)
+    );
+    expect(downRef.status).toBe(503);
   });
 
   it("v11.1 CG-V11-02: parent API routes missing path segments return JSON 400 with no-store headers", async () => {
