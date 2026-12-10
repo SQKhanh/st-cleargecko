@@ -13,7 +13,6 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
-import { ExplainTip } from "@/components/ExplainTip";
 import { SpeechBriefButton } from "@/components/SpeechBriefButton";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { formatFiatValue } from "@/domain/format/fiat";
@@ -130,9 +129,11 @@ export function VerdictHeroCard({
                   Solscan <ExternalLink className="h-3 w-3" />
                 </a>
 
-                <span className="inline-flex items-center rounded-md bg-white/70 px-2 py-0.5 font-medium text-slate-600">
+                <span
+                  title="SPL Token / Token-2022 standard detected on Solana Mainnet"
+                  className="inline-flex cursor-help items-center rounded-md bg-white/70 px-2 py-0.5 font-medium text-slate-600"
+                >
                   {report.onchain.tokenProgram}
-                  <ExplainTip term="token_2022" />
                 </span>
 
                 <button
@@ -195,9 +196,11 @@ export function VerdictHeroCard({
                   </span>
                 )}
                 {report.coinProfile.athUsd && (
-                  <span className="inline-flex items-center">
+                  <span
+                    title="CoinGecko recorded All-Time High spot price"
+                    className="inline-flex cursor-help items-center"
+                  >
                     ATH:
-                    <ExplainTip term="ath" />
                     <strong className="ml-1 text-slate-900">
                       {formatFiatValue(report.coinProfile.athUsd, currency, report.fiatRates)}
                     </strong>

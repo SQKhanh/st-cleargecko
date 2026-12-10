@@ -5,7 +5,7 @@ import { FIAT_CONFIG, USDC_MINT } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
 import {
   buildRateLimitHeaders,
-  checkRateLimit,
+  checkRateLimitAsync,
   readJsonBodyWithLimit,
   sanitizePublicError,
 } from "@/infra/security";
@@ -18,7 +18,7 @@ function resolvePayErrorStatus(err: unknown): number {
 }
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:pay");
+  const limit = await checkRateLimitAsync(req, "api:pay");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
@@ -64,7 +64,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const limit = checkRateLimit(req, "api:pay");
+  const limit = await checkRateLimitAsync(req, "api:pay");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

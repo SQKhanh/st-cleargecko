@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { UpstreamHttpError } from "@/adapters/coingecko";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 
@@ -14,7 +14,7 @@ export async function GET(
   context: { params: Promise<{ mint: string }> }
 ) {
   const trace = createRequestTrace("/api/shield/[mint]");
-  const limit = checkRateLimit(req, "api:shield");
+  const limit = await checkRateLimitAsync(req, "api:shield");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

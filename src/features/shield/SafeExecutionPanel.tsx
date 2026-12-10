@@ -2,14 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Code2, Copy, Download, ExternalLink, Lock, Share2, Zap } from "lucide-react";
-import { ExplainTip } from "@/components/ExplainTip";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { formatCompactFiat } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 import { useThemePreference } from "@/hooks/useThemePreference";
-import { downloadShieldCardPng } from "@/lib/cards/receipt-canvas";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { downloadShieldCardPng } from "@/shared/cards/receipt-canvas";
+import { safeFetchJson } from "@/shared/fetch-json";
 
 interface SafeExecutionPanelProps {
   report: TokenShieldReport;
@@ -161,29 +160,19 @@ export function SafeExecutionPanel({
       </div>
 
       <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/70">
-        <div className="flex min-h-[44px] items-center justify-between gap-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-600 transition hover:bg-slate-100/70">
-          <div className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              data-testid="blink-dev-toggle"
-              aria-expanded={blinkOpen}
-              onClick={() => setBlinkOpen((v) => !v)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 text-left uppercase tracking-wider text-slate-600 hover:text-slate-900"
-            >
-              Developer Blink Tools (Actions v2 &amp; dial.to)
-            </button>
-            <ExplainTip term="blink" />
-          </div>
-          <button
-            type="button"
-            aria-label={blinkOpen ? "Hide Blink developer tools" : "Expand Blink developer tools"}
-            onClick={() => setBlinkOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5"
-          >
+        <button
+          type="button"
+          data-testid="blink-dev-toggle"
+          aria-expanded={blinkOpen}
+          onClick={() => setBlinkOpen((v) => !v)}
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 transition hover:bg-slate-100/70 hover:text-slate-900"
+        >
+          <span>Developer Blink Tools (Actions v2 &amp; dial.to)</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5">
             <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800">Live Endpoint</span>
             {blinkOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        </div>
+          </span>
+        </button>
 
         {blinkOpen && (
           <div className="border-t border-slate-200/70 p-4 pt-3">

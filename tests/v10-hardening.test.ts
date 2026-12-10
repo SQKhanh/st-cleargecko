@@ -259,4 +259,45 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
       }).safetyBlocked
     ).toBe(true);
   });
+
+  it("INV-23 (CG-V10-01): blocks $USDC, USDC., U.S.D.C, _USDC_, $650K fake USDC LP & BERN 200bps dual caps", () => {
+    for (const sym of ["$USDC", "USDC.", "U.S.D.C", "_USDC_"]) {
+      expect(normalizeTickerForSpoofCheck(sym)).toBe("USDC");
+      const warn = detectSpoofSymbol({
+        mint: "FakePunctMint111111111111111111111111111111",
+        symbol: sym,
+        coingeckoCoinId: null,
+        totalReserveUsd: 1_200_000,
+        volume24hUsd: 250_000,
+      });
+      expect(warn, `Expected spoof warning for '${sym}'`).toContain("Lookalike Spoof Alert");
+    }
+
+    const deepFakeUsdc = computeShieldScore(
+      makeBaseInput({
+        mint: "FakeDeepUsdc1111111111111111111111111111111",
+        symbol: "USDC",
+        coingeckoCoinId: null,
+        totalReserveUsd: 650_000,
+        volume24hUsd: 120_000,
+      })
+    );
+    expect(deepFakeUsdc.spoofWarning).toContain("Ticker Impersonation Risk");
+    expect(deepFakeUsdc.score).toBeLessThanOrEqual(20);
+    expect(deepFakeUsdc.verdict).toBe("HIGH_RUG_RISK");
+
+    const bern200 = computeShieldScore(
+      makeBaseInput({
+        mint: BERN_MINT,
+        symbol: "BERN",
+        extensions: ["transferFeeConfig"],
+        hasTransferFee: true,
+        transferFeeBps: 200,
+        roundTrip250: { sellable: true, roundTripLossPct: 12.4, sellBackUsd: 219 },
+      })
+    );
+    expect(bern200.score).toBeLessThanOrEqual(38);
+    expect(bern200.hardCaps.some((c) => c.code === "HIGH_ROUND_TRIP_LOSS_10PCT")).toBe(true);
+    expect(bern200.hardCaps.some((c) => c.code === "HIGH_TRANSFER_FEE")).toBe(true);
+  });
 });

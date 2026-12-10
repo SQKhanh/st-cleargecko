@@ -59,5 +59,5 @@ export function normalizeTickerForSpoofCheck(raw: string | null | undefined): st
   for (const ch of nfkc) {
     mapped += CONFUSABLE_CHAR_MAP[ch] ?? ch;
   }
-  return mapped.trim().toUpperCase();
+  return mapped.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 }

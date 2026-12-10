@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { simulateRoundTripTrade } from "@/adapters/jupiter";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:simulate");
+  const limit = await checkRateLimitAsync(req, "api:simulate");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

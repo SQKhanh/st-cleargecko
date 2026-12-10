@@ -29,13 +29,12 @@ export function detectSpoofSymbol(params: {
     return `Lookalike Spoof Alert: Normalized ticker "${normalizedSym}" mimics official ${normalizedSym} (${canonicalMint.slice(0, 6)}...).`;
   }
 
-  const deadWashPool =
-    params.volume24hUsd !== undefined && params.volume24hUsd < 10_000;
+  void params.totalReserveUsd;
+  void params.volume24hUsd;
   if (
     canonicalMint &&
     canonicalMint !== params.mint &&
-    !params.coingeckoCoinId &&
-    (params.totalReserveUsd < 500_000 || deadWashPool)
+    !params.coingeckoCoinId
   ) {
     return `Ticker Impersonation Risk: Uses "${normalizedSym}" symbol without matching the official canonical Solana mint (${canonicalMint.slice(0, 6)}...).`;
   }

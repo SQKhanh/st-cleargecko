@@ -116,8 +116,6 @@ export function decodeSolanaTransactionIntent(serializedBase64: string): Decoded
   try {
     const vtx = VersionedTransaction.deserialize(rawBytes);
     const keys = vtx.message.staticAccountKeys;
-    const rawMsg = vtx.message as unknown as { addressTableLookups?: unknown[] };
-    const hasAlt = Array.isArray(rawMsg.addressTableLookups) && rawMsg.addressTableLookups.length > 0;
     const compiled = vtx.message.compiledInstructions;
     instructionCount = compiled.length;
     for (const ix of compiled) {
@@ -126,12 +124,8 @@ export function decodeSolanaTransactionIntent(serializedBase64: string): Decoded
           ? keys[ix.programIdIndex]?.toBase58()
           : undefined;
       if (!progId) {
-        if (hasAlt) {
-          acc.unknownPrograms.add("ALT-Program");
-        } else {
-          acc.unknownPrograms.add(`OOB-Idx(${ix.programIdIndex})`);
-          acc.dangerousOps.add("Invalid Program Index");
-        }
+        acc.unknownPrograms.add(`OOB-Idx(${ix.programIdIndex})`);
+        acc.dangerousOps.add("Invalid Program Index");
         continue;
       }
       inspectCompiledInstruction(progId, ix.data, acc);

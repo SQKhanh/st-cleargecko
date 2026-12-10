@@ -1,24 +1,14 @@
-export interface CacheEntry<T> {
-  value: T;
-  fetchedAt: number;
-  expiresAt: number;
-  latencyMs: number;
-}
+import { UpstashRedisCacheStore } from "./cache-redis";
+import type { CacheEntry, CacheStore } from "./cache-types";
 
-export interface CacheStore {
-  getFresh<T>(key: string, now: number): CacheEntry<T> | null;
-  getStale<T>(key: string, now: number, maxStaleMs: number): CacheEntry<T> | null;
-  set<T>(key: string, entry: CacheEntry<T>): void;
-  deleteByPrefix(prefix?: string): void;
-  size(): number;
-  readonly backendName: "memory-lru" | "upstash-redis";
-}
+export type { CacheEntry, CacheStore };
+export { UpstashRedisCacheStore };
 
 const DEFAULT_MAX_MEMORY_ENTRIES = 1_000;
 const DEFAULT_MAX_STALE_ENTRIES = 1_500;
 const STALE_WINDOW_MS = 900_000; // 15 minutes
 
-class BoundedMemoryCacheStore implements CacheStore {
+export class BoundedMemoryCacheStore implements CacheStore {
   readonly backendName = "memory-lru" as const;
   private memory = new Map<string, CacheEntry<unknown>>();
   private stale = new Map<string, CacheEntry<unknown>>();
@@ -35,7 +25,6 @@ class BoundedMemoryCacheStore implements CacheStore {
       this.memory.delete(key);
       return null;
     }
-    // Refresh insertion order for LRU semantics
     this.memory.delete(key);
     this.memory.set(key, hit);
     return hit;
@@ -86,76 +75,11 @@ class BoundedMemoryCacheStore implements CacheStore {
   }
 }
 
-export class UpstashRedisCacheStore implements CacheStore {
-  readonly backendName = "upstash-redis" as const;
-  private localFallback = new BoundedMemoryCacheStore();
-
-  constructor(
-    private readonly restUrl: string,
-    private readonly restToken: string
-  ) {}
-
-  getFresh<T>(key: string, now: number): CacheEntry<T> | null {
-    return this.localFallback.getFresh(key, now);
-  }
-
-  getStale<T>(key: string, now: number, maxStaleMs: number): CacheEntry<T> | null {
-    return this.localFallback.getStale(key, now, maxStaleMs);
-  }
-
-  set<T>(key: string, entry: CacheEntry<T>): void {
-    this.localFallback.set(key, entry);
-    const ttlSec = Math.max(5, Math.ceil((entry.expiresAt - entry.fetchedAt) / 1000));
-    const url = `${this.restUrl.replace(/\/+$/, "")}/setex/${encodeURIComponent(key)}/${ttlSec}`;
-    void fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.restToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(entry),
-      signal: AbortSignal.timeout(1500),
-    }).catch(() => {
-      // Async L2 write failure never breaks request path
-    });
-  }
-
-  async hydrateRemote<T>(key: string): Promise<CacheEntry<T> | null> {
-    try {
-      const url = `${this.restUrl.replace(/\/+$/, "")}/get/${encodeURIComponent(key)}`;
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${this.restToken}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(1500),
-      });
-      if (!res.ok) return null;
-      const body = (await res.json()) as { result?: string | null };
-      if (!body.result) return null;
-      const parsed = JSON.parse(body.result) as CacheEntry<T>;
-      if (parsed && parsed.expiresAt > Date.now()) {
-        this.localFallback.set(key, parsed);
-        return parsed;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  deleteByPrefix(prefix?: string): void {
-    this.localFallback.deleteByPrefix(prefix);
-  }
-
-  size(): number {
-    return this.localFallback.size();
-  }
-}
-
 function createDefaultCacheStore(): CacheStore {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
   if (url && token) {
-    return new UpstashRedisCacheStore(url, token);
+    return new UpstashRedisCacheStore(url, token, new BoundedMemoryCacheStore(), STALE_WINDOW_MS);
   }
   return new BoundedMemoryCacheStore();
 }
@@ -235,6 +159,12 @@ export async function cachedFetch<T>(
       const stale = store.getStale<T>(key, Date.now(), STALE_WINDOW_MS);
       if (stale) {
         return { entry: stale, staleUsed: true };
+      }
+      if (store instanceof UpstashRedisCacheStore) {
+        const remoteStale = await store.hydrateStale<T>(key, STALE_WINDOW_MS);
+        if (remoteStale) {
+          return { entry: remoteStale, staleUsed: true };
+        }
       }
       throw err;
     } finally {

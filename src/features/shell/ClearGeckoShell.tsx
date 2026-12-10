@@ -8,12 +8,13 @@ import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayView } from "@/features/pay/PayView";
+import { DeepMarketExplorer } from "@/features/shield/DeepMarketExplorer";
 import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
 import { ShieldView } from "@/features/shield/ShieldView";
 import { WalletView } from "@/features/wallet/WalletView";
 import { useWalletSession } from "@/hooks/useWalletSession";
 import { useWatchlistState } from "@/hooks/useWatchlistState";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { AppFooter } from "./AppFooter";
 import { AppHeader, type AppMode } from "./AppHeader";
 import { type PresetItem, TokenSearchBar } from "./TokenSearchBar";
@@ -63,9 +64,9 @@ export function ClearGeckoShell({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [payTokenMint, setPayTokenMint] = useState<string | undefined>(undefined);
   const [inspectedWallet, setInspectedWallet] = useState<string | null>(null);
+  const [radarCompareMint, setRadarCompareMint] = useState<string | null>(null);
   const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
   const [tourOpen, setTourOpen] = useState(false);
-  const [tourHintDismissed, setTourHintDismissed] = useState(false);
 
   const {
     watchlist,
@@ -89,13 +90,6 @@ export function ClearGeckoShell({
   useEffect(() => {
     if (typeof window === "undefined") return;
     setAppOrigin(window.location.origin);
-    try {
-      if (window.localStorage.getItem("cleargecko_tour_seen") === "1") {
-        setTourHintDismissed(true);
-      }
-    } catch {
-      // ignore storage errors
-    }
     return () => {
       shieldAbortRef.current?.abort();
     };
@@ -130,6 +124,9 @@ export function ClearGeckoShell({
       if (controller.signal.aborted || reqId !== latestReqRef.current) return;
       setReport(null);
       setErrorMsg(e instanceof Error ? e.message : "Failed to inspect token.");
+      if (typeof window !== "undefined" && (window.location.search || window.location.pathname !== "/")) {
+        window.history.replaceState(null, "", "/");
+      }
     } finally {
       if (reqId === latestReqRef.current) setLoadingMint(false);
     }
@@ -167,22 +164,18 @@ export function ClearGeckoShell({
     return () => controller.abort();
   }, [initialReport, initialTrending.length, initialMint, loadTokenReport]);
 
-  const dismissTourHint = () => {
-    setTourHintDismissed(true);
-    try {
-      window.localStorage.setItem("cleargecko_tour_seen", "1");
-    } catch {
-      // ignore
-    }
-  };
-
   const handleRetryLast = () => {
     void loadTokenReport(lastRequestedMintRef.current || BONK_MINT, false);
   };
 
   const handleSearchError = useCallback((msg: string | null, clearStaleReport = false) => {
     setErrorMsg(msg);
-    if (msg && clearStaleReport) setReport(null);
+    if (msg && clearStaleReport) {
+      setReport(null);
+      if (typeof window !== "undefined" && (window.location.search || window.location.pathname !== "/")) {
+        window.history.replaceState(null, "", "/");
+      }
+    }
   }, []);
 
   return (
@@ -218,17 +211,11 @@ export function ClearGeckoShell({
                 presets={presets}
                 watchlist={watchlist}
                 errorMsg={errorMsg}
-                tourHintDismissed={tourHintDismissed}
                 onDismissError={() => setErrorMsg(null)}
                 onSetError={handleSearchError}
                 onSelectMint={(m) => void loadTokenReport(m)}
                 onRetry={handleRetryLast}
                 onRemoveWatchlistMint={handleRemoveWatchlistMint}
-                onOpenTour={() => {
-                  setTourOpen(true);
-                  dismissTourHint();
-                }}
-                onDismissTourHint={dismissTourHint}
               />
 
               {loadingMint && !report ? (
@@ -245,18 +232,9 @@ export function ClearGeckoShell({
                   <ShieldView
                     report={report}
                     currency={currency}
-                    trending={trending}
-                    newPools={newPools}
-                    safest={safest}
-                    rwa={rwa}
-                    onSelectMint={(m) => void loadTokenReport(m)}
                     onUseForPay={(m) => {
                       setPayTokenMint(m);
                       setMode("pay");
-                    }}
-                    onInspectWallet={(addr) => {
-                      setInspectedWallet(addr);
-                      setMode("wallet");
                     }}
                     appOrigin={appOrigin}
                     connectedWallet={connectedWallet}
@@ -264,10 +242,36 @@ export function ClearGeckoShell({
                     onSignAndSendTx={signAndSendBase64Tx}
                     isWatchlisted={watchlist.some((w) => w.mint === report.mint)}
                     onToggleWatchlist={() => handleToggleWatchlist(report)}
+                    initialCompareMint={radarCompareMint}
+                    onClearInitialCompare={() => setRadarCompareMint(null)}
                   />
                 </div>
               ) : null}
             </div>
+          )}
+
+          {mode === "radar" && (
+            <DeepMarketExplorer
+              report={report}
+              currency={currency}
+              trending={trending}
+              newPools={newPools}
+              safest={safest}
+              rwa={rwa}
+              onSelectMint={(m) => {
+                setRadarCompareMint(null);
+                void loadTokenReport(m);
+              }}
+              onStartCompare={(m) => {
+                setRadarCompareMint(m);
+                setMode("shield");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              onInspectWallet={(addr) => {
+                setInspectedWallet(addr);
+                setMode("wallet");
+              }}
+            />
           )}
 
           {mode === "pay" && (
@@ -294,10 +298,7 @@ export function ClearGeckoShell({
 
         <OnboardingTour
           open={tourOpen}
-          onClose={() => {
-            setTourOpen(false);
-            dismissTourHint();
-          }}
+          onClose={() => setTourOpen(false)}
           onJumpMode={(m) => setMode(m)}
         />
       </div>

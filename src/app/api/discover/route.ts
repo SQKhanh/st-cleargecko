@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { fetchCgDiscovery, fetchCgFiatRates } from "@/adapters/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
 const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pussy|boob)/i;
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:discover", 120);
+  const limit = await checkRateLimitAsync(req, "api:discover", 120);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

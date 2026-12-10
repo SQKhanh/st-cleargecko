@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { fetchCgSearchPools } from "@/adapters/coingecko";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
 const CDN_HEADERS = {
   "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
 };
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:search");
+  const limit = await checkRateLimitAsync(req, "api:search");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

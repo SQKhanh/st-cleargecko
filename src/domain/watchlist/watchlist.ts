@@ -1,4 +1,4 @@
-import type { RiskVerdict } from "./types";
+import type { RiskVerdict } from "../types";
 
 export interface WatchlistItem {
   mint: string;

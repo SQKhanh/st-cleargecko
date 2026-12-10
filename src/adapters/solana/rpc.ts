@@ -4,8 +4,11 @@ function getRpcEndpoints(): string[] {
     .map((u) => u.trim())
     .filter(Boolean);
   const single = process.env.SOLANA_RPC_URL?.trim();
-  const fallback = "https://api.mainnet-beta.solana.com";
-  const ordered = [...multi, ...(single ? [single] : []), fallback];
+  const defaults =
+    multi.length === 0
+      ? ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"]
+      : [];
+  const ordered = [...(single ? [single] : []), ...multi, ...defaults];
   return Array.from(new Set(ordered));
 }
 
@@ -19,7 +22,7 @@ export class SolanaRpcError extends Error {
   }
 }
 
-const MAX_ATTEMPTS_PER_ENDPOINT = 2;
+const MAX_ATTEMPTS_PER_ENDPOINT = 3;
 
 export async function rpcCall<T>(method: string, params: unknown[]): Promise<T | null> {
   const endpoints = getRpcEndpoints();
@@ -35,16 +38,21 @@ export async function rpcCall<T>(method: string, params: unknown[]): Promise<T |
           cache: "no-store",
           signal: AbortSignal.timeout(4500),
         });
-        if (res.status === 429 || res.status >= 500) {
-          lastErr = new SolanaRpcError(res.status, `Solana RPC transient status (${res.status})`);
-          if (attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT) {
-            const delayMs = process.env.VITEST ? 5 : 150 * (attempt + 1);
+        if (!res.ok) {
+          lastErr = new SolanaRpcError(
+            res.status,
+            `Solana RPC HTTP status (${res.status})`
+          );
+          if (
+            (res.status === 429 || res.status >= 500) &&
+            attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT
+          ) {
+            const delayMs = process.env.VITEST ? 5 : 400 * (attempt + 1);
             await new Promise((r) => setTimeout(r, delayMs));
             continue;
           }
           break;
         }
-        if (!res.ok) return null;
         const json = (await res.json()) as {
           result?: T;
           error?: { code?: number; message?: string };
@@ -68,9 +76,10 @@ export async function rpcCall<T>(method: string, params: unknown[]): Promise<T |
   }
 
   if (lastErr) {
-    throw lastErr instanceof Error
-      ? lastErr
-      : new SolanaRpcError(503, "Solana RPC mirrors unavailable.");
+    throw new SolanaRpcError(
+      503,
+      lastErr instanceof Error ? lastErr.message : "Solana RPC mirrors unavailable."
+    );
   }
   return null;
 }

@@ -8,7 +8,7 @@ import {
   formatSignedCompactFiat,
 } from "@/domain/format/fiat";
 import type { FiatCurrency, WalletSafetyReport } from "@/domain/types";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { HoldingsTable } from "./HoldingsTable";
 import { QuarantineAndRentPanel } from "./QuarantineAndRentPanel";
 import { WalletDigestAndPnl } from "./WalletDigestAndPnl";

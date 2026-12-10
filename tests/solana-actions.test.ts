@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { GET as wellKnownActionsGet } from "@/app/.well-known/actions.json/route";
 import { GET as actionsGet } from "@/app/actions.json/route";
-import { isValidSolanaAddress } from "@/lib/solana";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildShieldActionGetPayload,
   SOLANA_ACTION_HEADERS,
-} from "@/lib/solana-actions";
-import type { TokenShieldReport } from "@/lib/types";
+} from "@/domain/actions/solana-actions";
+import type { TokenShieldReport } from "@/domain/types";
 
 function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldReport {
   return {

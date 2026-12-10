@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TokenShieldReport } from "@/domain/types";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import {
   buildWatchlistEntryFromReport,
   loadWatchlist,
@@ -10,7 +10,7 @@ import {
   syncWatchlistWithReport,
   toggleWatchlistItem,
   type WatchlistItem,
-} from "@/lib/watchlist";
+} from "@/domain/watchlist/watchlist";
 
 export function useWatchlistState(report: TokenShieldReport | null) {
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);

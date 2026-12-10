@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, Compass, Loader2, Search, X } from "lucide-react";
+import { AlertCircle, Loader2, Search, X } from "lucide-react";
 import { DEFAULT_FIAT_RATES } from "@/domain/constants";
 import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { safeFetchJson } from "@/lib/fetch-json";
-import type { WatchlistItem } from "@/lib/watchlist";
+import type { WatchlistItem } from "@/domain/watchlist/watchlist";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { SearchDropdown } from "./SearchDropdown";
 import { type PresetItem, TokenPresetsBar } from "./TokenPresetsBar";
 
@@ -19,21 +19,17 @@ interface TokenSearchBarProps {
   presets: PresetItem[];
   watchlist: WatchlistItem[];
   errorMsg: string | null;
-  tourHintDismissed: boolean;
   onDismissError: () => void;
   onSetError: (msg: string | null, clearStaleReport?: boolean) => void;
   onSelectMint: (mint: string) => void;
   onRetry?: () => void;
   onRemoveWatchlistMint: (mint: string) => void;
-  onOpenTour: () => void;
-  onDismissTourHint: () => void;
 }
 
 export function TokenSearchBar(props: TokenSearchBarProps) {
   const {
-    currency, report, loadingMint, presets, watchlist, errorMsg, tourHintDismissed,
+    currency, report, loadingMint, presets, watchlist, errorMsg,
     onDismissError, onSetError, onSelectMint, onRetry, onRemoveWatchlistMint,
-    onOpenTour, onDismissTourHint,
   } = props;
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
@@ -169,23 +165,6 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
             tokenized stocks in plain English.
           </p>
         </div>
-
-        {!tourHintDismissed && (
-          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-semibold text-emerald-900">
-            <button type="button" onClick={onOpenTour} className="inline-flex items-center gap-1.5 hover:underline">
-              <Compass className="h-3.5 w-3.5 text-emerald-600" />
-              New to crypto? 20s Guided Tour →
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss guided tour banner"
-              onClick={onDismissTourHint}
-              className="ml-1 rounded-full p-0.5 text-emerald-700/70 hover:bg-emerald-100 hover:text-emerald-950"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-        )}
       </div>
 
       <div ref={searchWrapRef} className="relative mt-4">

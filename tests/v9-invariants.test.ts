@@ -12,8 +12,8 @@ import {
   resolveEffectiveLiquidityAndVolume,
 } from "../src/domain/validation/market-sanity";
 import { isDisallowedPayRecipient } from "../src/domain/validation/solana-address";
-import { buildShieldActionGetPayload } from "../src/lib/solana-actions";
-import { syncWatchlistWithReport } from "../src/lib/watchlist";
+import { buildShieldActionGetPayload } from "../src/domain/actions/solana-actions";
+import { syncWatchlistWithReport } from "../src/domain/watchlist/watchlist";
 
 const REVBTC_MINT = "5ak8nkhs2wNGCPPEiDfbm73LzBHEXWC6ZvgsUKiFpump";
 const TWO_MINT = "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump";

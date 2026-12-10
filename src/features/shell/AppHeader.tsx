@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import { Compass, LogOut, QrCode, Shield, ShieldCheck, Wallet } from "lucide-react";
+import { Compass, LogOut, QrCode, Shield, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { FIAT_CONFIG } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
 
-export type AppMode = "shield" | "pay" | "wallet";
+export type AppMode = "shield" | "radar" | "pay" | "wallet";
 
 interface AppHeaderProps {
   mode: AppMode;
@@ -41,11 +41,11 @@ export function AppHeader({
               <span className="text-[13px] font-bold tracking-tight text-slate-900 sm:text-base">
                 ClearGecko
               </span>
-              <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-block">
+              <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 lg:inline-block">
                 Solana Mainnet · Live
               </span>
             </div>
-            <p className="hidden text-[11px] text-slate-500 sm:block">Know before you swap — in plain English</p>
+            <p className="hidden text-[11px] text-slate-500 xl:block">Know before you swap — in plain English</p>
           </div>
         </div>
 
@@ -56,33 +56,46 @@ export function AppHeader({
           <button
             type="button"
             onClick={() => onModeChange("shield")}
-            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-xs lg:px-3 ${
               mode === "shield" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <Shield className="h-3.5 w-3.5 shrink-0" />
-            <span>Shield Check</span>
+            <span className="sm:hidden">Shield</span>
+            <span className="hidden sm:inline">Shield Check</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange("radar")}
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-xs lg:px-3 ${
+              mode === "radar" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Radar</span>
+            <span className="hidden sm:inline">Market Radar</span>
           </button>
           <button
             type="button"
             onClick={() => onModeChange("pay")}
-            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-xs lg:px-3 ${
               mode === "pay" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
-            <span className="sm:hidden">Pay Token</span>
+            <span className="sm:hidden">Pay</span>
             <span className="hidden sm:inline">Pay With Token</span>
           </button>
           <button
             type="button"
             onClick={() => onModeChange("wallet")}
-            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:rounded-xl sm:px-3.5 sm:text-xs ${
+            className={`flex min-h-[44px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:flex-initial sm:gap-1.5 sm:rounded-xl sm:px-2.5 sm:text-xs lg:px-3 ${
               mode === "wallet" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <Wallet className="h-3.5 w-3.5 shrink-0" />
-            <span>My Wallet</span>
+            <span className="sm:hidden">Wallet</span>
+            <span className="hidden sm:inline">My Wallet</span>
           </button>
         </nav>
 

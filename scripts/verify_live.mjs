@@ -57,14 +57,15 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v10.0.0 shallow + rate headers + deep non-secret probe)", async () => {
+  await check("GET /api/health (v10.1.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
+    assert.ok(Number(r.headers.get("x-ratelimit-reset")) > Math.floor(Date.now() / 1000), "Expected X-RateLimit-Reset epoch header");
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "10.0.0");
+    assert.equal(j.version, "10.1.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -230,13 +231,19 @@ async function main() {
     assert.ok(extVal.includes("8 active:"), `Expected PYUSD '8 active:' extensions, got '${extVal}'`);
   });
 
-  await check("v10.0 HIGH EXIT FEE TRAP: BERN enforces hardCaps[] <= 48 (never SAFE TO SWAP)", async () => {
+  await check("v10.1 HIGH EXIT FEE TRAP: BERN enforces dual hardCaps[] <= 48 (never SAFE TO SWAP)", async () => {
     const r = await fetch(`${base}/api/shield/${bern}`);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.ok(j.score <= 48, `Expected BERN <= 48 due to transfer fee/exit loss, got ${j.score}`);
     assert.notEqual(j.verdict, "SAFE_TO_SWAP");
     assert.ok(Array.isArray(j.hardCaps) && j.hardCaps.length >= 1, "Expected hardCaps[] populated for BERN");
+    if (j.onchain?.transferFeeBps >= 200) {
+      assert.ok(
+        j.hardCaps.some((c) => c.code === "HIGH_TRANSFER_FEE"),
+        `Expected HIGH_TRANSFER_FEE in BERN hardCaps when bps=${j.onchain.transferFeeBps}`
+      );
+    }
   });
 
   await check("v10.0 EMPTY WALLET & 23-BYTE WALLET GUARD", async () => {

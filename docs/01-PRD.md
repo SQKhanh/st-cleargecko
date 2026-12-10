@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v10.0 Production Hardening & Spec-Driven Release Lock`  
-> **Remediation Progress:** `v9.1` (`d8fe5b8`) closed UI polish -> `v10.0` closes all Round #4 & Security Audit findings (`CG-01..CG-13`), CSP/host allowlist, Multi-RPC retry/degraded fault isolation, CDN cacheability, exact 32-byte Base58 & NFKC/Bidi spoof defense, `USDS`/`cbBTC`/`wETH`/`PYUSD`/`BERN`/`EmptyWallet` domain truthfulness, and Track-1 Beginner-First Accordion UX.
+> **Document Status:** `ClearGecko v10.1 Final Production Hardening & Spec-Driven Release Lock`  
+> **Remediation Progress:** `v10.0` (`56f6f22`) -> `v10.1` closes 100% of Red-Team #3 & Judge Round #5 findings (`CG-V10-01`, `CG-V10-02`, fail-closed RPC `401`/`403`, Upstash + anti-eviction rate limiting with `X-RateLimit-Reset` + Redis `stale:` recovery, always-visible `SpeechBriefButton` fallback, `<= 25` initial Shield buttons via 4th `Market Radar` tab, `404` URL cleanup, dual `BERN` `hardCaps[]`, and `0` legacy `src/lib/` shims).
 
 ---
 

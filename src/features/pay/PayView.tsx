@@ -20,7 +20,7 @@ import {
   splitAddressHighlight,
 } from "@/domain/validation/poisoning";
 import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { PayInvoiceCard } from "./PayInvoiceCard";
 import { PayTokenSelector } from "./PayTokenSelector";
 

@@ -1,6 +1,6 @@
 # Operations, CoinGecko Quota Model & Scale Runbook (`05-OPERATIONS-RUNBOOK.md`)
 
-> **Document Status:** `ClearGecko v10.0 Production Hardening, CDN & Multi-RPC Resilience Runbook`  
+> **Document Status:** `ClearGecko v10.1 Production Hardening, Distributed Rate-Limit/Redis Stale & Multi-RPC Resilience Runbook`  
 > **Upstream Dependencies:** CoinGecko Analyst API (`pro-api.coingecko.com/api/v3` w/ bounded retry), Solana Mainnet JSON-RPC (`SOLANA_RPC_URL` + multi-mirror fallback + bounded retry), Jupiter Quote & Swap v1 (`lite-api.jup.ag/swap/v1`).
 
 ---

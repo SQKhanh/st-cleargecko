@@ -4,7 +4,11 @@ import { fetchJupiterQuote } from "@/adapters/jupiter";
 import { rpcCall } from "@/adapters/solana";
 import { BONK_MINT, USDC_MINT } from "@/domain/constants";
 import { getCacheStats } from "@/infra/cache";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import {
+  buildRateLimitHeaders,
+  checkRateLimitAsync,
+  sanitizePublicError,
+} from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
 
 async function timedProbe<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: number; value?: T }> {
@@ -19,7 +23,7 @@ async function timedProbe<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: n
 
 export async function GET(req: Request) {
   const trace = createRequestTrace("/api/health");
-  const limit = checkRateLimit(req, "api:health", 180);
+  const limit = await checkRateLimitAsync(req, "api:health", 180);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
@@ -33,7 +37,7 @@ export async function GET(req: Request) {
 
   const basePayload = {
     service: "ClearGecko",
-    version: "10.0.0",
+    version: "10.1.0",
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 12),
     coingeckoConfigured: Boolean(process.env.COINGECKO_API_KEY?.trim()),
     coingeckoTier: (process.env.COINGECKO_API_TIER || "pro").toLowerCase(),

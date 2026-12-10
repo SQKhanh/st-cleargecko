@@ -3,12 +3,12 @@ import { buildJupiterSwapTransaction } from "@/adapters/jupiter";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildRateLimitHeaders,
-  checkRateLimit,
+  checkRateLimitAsync,
   readJsonBodyWithLimit,
   resolveTrustedOrigin,
   sanitizePublicError,
 } from "@/infra/security";
-import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
+import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/domain/actions/solana-actions";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 import { runSolanaTxPreflight } from "@/services/tx-preflight.service";
 
@@ -30,7 +30,7 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
-  const limit = checkRateLimit(req, "api:actions:get", 120);
+  const limit = await checkRateLimitAsync(req, "api:actions:get", 120);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
@@ -71,7 +71,7 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ mint: string }> }
 ) {
-  const limit = checkRateLimit(req, "api:actions:post", 60);
+  const limit = await checkRateLimitAsync(req, "api:actions:post", 60);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

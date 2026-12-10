@@ -1,17 +1,34 @@
 import crypto from "node:crypto";
-import { Blockhash, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
+import {
+  Blockhash,
+  Keypair,
+  MessageV0,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  VersionedTransaction,
+} from "@solana/web3.js";
 import { ANTI_FOUC_SCRIPT, ANTI_FOUC_SCRIPT_CSP_HASH } from "@/infra/theme-script";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decodeSolanaTransactionIntent, inspectPayRecipientAccount, isSolanaExecutableAccount } from "@/adapters/solana";
+import { decodeSolanaTransactionIntent, inspectPayRecipientAccount, isSolanaExecutableAccount, rpcCall } from "@/adapters/solana";
 import { SPL_TOKEN_PROGRAM } from "@/domain/constants";
-import { cachedFetch, defaultCacheStore, searchCacheStore } from "@/infra/cache";
+import {
+  BoundedMemoryCacheStore,
+  cachedFetch,
+  defaultCacheStore,
+  searchCacheStore,
+  UpstashRedisCacheStore,
+} from "@/infra/cache";
 import {
   BoundedMemoryRateLimiter,
   buildRateLimitHeaders,
   checkRateLimit,
+  checkRateLimitAsync,
   readJsonBodyWithLimit,
   resolveTrustedOrigin,
   sanitizePublicError,
+  UpstashRedisRateLimiter,
 } from "@/infra/security";
 
 describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => {
@@ -53,11 +70,15 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
     const first = checkRateLimit(req, "test", 1, limiter);
     expect(first.ok).toBe(true);
     expect(first.remaining).toBe(0);
+    expect(Number(buildRateLimitHeaders(first)["X-RateLimit-Reset"])).toBeGreaterThan(
+      Math.floor(Date.now() / 1000)
+    );
     const second = checkRateLimit(req, "test", 1, limiter);
     expect(second.ok).toBe(false);
     const headers = buildRateLimitHeaders(second);
     expect(headers["X-RateLimit-Limit"]).toBe("1");
     expect(headers["X-RateLimit-Remaining"]).toBe("0");
+    expect(Number(headers["X-RateLimit-Reset"])).toBeGreaterThan(Math.floor(Date.now() / 1000));
     expect(Number(headers["Retry-After"])).toBeGreaterThanOrEqual(1);
 
     const bigReq = new Request("http://localhost/api/test", {
@@ -176,5 +197,143 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
 
     const digest = crypto.createHash("sha256").update(ANTI_FOUC_SCRIPT, "utf8").digest("base64");
     expect(`'sha256-${digest}'`).toBe(ANTI_FOUC_SCRIPT_CSP_HASH);
+  });
+
+  it("INV-24 (CG-V10-02): VersionedTransaction with ALT cannot mask out-of-bounds programIdIndex", async () => {
+    const owner = (await Keypair.generate()).publicKey;
+    const altKey = (await Keypair.generate()).publicKey;
+    const dummyBlockhash = "11111111111111111111111111111111" as Blockhash;
+    const msgV0 = new MessageV0({
+      header: {
+        numRequiredSignatures: 1,
+        numReadonlySignedAccounts: 0,
+        numReadonlyUnsignedAccounts: 0,
+      },
+      staticAccountKeys: [owner],
+      recentBlockhash: dummyBlockhash,
+      compiledInstructions: [
+        {
+          programIdIndex: 2,
+          accountKeyIndexes: [0],
+          data: new Uint8Array([1, 2, 3]),
+        },
+      ],
+      addressTableLookups: [
+        {
+          accountKey: altKey,
+          writableIndexes: [0],
+          readonlyIndexes: [],
+        },
+      ],
+    });
+    const forgedB64 = Buffer.from(new VersionedTransaction(msgV0).serialize()).toString("base64");
+    const decoded = decodeSolanaTransactionIntent(forgedB64);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.unknownPrograms).toContain("OOB-Idx(2)");
+    expect(decoded?.dangerousOps).toContain("Invalid Program Index");
+    expect(decoded?.hasDangerousAuthorityOp).toBe(true);
+  });
+
+  it("INV-24 (MAJOR #2): rpcCall fails over on 401/403 and fails closed (503) if ALL mirrors fail", async () => {
+    const prevUrls = process.env.SOLANA_RPC_URLS;
+    process.env.SOLANA_RPC_URLS = "https://rpc-primary.invalid,https://rpc-mirror.invalid";
+    try {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(new Response("Unauthorized", { status: 401 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ jsonrpc: "2.0", id: 1, result: { value: { executable: false } } }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          )
+        );
+      const failoverCheck = await inspectPayRecipientAccount("vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg");
+      expect(failoverCheck.blocked).toBe(false);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+      fetchSpy.mockReset();
+      fetchSpy.mockResolvedValue(new Response("Forbidden", { status: 403 }));
+      await expect(rpcCall("getSlot", [])).rejects.toThrow(/HTTP status \(403\)|unavailable/i);
+      await expect(inspectPayRecipientAccount("vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg")).rejects.toThrow(
+        /RPC verification unavailable/i
+      );
+    } finally {
+      if (prevUrls === undefined) delete process.env.SOLANA_RPC_URLS;
+      else process.env.SOLANA_RPC_URLS = prevUrls;
+    }
+  });
+
+  it("INV-24 (MAJOR #1): namespace/anti-eviction preserves active 429 buckets & Upstash Redis limiter + L2 stale work", async () => {
+    const limiter = new BoundedMemoryRateLimiter();
+    const attackerReq = new Request("https://st-cleargecko.vercel.app/api/wallet/reclaim", {
+      headers: { "x-real-ip": "1.2.3.4" },
+    });
+    expect(checkRateLimit(attackerReq, "api:reclaim", 1, limiter).ok).toBe(true);
+    expect(checkRateLimit(attackerReq, "api:reclaim", 1, limiter).ok).toBe(false);
+
+    for (let i = 0; i < 2500; i++) {
+      const floodReq = new Request("https://st-cleargecko.vercel.app/api/health", {
+        headers: { "x-real-ip": `10.0.${Math.floor(i / 256)}.${i % 256}` },
+      });
+      checkRateLimit(floodReq, "api:health", 180, limiter);
+    }
+    const stillBlocked = checkRateLimit(attackerReq, "api:reclaim", 1, limiter);
+    expect(stillBlocked.ok).toBe(false);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ result: 1 }, { result: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ result: 3 }, { result: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      );
+    const redisLimiter = new UpstashRedisRateLimiter("https://redis.invalid", "tok");
+    const r1 = await checkRateLimitAsync(attackerReq, "api:reclaim", 2, redisLimiter);
+    expect(r1.ok).toBe(true);
+    expect(r1.remaining).toBe(1);
+    const r2 = await checkRateLimitAsync(attackerReq, "api:reclaim", 2, redisLimiter);
+    expect(r2.ok).toBe(false);
+    expect(r2.retryAfterSec).toBeGreaterThanOrEqual(1);
+
+    const localMem = new BoundedMemoryCacheStore();
+    const redisStore = new UpstashRedisCacheStore("https://redis.invalid", "tok", localMem);
+    const staleEntry = {
+      value: { price: 42 },
+      fetchedAt: Date.now() - 120_000,
+      expiresAt: Date.now() - 60_000,
+      latencyMs: 12,
+    };
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ result: "OK" }]), { status: 200 }));
+    redisStore.set("shield:test", staleEntry);
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      "https://redis.invalid/pipeline",
+      expect.objectContaining({
+        body: expect.stringContaining("stale:shield:test"),
+      })
+    );
+
+    localMem.deleteByPrefix();
+    fetchSpy
+      .mockResolvedValueOnce(new Response(JSON.stringify({ result: null }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ result: JSON.stringify(staleEntry) }), { status: 200 })
+      );
+    const recovered = await cachedFetch(
+      "shield:test",
+      60_000,
+      async () => {
+        throw new Error("Upstream failed");
+      },
+      redisStore
+    );
+    expect(recovered.staleServed).toBe(true);
+    expect(recovered.data).toEqual({ price: 42 });
   });
 });

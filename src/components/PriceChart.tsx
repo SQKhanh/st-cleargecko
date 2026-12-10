@@ -4,7 +4,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 
 interface PriceChartProps {
   poolAddress: string | null;

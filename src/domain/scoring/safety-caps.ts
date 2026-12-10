@@ -146,11 +146,12 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
       reason: `Elevated $250 round-trip exit loss (${rtLoss.toFixed(1)}% >= 5%)`,
     });
   }
-  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 500) {
+  if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 200) {
+    const feePct = (creatorEval.transferFeeBps / 100).toFixed(1).replace(/\.0$/, "");
     triggeredCaps.push({
-      maxScore: 45,
+      maxScore: creatorEval.transferFeeBps >= 500 ? 45 : 52,
       code: "HIGH_TRANSFER_FEE",
-      reason: "Token-2022 transfer fee >= 5%",
+      reason: `Token-2022 transfer fee ${feePct}% (>= 2% friction)`,
     });
   }
   if (creatorEval.hasPauseAuthority) {

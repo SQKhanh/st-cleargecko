@@ -10,7 +10,7 @@ import type {
   TokenShieldReport,
 } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { SwapQuoteSummaryBox } from "./SwapQuoteSummaryBox";
 import { SwapTxReceiptBox, type BuiltTxReceipt } from "./SwapTxReceiptBox";
 

@@ -1,23 +1,23 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v10.0 Beginner-First UX & Fail-Closed Concurrency Contract`  
-> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode on `390×844` Mobile with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `>= 44px` touch ergonomics, and strict CSP compliance.*
+> **Document Status:** `ClearGecko v10.1 Beginner-First UX, <= 25 Initial Shield Controls & Fail-Closed Concurrency Contract`  
+> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode on `390×844` Mobile with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `<= 25` buttons on initial `Shield Check` (`4` clean Header tabs: `Shield Check / Market Radar / Pay With Token / My Wallet`), guaranteed `[data-testid="speech-fallback-toast"]` voice feedback, `>= 44px` touch ergonomics, and strict CSP compliance.*
 
 ---
 
-## 1. Information Architecture & 4-Zone Surface Budget
+## 1. Information Architecture & 4-Tab Top-Level Flow (`<= 25` Initial Shield Buttons)
 
-ClearGecko remains bounded to **3 primary app modes** (`Shield Check`, `Pay With Token`, `My Wallet`) plus `/methodology` and shareable `/shield/[mint]` links (`window.history.pushState` / `popstate` sync).
+ClearGecko organizes consumer workflows across **4 primary app modes** (`Shield Check`, `Market Radar`, `Pay With Token`, `My Wallet`) plus `/methodology` and shareable `/shield/[mint]` links (`window.history.pushState` / `popstate` + `replaceState` reset to `/` on `404`/invalid lookup).
 
-### Strict `<= 4` Zone Ceiling on `Shield Check` (No Terminal Creep in `v8.0`)
+### Strict `<= 3` Zone Ceiling (`<= 25` Buttons) on Initial `Shield Check`
 1. **Zone 1 (`VerdictHeroCard` + `ScoreTelemetryCard` + optional `ComparePanel`):**
-   - Hero Score ring, Traffic-Light pill, `LP Burn / Lock` / `Pausable` / `Scaled UI` alert badges when applicable, `3` natural-frequency bullets, `Listen (ELI5)`, `Compare vs...`, `Watch / Saved`, Live Spot, **`$250 Cash-Out` delta**, AND compact **`30D What-If` (`$100 -> $X`)** counterfactual pill (`Gigerenzer / Kahneman` framing, `0` extra cards).
+   - Hero Score ring, Traffic-Light pill, `LP Burn / Lock` / `Pausable` / `Scaled UI` alert badges when applicable, `3` natural-frequency bullets, `Listen (ELI5)` (with guaranteed `450ms`/empty-voice `[data-testid="speech-fallback-toast"]` fallback), `Compare vs...`, `Watch / Saved`, Live Spot, **`$250 Cash-Out` delta**, AND compact **`30D What-If` (`$100 -> $X`)** counterfactual pill (`0` extra cards).
 2. **Zone 2 (`PriceChart` + `TradeSimulator` | `SafeExecutionPanel` + `HolderTrendCard`):**
-   - Interactive `24H / 48H / 30D` chart, debounced keyboard/touch `$25..$5,000` Exit Simulator, real pre-sign `SwapPreviewModal` (`simulateTransaction` + **Human Intent Instruction Decoder** + **MEV Safe-Slippage Recommender**), interactive Blink `$25 / $100` buttons, `Save Receipt PNG`, `30-Day Holder Momentum`.
-3. **Zone 3 (`PillarsBreakdown`):**
-   - 6-pillar breakdown grid (`25/25/15/10/15/10`), collapsible `Verify Live Sources` HTTP provenance drawer, and `/methodology?mint=...` back-linked audit link.
-4. **Zone 4 (`DeepMarketExplorer`):**
-   - Single tabbed explorer (`Live Market Radar` default + `Top Holders` + `DEX Trade Pulse`) supporting direct `Compare` & holder `Audit Wallet` jump.
+   - Interactive `24H / 48H / 30D` chart, debounced keyboard/touch `$25..$5,000` Exit Simulator, real pre-sign `SwapPreviewModal` (`simulateTransaction` + **Human Intent Instruction Decoder** + **MEV Safe-Slippage Recommender**), collapsible Developer Blink Tools accordion (`1` single header toggle button), `Save Receipt PNG`, `30-Day Holder Momentum`.
+3. **Zone 3 (`technical-details-toggle` Accordion -> `PillarsBreakdown`):**
+   - Collapsible `Technical & Developer Details` drawer housing the 6-pillar breakdown grid (`25/25/15/10/15/10`), glossary tooltips, collapsible `Verify Live Sources` HTTP provenance drawer, and `/methodology?mint=...` back-linked audit link.
+4. **Dedicated Header Tab (`Market Radar` -> `DeepMarketExplorer`):**
+   - Accessible in **1 click** from the primary navbar (`Live Market Radar` Trending/Safest/RWA/Fresh Launches + `Top Holders` + `DEX Trade Pulse`) without adding `25+` table/tab buttons onto initial `Shield Check`.
 
 ---
 

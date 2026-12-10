@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { fetchCgBatchTokenPrices, fetchCgFiatRates } from "@/adapters/coingecko";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:prices", 120);
+  const limit = await checkRateLimitAsync(req, "api:prices", 120);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

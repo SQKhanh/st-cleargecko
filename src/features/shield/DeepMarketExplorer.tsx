@@ -3,11 +3,12 @@
 import React, { useState } from "react";
 import { ArrowLeftRight, Building2, ExternalLink, Flame, Sparkles, TrendingUp } from "lucide-react";
 import { TokenAvatar } from "@/components/TokenAvatar";
+import { DEFAULT_FIAT_RATES } from "@/domain/constants";
 import { formatAgeHours, formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
 
 interface DeepMarketExplorerProps {
-  report: TokenShieldReport;
+  report: TokenShieldReport | null;
   currency: FiatCurrency;
   trending: DiscoveryPoolItem[];
   newPools: DiscoveryPoolItem[];
@@ -32,6 +33,12 @@ export function DeepMarketExplorer({
   const [sectionTab, setSectionTab] = useState<"radar" | "holders" | "trades">("radar");
   const [radarTab, setRadarTab] = useState<"trending" | "safest" | "rwa" | "new">("trending");
 
+  const fiatRates = report?.fiatRates ?? DEFAULT_FIAT_RATES;
+  const topHolders = report?.holders.topHolders ?? [];
+  const sampleCount = report?.tradesSummary.sampleCount ?? 0;
+  const recentTrades = report?.tradesSummary.recentTrades ?? [];
+  const activeMint = report?.mint ?? null;
+
   const activeRadarItems =
     radarTab === "trending"
       ? trending
@@ -55,8 +62,8 @@ export function DeepMarketExplorer({
           {(
             [
               ["radar", "Live Market Radar"],
-              ["holders", `Top Holders (${report.holders.topHolders.slice(0, 5).length})`],
-              ["trades", `DEX Trade Pulse (${report.tradesSummary.sampleCount})`],
+              ["holders", `Top Holders (${topHolders.slice(0, 5).length})`],
+              ["trades", `DEX Trade Pulse (${sampleCount})`],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -123,7 +130,7 @@ export function DeepMarketExplorer({
                       </div>
                       <div className="mt-0.5 hidden text-xs text-slate-500 tabular-nums sm:block">
                         {item.reserveUsd > 0 ? (
-                          <>Pool Liq {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}</>
+                          <>Pool Liq {formatCompactFiat(item.reserveUsd, currency, fiatRates)}</>
                         ) : (
                           <span className="font-medium text-amber-700">Bonding Curve</span>
                         )}{" "}
@@ -134,7 +141,7 @@ export function DeepMarketExplorer({
 
                   <div className="shrink-0 text-right tabular-nums sm:hidden">
                     <div className="text-xs font-bold text-slate-900">
-                      {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
+                      {formatFiatValue(item.priceUsd, currency, fiatRates)}
                     </div>
                     {item.priceChange24hPct !== null && (
                       <div
@@ -155,7 +162,7 @@ export function DeepMarketExplorer({
                       <>
                         Pool Liq{" "}
                         <strong className="text-slate-800">
-                          {formatCompactFiat(item.reserveUsd, currency, report.fiatRates)}
+                          {formatCompactFiat(item.reserveUsd, currency, fiatRates)}
                         </strong>
                       </>
                     ) : (
@@ -166,7 +173,7 @@ export function DeepMarketExplorer({
 
                   <div className="hidden shrink-0 text-right tabular-nums sm:block">
                     <div className="text-xs font-bold text-slate-900">
-                      {formatFiatValue(item.priceUsd, currency, report.fiatRates)}
+                      {formatFiatValue(item.priceUsd, currency, fiatRates)}
                     </div>
                     {item.priceChange24hPct !== null && (
                       <div
@@ -180,7 +187,7 @@ export function DeepMarketExplorer({
                     )}
                   </div>
 
-                  {item.mint !== report.mint && (
+                  {item.mint !== activeMint && (
                     <button
                       type="button"
                       onClick={() => onStartCompare(item.mint)}
@@ -199,11 +206,11 @@ export function DeepMarketExplorer({
 
       {sectionTab === "holders" && (
         <div className="mt-4">
-          {report.holders.topHolders.length === 0 ? (
+          {topHolders.length === 0 ? (
             <p className="text-xs text-slate-500">Holder distribution is still indexing for this token.</p>
           ) : (
             <div className="space-y-3">
-              {report.holders.topHolders.slice(0, 8).map((h) => (
+              {topHolders.slice(0, 8).map((h) => (
                 <div key={`${h.rank}-${h.address}`} className="space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 font-mono text-slate-700">
@@ -247,11 +254,11 @@ export function DeepMarketExplorer({
 
       {sectionTab === "trades" && (
         <div className="mt-4">
-          {report.tradesSummary.recentTrades.length === 0 ? (
+          {recentTrades.length === 0 ? (
             <p className="text-xs text-slate-500">No recent swaps recorded.</p>
           ) : (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {report.tradesSummary.recentTrades.slice(0, 10).map((t, idx) => (
+              {recentTrades.slice(0, 10).map((t, idx) => (
                 <div
                   key={`${t.txHash}-${idx}`}
                   className="flex items-center justify-between rounded-xl bg-slate-50/75 px-3 py-2 text-xs"
@@ -270,7 +277,7 @@ export function DeepMarketExplorer({
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="font-semibold text-slate-900 tabular-nums">
-                      {formatFiatValue(t.volumeUsd, currency, report.fiatRates)}
+                      {formatFiatValue(t.volumeUsd, currency, fiatRates)}
                     </span>
                     {t.txHash && (
                       <a

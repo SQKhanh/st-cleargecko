@@ -6,8 +6,7 @@ import { ComparePanel } from "@/components/ComparePanel";
 import { HolderTrendCard } from "@/components/HolderTrendCard";
 import { PriceChart } from "@/components/PriceChart";
 import { TradeSimulator } from "@/components/TradeSimulator";
-import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
-import { DeepMarketExplorer } from "./DeepMarketExplorer";
+import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { PillarsBreakdown } from "./PillarsBreakdown";
 import { SafeExecutionPanel } from "./SafeExecutionPanel";
 import { SwapPreviewModal } from "./SwapPreviewModal";
@@ -16,61 +15,47 @@ import { VerdictHeroCard } from "./VerdictHeroCard";
 interface ShieldViewProps {
   report: TokenShieldReport;
   currency: FiatCurrency;
-  trending: DiscoveryPoolItem[];
-  newPools: DiscoveryPoolItem[];
-  safest: DiscoveryPoolItem[];
-  rwa: DiscoveryPoolItem[];
-  onSelectMint: (mint: string) => void;
   onUseForPay: (mint: string) => void;
-  onInspectWallet?: (address: string) => void;
   appOrigin: string;
   connectedWallet: string | null;
   onConnectWallet: () => Promise<string | null>;
   onSignAndSendTx?: (txBase64: string) => Promise<string>;
   isWatchlisted?: boolean;
   onToggleWatchlist?: () => void;
+  initialCompareMint?: string | null;
+  onClearInitialCompare?: () => void;
 }
 
 export function ShieldView({
   report,
   currency,
-  trending,
-  newPools,
-  safest,
-  rwa,
-  onSelectMint,
   onUseForPay,
-  onInspectWallet,
   appOrigin,
   connectedWallet,
   onConnectWallet,
   onSignAndSendTx,
   isWatchlisted = false,
   onToggleWatchlist,
+  initialCompareMint: externalCompareMint = null,
+  onClearInitialCompare,
 }: ShieldViewProps) {
   const [unlockHighRiskSwap, setUnlockHighRiskSwap] = useState(false);
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareInitialMint, setCompareInitialMint] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(Boolean(externalCompareMint));
+  const [compareInitialMint, setCompareInitialMint] = useState<string | null>(externalCompareMint);
   const [swapModalOpen, setSwapModalOpen] = useState(false);
   const [swapPresetUsd, setSwapPresetUsd] = useState(50);
   const [technicalOpen, setTechnicalOpen] = useState(false);
 
   useEffect(() => {
     setUnlockHighRiskSwap(false);
-    setCompareOpen(false);
-    setCompareInitialMint(null);
+    setCompareOpen(Boolean(externalCompareMint));
+    setCompareInitialMint(externalCompareMint);
     setSwapModalOpen(false);
-  }, [report.mint]);
+  }, [report.mint, externalCompareMint]);
 
   const handleOpenSwapModal = (presetUsd = 50) => {
     setSwapPresetUsd(presetUsd);
     setSwapModalOpen(true);
-  };
-
-  const handleStartCompare = (mint: string) => {
-    setCompareInitialMint(mint);
-    setCompareOpen(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -114,7 +99,11 @@ export function ShieldView({
           primary={report}
           currency={currency}
           initialCompareMint={compareInitialMint}
-          onClose={() => setCompareOpen(false)}
+          onClose={() => {
+            setCompareOpen(false);
+            setCompareInitialMint(null);
+            onClearInitialCompare?.();
+          }}
         />
       )}
 
@@ -199,19 +188,6 @@ export function ShieldView({
           </div>
         )}
       </div>
-
-      {/* Zone 4: Market Radar, Top Holders & Live DEX Trade Pulse */}
-      <DeepMarketExplorer
-        report={report}
-        currency={currency}
-        trending={trending}
-        newPools={newPools}
-        safest={safest}
-        rwa={rwa}
-        onSelectMint={onSelectMint}
-        onStartCompare={handleStartCompare}
-        onInspectWallet={onInspectWallet}
-      />
 
       <SwapPreviewModal
         open={swapModalOpen}

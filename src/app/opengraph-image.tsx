@@ -1,5 +1,5 @@
 import { BONK_MINT } from "@/domain/constants";
-import { renderClearGeckoOgImage } from "@/lib/cards/og-card";
+import { renderClearGeckoOgImage } from "@/shared/cards/og-card";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const runtime = "nodejs";

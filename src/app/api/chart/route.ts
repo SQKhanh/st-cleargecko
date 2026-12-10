@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { fetchCgPoolOhlcv } from "@/adapters/coingecko";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
 const VALID_TF = new Set(["24h", "48h", "30d"]);
 
 export async function GET(req: Request) {
-  const limit = checkRateLimit(req, "api:chart");
+  const limit = await checkRateLimitAsync(req, "api:chart");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Repeat, ShieldAlert } from "lucide-react";
 import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
 import type { FiatCurrency, RoundTripSimulation, SlippageTier } from "@/domain/types";
-import { ExplainTip } from "./ExplainTip";
 
 interface TradeSimulatorProps {
   mint: string;
@@ -109,7 +108,6 @@ export function TradeSimulator({
             <Repeat className="h-4 w-4 text-emerald-600" />
             <h3 className="text-sm font-semibold text-slate-900">
               Buy → Exit Round-Trip Simulator
-              <ExplainTip term="round_trip" />
             </h3>
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
           </div>

@@ -1,21 +1,29 @@
-interface RateBucket {
-  count: number;
-  resetAt: number;
-}
+import {
+  BoundedMemoryRateLimiter,
+  buildRateLimitHeaders,
+  checkRateLimit,
+  checkRateLimitAsync,
+  defaultRateLimiter,
+  extractClientIp,
+  type RateLimiter,
+  type RateLimitOutcome,
+  type RateLimitResult,
+  UpstashRedisRateLimiter,
+} from "./rate-limit";
 
-export interface RateLimitResult {
-  ok: boolean;
-  limit: number;
-  remaining: number;
-  retryAfterSec: number;
-}
+export {
+  BoundedMemoryRateLimiter,
+  UpstashRedisRateLimiter,
+  defaultRateLimiter,
+  extractClientIp,
+  checkRateLimit,
+  checkRateLimitAsync,
+  buildRateLimitHeaders,
+  type RateLimiter,
+  type RateLimitOutcome,
+  type RateLimitResult,
+};
 
-export interface RateLimiter {
-  consume(clientKey: string, maxPerMinute: number): { ok: boolean; remaining: number; retryAfterSec: number };
-  size(): number;
-}
-
-const MAX_RATE_BUCKETS = 2_000;
 const DEFAULT_MAX_BODY_BYTES = 16_384;
 
 const DEFAULT_ALLOWED_HOSTS = new Set<string>([
@@ -25,57 +33,6 @@ const DEFAULT_ALLOWED_HOSTS = new Set<string>([
   "127.0.0.1",
   "[::1]",
 ]);
-
-export class BoundedMemoryRateLimiter implements RateLimiter {
-  private buckets = new Map<string, RateBucket>();
-
-  consume(
-    clientKey: string,
-    maxPerMinute: number
-  ): { ok: boolean; remaining: number; retryAfterSec: number } {
-    const now = Date.now();
-    if (this.buckets.size >= MAX_RATE_BUCKETS) {
-      for (const [k, v] of this.buckets.entries()) {
-        if (v.resetAt <= now) this.buckets.delete(k);
-      }
-      while (this.buckets.size >= MAX_RATE_BUCKETS) {
-        const oldest = this.buckets.keys().next().value;
-        if (oldest === undefined) break;
-        this.buckets.delete(oldest);
-      }
-    }
-
-    const existing = this.buckets.get(clientKey);
-    if (!existing || existing.resetAt <= now) {
-      this.buckets.delete(clientKey);
-      this.buckets.set(clientKey, { count: 1, resetAt: now + 60_000 });
-      return { ok: true, remaining: Math.max(0, maxPerMinute - 1), retryAfterSec: 0 };
-    }
-
-    existing.count += 1;
-    this.buckets.delete(clientKey);
-    this.buckets.set(clientKey, existing);
-
-    if (existing.count > maxPerMinute) {
-      return {
-        ok: false,
-        remaining: 0,
-        retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-      };
-    }
-    return {
-      ok: true,
-      remaining: Math.max(0, maxPerMinute - existing.count),
-      retryAfterSec: 0,
-    };
-  }
-
-  size(): number {
-    return this.buckets.size;
-  }
-}
-
-export const defaultRateLimiter = new BoundedMemoryRateLimiter();
 
 const INTERNAL_LEAK_RE =
   /https?:\/\/|CG-[A-Za-z0-9]|x-cg-|api_key|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|JSON\.parse/i;
@@ -117,43 +74,6 @@ export function sanitizePublicError(err: unknown, fallback: string): string {
   return scrubbed;
 }
 
-export function extractClientIp(req: Request): string {
-  return (
-    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    req.headers.get("cf-connecting-ip")?.trim() ||
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "local"
-  );
-}
-
-export function checkRateLimit(
-  req: Request,
-  scope: string,
-  maxPerMinute = 180,
-  limiter: RateLimiter = defaultRateLimiter
-): RateLimitResult {
-  const ipHeader = extractClientIp(req);
-  const res = limiter.consume(`${scope}:${ipHeader}`, maxPerMinute);
-  return {
-    ok: res.ok,
-    limit: maxPerMinute,
-    remaining: res.remaining,
-    retryAfterSec: res.retryAfterSec,
-  };
-}
-
-export function buildRateLimitHeaders(rate: RateLimitResult): Record<string, string> {
-  return {
-    "X-RateLimit-Limit": String(rate.limit),
-    "X-RateLimit-Remaining": String(rate.remaining),
-    ...(!rate.ok ? { "Retry-After": String(rate.retryAfterSec) } : {}),
-  };
-}
-
-/**
- * Validates forwarded host against an allowlist to prevent Blink/link host-header poisoning (`INV-19`).
- */
 export function resolveTrustedOrigin(params: {
   forwardedHost?: string | null;
   forwardedProto?: string | null;

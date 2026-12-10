@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { SolanaRpcError } from "@/adapters/solana";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
 import { buildWalletSafetyReport } from "@/services/wallet-audit.service";
 
@@ -10,7 +10,7 @@ export async function GET(
   context: { params: Promise<{ address: string }> }
 ) {
   const trace = createRequestTrace("/api/wallet/[address]");
-  const limit = checkRateLimit(req, "api:wallet");
+  const limit = await checkRateLimitAsync(req, "api:wallet");
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

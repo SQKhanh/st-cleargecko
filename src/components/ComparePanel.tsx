@@ -6,7 +6,7 @@ import { BONK_MINT, CORE_PRESET_TOKENS, JUP_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface ComparePanelProps {

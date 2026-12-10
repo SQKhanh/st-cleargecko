@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildRateLimitHeaders,
-  checkRateLimit,
+  checkRateLimitAsync,
   readJsonBodyWithLimit,
   sanitizePublicError,
 } from "@/infra/security";
@@ -11,7 +11,7 @@ import { buildEmptyAtaCloseTransaction } from "@/services/rent-reclaim.service";
 
 export async function POST(req: Request) {
   const trace = createRequestTrace("/api/wallet/reclaim");
-  const limit = checkRateLimit(req, "api:reclaim", 45);
+  const limit = await checkRateLimitAsync(req, "api:reclaim", 45);
   const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(

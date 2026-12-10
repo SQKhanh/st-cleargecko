@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 interface SpeechBriefButtonProps {
@@ -10,8 +10,8 @@ interface SpeechBriefButtonProps {
 }
 
 /**
- * 1-tap client-side audio briefing using window.speechSynthesis with a visible
- * fallback toast when speech synthesis is unsupported on the device/browser (`INV-22`).
+ * 1-tap client-side audio briefing using window.speechSynthesis with guaranteed
+ * visible fallback toast when speech synthesis or system voices are unavailable (`INV-22`, `INV-25`).
  */
 export function SpeechBriefButton({
   lines,
@@ -20,8 +20,16 @@ export function SpeechBriefButton({
   const [speaking, setSpeaking] = useState(false);
   const [supported, setSupported] = useState(true);
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  const watchdogRef = useRef<number | null>(null);
 
   const joinedText = lines.filter(Boolean).join(". ");
+
+  const clearWatchdog = () => {
+    if (watchdogRef.current !== null) {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  };
 
   useEffect(() => {
     const ok =
@@ -33,6 +41,7 @@ export function SpeechBriefButton({
 
   useEffect(() => {
     return () => {
+      clearWatchdog();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -41,28 +50,60 @@ export function SpeechBriefButton({
 
   const toggleSpeech = () => {
     if (!joinedText) return;
-    if (!supported) {
-      setFallbackNote("Voice audio playback is unavailable on this browser.");
+    if (
+      !supported ||
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof window.SpeechSynthesisUtterance === "undefined"
+    ) {
+      setSpeaking(false);
+      setFallbackNote("Voice audio playback is unavailable on this browser — read the 3 plain-English summary points at left.");
       return;
     }
     const synth = window.speechSynthesis;
     if (speaking) {
+      clearWatchdog();
       synth.cancel();
       setSpeaking(false);
       return;
     }
 
+    const voices = typeof synth.getVoices === "function" ? synth.getVoices() : [];
+    if (voices.length === 0) {
+      setSpeaking(false);
+      setFallbackNote("Browser voice engine has no active TTS voices — plain-English summary shown above.");
+      return;
+    }
+
+    clearWatchdog();
     setFallbackNote(null);
     synth.cancel();
+    let started = false;
     const utter = new SpeechSynthesisUtterance(joinedText);
     utter.rate = 1.02;
     utter.pitch = 1;
-    utter.onend = () => setSpeaking(false);
-    utter.onerror = () => {
+    utter.onstart = () => {
+      started = true;
+      clearWatchdog();
+      setSpeaking(true);
+    };
+    utter.onend = () => {
+      clearWatchdog();
       setSpeaking(false);
-      setFallbackNote("Browser voice engine could not start audio playback.");
+    };
+    utter.onerror = () => {
+      clearWatchdog();
+      setSpeaking(false);
+      setFallbackNote("Browser voice engine could not start audio playback — summary shown above.");
     };
     setSpeaking(true);
+    watchdogRef.current = window.setTimeout(() => {
+      if (!started) {
+        synth.cancel();
+        setSpeaking(false);
+        setFallbackNote("Voice playback timed out quietly on this device — read the 3 summary points above.");
+      }
+    }, 450);
     synth.speak(utter);
   };
 

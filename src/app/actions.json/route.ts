@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
+import { SOLANA_ACTION_HEADERS } from "@/domain/actions/solana-actions";
 
 export async function GET() {
   return NextResponse.json(

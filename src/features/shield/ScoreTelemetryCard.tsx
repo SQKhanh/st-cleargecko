@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { ExplainTip } from "@/components/ExplainTip";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 
@@ -73,16 +72,22 @@ export function ScoreTelemetryCard({
 
       <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs tabular-nums">
         <div>
-          <span className="inline-flex items-center text-slate-400">
-            Liquidity <ExplainTip term="liquidity" />
+          <span
+            title="Depth available across top Solana DEX liquidity pools"
+            className="inline-flex cursor-help items-center text-slate-400 underline decoration-dotted underline-offset-2"
+          >
+            Liquidity
           </span>
           <div className="font-semibold text-slate-900">
             {formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)}
           </div>
         </div>
         <div className="text-right">
-          <span className="inline-flex items-center text-slate-400">
-            24h Volume <ExplainTip term="volume_24h" />
+          <span
+            title="Total trading volume recorded across live DEX pools over the past 24 hours"
+            className="inline-flex cursor-help items-center text-slate-400 underline decoration-dotted underline-offset-2"
+          >
+            24h Volume
           </span>
           <div className="font-semibold text-slate-900">
             {formatCompactFiat(report.volume24hUsd, currency, report.fiatRates)}
@@ -91,9 +96,11 @@ export function ScoreTelemetryCard({
       </div>
 
       <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-xs tabular-nums">
-        <span className="inline-flex items-center font-medium text-slate-600">
+        <span
+          title="Simulated immediate entry ($250) + instant swap back to USDC via Jupiter"
+          className="inline-flex cursor-help items-center font-medium text-slate-600 underline decoration-dotted underline-offset-2"
+        >
           {formatFiatValue(250, currency, report.fiatRates)} Cash-Out
-          <ExplainTip term="round_trip" />
         </span>
         {report.roundTrip250?.sellable && report.roundTrip250.sellBackUsd !== null ? (
           <span

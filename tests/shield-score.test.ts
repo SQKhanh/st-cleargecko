@@ -1,30 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { sanitizePublicError } from "@/lib/security";
-import {
-  buildSolanaPayUri,
-  checkUsEquitySession,
-  classifyPhantomSpoofAirdrop,
-  computeEmptyAtaRentSummary,
-  computePayTokenQuantity,
-  computeShieldScore,
-  computeWalletCashOutTotals,
-  detectSpoofSymbol,
-  evaluatePaySafetyGate,
-  formatCompactFiat,
-  formatCompactUsd,
-  formatFiatValue,
-  formatHoldingRiskNote,
-  formatSignedCompactFiat,
-  type ShieldScoringInput,
-} from "@/lib/shield-score";
+import { sanitizePublicError } from "@/infra/security";
+import { formatCompactFiat, formatCompactUsd, formatFiatValue, formatHoldingRiskNote, formatSignedCompactFiat } from "@/domain/format/fiat";
+import { buildSolanaPayUri, computePayTokenQuantity, evaluatePaySafetyGate } from "@/domain/pay/pay-policy";
+import { checkUsEquitySession } from "@/domain/scoring/equity-session";
+import { computeShieldScore } from "@/domain/scoring/safety-caps";
+import { classifyPhantomSpoofAirdrop, detectSpoofSymbol } from "@/domain/scoring/spoof-quarantine";
+import type { ShieldScoringInput } from "@/domain/scoring/token-pillars";
+import { computeEmptyAtaRentSummary, computeWalletCashOutTotals } from "@/domain/wallet/wallet-policy";
 import { LEGACY_ATA_RENT_LAMPORTS, SOL_MINT, SPL_TOKEN_PROGRAM, USDC_MINT } from "@/domain/constants";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildWatchlistEntryFromReport,
   sanitizeWatchlistItems,
   toggleWatchlistItem,
-} from "@/lib/watchlist";
-import type { FiatCurrency } from "@/lib/types";
+} from "@/domain/watchlist/watchlist";
+import type { FiatCurrency } from "@/domain/types";
 
 const BASE_SAFE_INPUT: ShieldScoringInput = {
   mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",

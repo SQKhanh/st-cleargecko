@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronDown, Coins, Copy, ExternalLink, Loader2, ShieldAl
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, SimulatePreFlightResult, WalletSafetyReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
-import { safeFetchJson } from "@/lib/fetch-json";
+import { safeFetchJson } from "@/shared/fetch-json";
 
 interface EmptyAtaReclaimPlan {
   walletAddress: string;

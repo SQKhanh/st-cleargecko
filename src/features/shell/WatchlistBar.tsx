@@ -4,7 +4,7 @@ import React from "react";
 import { Star, X } from "lucide-react";
 import { formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency } from "@/domain/types";
-import type { WatchlistItem } from "@/lib/watchlist";
+import type { WatchlistItem } from "@/domain/watchlist/watchlist";
 
 interface WatchlistBarProps {
   watchlist: WatchlistItem[];

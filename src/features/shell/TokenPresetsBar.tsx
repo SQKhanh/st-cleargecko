@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { FiatCurrency } from "@/domain/types";
-import type { WatchlistItem } from "@/lib/watchlist";
+import type { WatchlistItem } from "@/domain/watchlist/watchlist";
 import { WatchlistBar } from "./WatchlistBar";
 
 export interface PresetItem {

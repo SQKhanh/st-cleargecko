@@ -1,12 +1,36 @@
-# ClearGecko v10.0 — Production Hardening & UX Plan (`06-EXECUTION-PLAN.md`)
+# ClearGecko v10.1 — Final Production Hardening & UX Plan (`06-EXECUTION-PLAN.md`)
 
-> **Document Status:** `Completed — ClearGecko v10.0 (Built on Verified v9.1 d8fe5b8)`  
-> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `139` modules, `469` deps, `0` violations, `0` tsc errors, `61/61` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`36/36`), Playwright Chromium E2E Light+Dark Desktop (`1440×900`) & Mobile (`390×844`) + `/methodology` (`0` console errors, `0` uncaught page errors, `0` CSP violations).
+> **Document Status:** `Completed — ClearGecko v10.1 (Built on Verified v10.0 56f6f22)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `65/65` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` live checks), Playwright Chromium E2E Desktop (`1440×900`, `24` initial `<main button>`s `<= 25`, `Listen (ELI5)` fallback toast, `Market Radar` 4th tab, `BERN` dual `hardCaps[]`, error URL reset to `/`, HTML `502` recovery, Dark Mode `#FFFFFF` QR quiet zone) & Mobile (`390×844`, `115px` header height, `390px` scrollWidth, `0` console/page/CSP errors).
 > **Mandatory Harness Rule:** Every slice MUST exit `0` on `npm run check:arch` (`eslint` `max-lines <= 300`, `depcruise`, `tsc --noEmit`, `vitest`) before committing cleanly as `KhánhDz <vichuyen.123@gmail.com>`. Zero `eslint-disable` bypasses.
 
 ---
 
-## Atomic Slice Plan (`v10.0`)
+## Atomic Remediation Plan (`v10.1` — `INV-23..INV-25`)
+
+### Slice 0 — Version Lock (`package.json` `10.1.0` + `docs/01..06`)
+- Lock `10.1.0` & document `INV-23..INV-25` across specs before code changes.
+
+### Slice 1 — Domain Anti-Spoof Punctuation, Fake `$650K` LP Lock & `BERN` Dual Caps + Tx OOB Fix (`INV-23`, `INV-24`)
+1. `src/domain/validation/text.ts`: Strip all non-`[A-Z0-9]` inside `normalizeTickerForSpoofCheck` (`$USDC`, `USDC.`, `U.S.D.C`, `_USDC_` -> `USDC`).
+2. `src/domain/scoring/spoof-quarantine.ts`: Remove `totalReserveUsd < 500_000` carveout; canonical ticker mismatch with `!coingeckoCoinId` ALWAYS triggers spoof quarantine.
+3. `src/domain/scoring/safety-caps.ts`: Ensure `HIGH_TRANSFER_FEE` (`transferFeeBps >= 200`) and `HIGH_ROUND_TRIP_LOSS_10PCT` both emit cleanly in `hardCaps[]` on `BERN`.
+4. `src/adapters/solana/tx-decoder.ts`: Remove `if (hasAlt)` bypass on out-of-bounds `programIdIndex`.
+
+### Slice 2 — Fail-Closed RPC `401`/`403`, Upstash + Anti-Eviction Rate Limiter & Redis Stale L2 (`INV-24`)
+1. `src/adapters/solana/rpc.ts`: Failover across mirrors on `401`/`403` and throw `SolanaRpcError(503)` when ALL endpoints fail.
+2. `src/infra/security.ts` & `src/infra/rate-limit.ts`: Per-route-scope partitioned `BoundedMemoryRateLimiter` preserving active `429` buckets on eviction + distributed `UpstashRedisRateLimiter` + `X-RateLimit-Reset` on `200`/`429`.
+3. `src/infra/cache.ts`: `UpstashRedisCacheStore` `stale:<key>` (15m TTL) recovery in `cachedFetch` + tracked prefix deletion.
+
+### Slice 3 — Remove `src/lib/` Legacy Shims & Polish UI/UX (`INV-25`)
+1. Move `solana-actions` -> `src/domain/actions/`, `watchlist` -> `src/domain/watchlist/`, `fetch-json` + `cards/*` -> `src/shared/`, delete all legacy `src/lib/` shims (`0` files remaining in `src/lib/`), update all API routes & tests.
+2. `SpeechBriefButton.tsx`: Deterministic `[data-testid="speech-fallback-toast"]` on `!speechSynthesis` / empty `getVoices()` / `onerror` / `450ms` `onstart` timeout.
+3. `AppHeader.tsx` + `ClearGeckoShell.tsx` + `ShieldView.tsx`: Promote `DeepMarketExplorer` to 4th Header tab `"Market Radar"`, trim initial `<main>` chrome so initial `Shield Check` `<main button>` count `<= 25`, reset invalid/`404` URL to `/` via `replaceState`, bump version strings to `10.1.0` / `v10.1`.
+
+---
+
+## Previous Milestone (`v10.0` `56f6f22` — Archived Evidence)
+> **Previous Verification Evidence (`56f6f22`):** `npm run check:arch` (`exit 0`: `139` modules, `469` deps, `0` violations, `61/61` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`36/36`), Playwright Chromium E2E (`0` console/page/CSP errors).
 
 ### Slice 0 — Version Lock & `v10.0` SDD Constitution (`package.json` + `docs/01..06`)
 - Bump `package.json` `"version"` -> `"10.0.0"`.
