@@ -1,3 +1,5 @@
+import { resolveUpstashConfig } from "./upstash-config";
+
 export interface RateBucket {
   count: number;
   limit: number;
@@ -206,11 +208,10 @@ export class UpstashRedisRateLimiter implements RateLimiter {
   }
 }
 
-function createDefaultRateLimiter(): RateLimiter {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (url && token) {
-    return new UpstashRedisRateLimiter(url, token);
+export function createDefaultRateLimiter(): RateLimiter {
+  const cfg = resolveUpstashConfig();
+  if (cfg) {
+    return new UpstashRedisRateLimiter(cfg.url, cfg.token);
   }
   return new BoundedMemoryRateLimiter();
 }

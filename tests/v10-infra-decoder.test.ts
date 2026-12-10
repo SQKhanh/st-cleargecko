@@ -16,10 +16,13 @@ import { SPL_TOKEN_PROGRAM } from "@/domain/constants";
 import {
   BoundedMemoryCacheStore,
   cachedFetch,
+  createDefaultCacheStore,
   defaultCacheStore,
   searchCacheStore,
   UpstashRedisCacheStore,
 } from "@/infra/cache";
+import { createDefaultRateLimiter } from "@/infra/rate-limit";
+import { resolveUpstashConfig } from "@/infra/upstash-config";
 import {
   BoundedMemoryRateLimiter,
   buildRateLimitHeaders,
@@ -536,6 +539,39 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
       expect(orphanKeys).toEqual([]);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("v11.1.2 Vercel KV Marketplace fallback: KV_REST_API_URL & KV_REST_API_TOKEN activate UpstashRedisCacheStore & UpstashRedisRateLimiter", () => {
+    const prevUpUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const prevUpTok = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const prevKvUrl = process.env.KV_REST_API_URL;
+    const prevKvTok = process.env.KV_REST_API_TOKEN;
+    try {
+      delete process.env.UPSTASH_REDIS_REST_URL;
+      delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      process.env.KV_REST_API_URL = "https://kv-marketplace.upstash.invalid";
+      process.env.KV_REST_API_TOKEN = "kv-test-token";
+
+      expect(resolveUpstashConfig()).toEqual({
+        url: "https://kv-marketplace.upstash.invalid",
+        token: "kv-test-token",
+      });
+      const cache = createDefaultCacheStore();
+      expect(cache).toBeInstanceOf(UpstashRedisCacheStore);
+      expect(cache.backendName).toBe("upstash-redis");
+
+      const limiter = createDefaultRateLimiter();
+      expect(limiter).toBeInstanceOf(UpstashRedisRateLimiter);
+    } finally {
+      if (prevUpUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
+      else process.env.UPSTASH_REDIS_REST_URL = prevUpUrl;
+      if (prevUpTok === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      else process.env.UPSTASH_REDIS_REST_TOKEN = prevUpTok;
+      if (prevKvUrl === undefined) delete process.env.KV_REST_API_URL;
+      else process.env.KV_REST_API_URL = prevKvUrl;
+      if (prevKvTok === undefined) delete process.env.KV_REST_API_TOKEN;
+      else process.env.KV_REST_API_TOKEN = prevKvTok;
     }
   });
 });

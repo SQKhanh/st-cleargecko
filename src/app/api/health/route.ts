@@ -10,6 +10,7 @@ import {
   sanitizePublicError,
 } from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
+import { resolveUpstashConfig } from "@/infra/upstash-config";
 
 async function timedProbe<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: number; value?: T }> {
   const t0 = Date.now();
@@ -37,14 +38,12 @@ export async function GET(req: Request) {
 
   const basePayload = {
     service: "ClearGecko",
-    version: "11.1.1",
+    version: "11.1.2",
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 12),
     coingeckoConfigured: Boolean(process.env.COINGECKO_API_KEY?.trim()),
     coingeckoTier: (process.env.COINGECKO_API_TIER || "pro").toLowerCase(),
     solanaRpcConfigured: Boolean(process.env.SOLANA_RPC_URL?.trim()),
-    upstashConfigured: Boolean(
-      process.env.UPSTASH_REDIS_REST_URL?.trim() && process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
-    ),
+    upstashConfigured: Boolean(resolveUpstashConfig()),
     cache: getCacheStats(),
     uptimeSec: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),

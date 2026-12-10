@@ -1,5 +1,6 @@
 import { UpstashRedisCacheStore } from "./cache-redis";
 import type { CacheEntry, CacheStore } from "./cache-types";
+import { resolveUpstashConfig } from "./upstash-config";
 
 export type { CacheEntry, CacheStore };
 export { UpstashRedisCacheStore };
@@ -75,11 +76,10 @@ export class BoundedMemoryCacheStore implements CacheStore {
   }
 }
 
-function createDefaultCacheStore(): CacheStore {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (url && token) {
-    return new UpstashRedisCacheStore(url, token, new BoundedMemoryCacheStore(), STALE_WINDOW_MS);
+export function createDefaultCacheStore(): CacheStore {
+  const cfg = resolveUpstashConfig();
+  if (cfg) {
+    return new UpstashRedisCacheStore(cfg.url, cfg.token, new BoundedMemoryCacheStore(), STALE_WINDOW_MS);
   }
   return new BoundedMemoryCacheStore();
 }
