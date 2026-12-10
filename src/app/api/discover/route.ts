@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
 import { fetchCgDiscovery, fetchCgFiatRates } from "@/adapters/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
-import { checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
 
 const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pussy|boob)/i;
 
 export async function GET(req: Request) {
   const limit = checkRateLimit(req, "api:discover", 120);
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429 }
+      { status: 429, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -68,11 +69,15 @@ export async function GET(req: Request) {
         status: 200,
         headers: {
           "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+          ...rateHeaders,
         },
       }
     );
   } catch (err) {
     const message = sanitizePublicError(err, "Failed to load Solana market discovery.");
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: message },
+      { status: 500, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
+    );
   }
 }

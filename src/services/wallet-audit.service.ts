@@ -4,15 +4,16 @@ import {
   fetchCgWalletBalances,
   fetchCgWalletPnl,
 } from "@/adapters/coingecko";
-import { fetchSolanaWalletHoldings } from "@/adapters/solana";
+import { fetchSolanaWalletHoldings, SolanaRpcError } from "@/adapters/solana";
 import {
   CANONICAL_PROTECTED_SYMBOLS,
+  DEFAULT_FIAT_RATES,
   getRegulatedAssetByMint,
   SOL_MINT,
   USDC_MINT,
 } from "@/domain/constants";
 import { formatCompactUsd } from "@/domain/format/fiat";
-import type { WalletSafetyReport } from "@/domain/types";
+import type { WalletSafetyReport, WalletVerdict } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   computeEmptyAtaRentSummary,
@@ -24,6 +25,8 @@ import {
   mergeWalletCandidates,
 } from "./wallet-holdings.helper";
 
+const WALLET_SCAN_LIMIT = 25;
+
 export async function buildWalletSafetyReport(
   walletInput: string
 ): Promise<WalletSafetyReport> {
@@ -32,16 +35,39 @@ export async function buildWalletSafetyReport(
     throw new Error("Please enter a valid Solana wallet address.");
   }
 
-  const [cgBalances, pnl, rpcWallet, fiatRes] = await Promise.all([
-    fetchCgWalletBalances(walletAddress).catch(() => null),
-    fetchCgWalletPnl(walletAddress).catch(() => null),
-    fetchSolanaWalletHoldings(walletAddress).catch(() => ({
-      solBalance: 0,
-      tokens: [],
-      emptyTokenAccounts: [],
-    })),
+  const degradedSources: string[] = [];
+  const [cgBalSettled, pnlSettled, rpcSettled, fiatSettled] = await Promise.allSettled([
+    fetchCgWalletBalances(walletAddress),
+    fetchCgWalletPnl(walletAddress),
+    fetchSolanaWalletHoldings(walletAddress),
     fetchCgFiatRates(),
   ]);
+
+  const cgBalancesOk = cgBalSettled.status === "fulfilled";
+  const rpcOk = rpcSettled.status === "fulfilled";
+  if (!cgBalancesOk) degradedSources.push("CoinGecko Wallet Balances");
+  if (pnlSettled.status === "rejected") degradedSources.push("CoinGecko Wallet PnL");
+  if (!rpcOk) degradedSources.push("Solana Mainnet RPC Holdings");
+  if (fiatSettled.status === "rejected") degradedSources.push("CoinGecko Fiat Rates");
+
+  // INV-21 Fail-Closed: Never render an empty 100/100 report when BOTH indexers failed.
+  if (!cgBalancesOk && !rpcOk) {
+    throw new SolanaRpcError(
+      503,
+      "Solana RPC verification unavailable and CoinGecko wallet indexer failed — please retry."
+    );
+  }
+
+  const cgBalances = cgBalSettled.status === "fulfilled" ? cgBalSettled.value : null;
+  const pnl = pnlSettled.status === "fulfilled" ? pnlSettled.value : null;
+  const rpcWallet =
+    rpcSettled.status === "fulfilled"
+      ? rpcSettled.value
+      : { solBalance: 0, tokens: [], emptyTokenAccounts: [] };
+  const fiatRes =
+    fiatSettled.status === "fulfilled"
+      ? fiatSettled.value
+      : { rates: DEFAULT_FIAT_RATES, solPriceUsd: 0 };
 
   const { candidates, cgSolDeltaUsd } = await mergeWalletCandidates({
     cgBalances,
@@ -50,9 +76,9 @@ export async function buildWalletSafetyReport(
   });
 
   const sortedAll = Array.from(candidates.values()).sort((a, b) => b.valueUsd - a.valueUsd);
-  const top12 = sortedAll.slice(0, 12);
+  const top25 = sortedAll.slice(0, WALLET_SCAN_LIMIT);
 
-  const suspiciousUnlistedMints = top12
+  const suspiciousUnlistedMints = top25
     .filter(
       (c) =>
         c.mint !== SOL_MINT &&
@@ -68,17 +94,17 @@ export async function buildWalletSafetyReport(
       : new Map();
 
   const jupTargets = new Set(
-    top12.filter((c) => c.mint !== USDC_MINT && c.valueUsd >= 0.5).slice(0, 8).map((c) => c.mint)
+    top25.filter((c) => c.mint !== USDC_MINT && c.valueUsd >= 0.5).slice(0, 10).map((c) => c.mint)
   );
   const rpcTargets = new Set(
-    top12
+    top25
       .filter((c) => c.mint !== SOL_MINT && !getRegulatedAssetByMint(c.mint))
-      .slice(0, 6)
+      .slice(0, 10)
       .map((c) => c.mint)
   );
 
   const evaluatedHoldings = await Promise.all(
-    top12.map((c) => {
+    top25.map((c) => {
       const batchVol = batchSuspiciousPrices.get(c.mint)?.volume24hUsd ?? null;
       return evaluateSingleWalletHolding({
         candidate: c,
@@ -116,33 +142,58 @@ export async function buildWalletSafetyReport(
   const dustList = flaggedList.filter((h) => h.valueUsd < 0.05);
   const materialList = flaggedList.filter((h) => h.valueUsd >= 0.05);
   const materialFlaggedUsd = materialList.reduce((s, h) => s + h.valueUsd, 0);
+
+  const totalAssetsCount = Math.max(sortedAll.length, cgBalances?.totalHoldings || 0);
+  const isEmptyWallet =
+    totalAssetsCount === 0 && solBalance === 0 && quarantinedHoldings.length === 0;
+
   const safeShare =
     inspectedPaperUsd > 0
       ? holdings.filter((h) => h.riskTag === "SAFE").reduce((s, h) => s + h.valueUsd, 0) /
         inspectedPaperUsd
-      : 1;
+      : isEmptyWallet
+        ? 0
+        : 1;
 
-  const hygieneScore = Math.max(
-    15,
-    Math.min(
-      100,
-      Math.round(
-        safeShare * 90 +
-          (materialList.length === 0
-            ? dustList.length === 0
-              ? 10
-              : 7
-            : Math.max(0, 10 - materialList.length * 4))
-      )
-    )
-  );
-  const hygieneVerdict =
-    hygieneScore >= 75 ? "SAFE_TO_SWAP" : hygieneScore >= 45 ? "PROCEED_WITH_CAUTION" : "HIGH_RUG_RISK";
-  const totalAssetsCount = cgBalances?.totalHoldings || sortedAll.length;
+  const hygieneScore: number | null = isEmptyWallet
+    ? null
+    : Math.max(
+        15,
+        Math.min(
+          100,
+          Math.round(
+            safeShare * 90 +
+              (materialList.length === 0
+                ? dustList.length === 0
+                  ? 10
+                  : 7
+                : Math.max(0, 10 - materialList.length * 4))
+          )
+        )
+      );
+
+  const hygieneVerdict: WalletVerdict =
+    hygieneScore === null
+      ? "EMPTY_WALLET"
+      : hygieneScore >= 75
+        ? "SAFE_TO_SWAP"
+        : hygieneScore >= 45
+          ? "PROCEED_WITH_CAUTION"
+          : "HIGH_RUG_RISK";
+
   const emptyAtaSummary = computeEmptyAtaRentSummary(
     rpcWallet.emptyTokenAccounts || [],
     fiatRes.solPriceUsd
   );
+
+  const inspectedCount = top25.length;
+  const uninspectedCount = Math.max(0, totalAssetsCount - inspectedCount);
+  const inspectedValuePct =
+    totals.totalValueUsd > 0
+      ? Math.min(100, (inspectedPaperUsd / totals.totalValueUsd) * 100)
+      : isEmptyWallet
+        ? 100
+        : 0;
 
   const encWallet = encodeURIComponent(walletAddress);
   return {
@@ -159,17 +210,32 @@ export async function buildWalletSafetyReport(
     pnl,
     hygieneScore,
     hygieneVerdict,
-    plainEnglishDigest: [
-      `Paper value is ${formatCompactUsd(totals.totalValueUsd)} across ${totalAssetsCount} asset(s); live Jupiter quotes show ${formatCompactUsd(totals.realCashOutUsd)} instant cash-out (${totals.liquidityHaircutPct.toFixed(1)}% liquidity haircut).`,
-      flaggedList.length === 0
-        ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
-        : materialList.length === 0
-          ? `${(safeShare * 100).toFixed(1)}% of your real dollar value sits in verified safe assets. ${dustList.length} inspected item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore.`
-          : `${materialList.length} token(s) worth ${formatCompactUsd(materialFlaggedUsd)} show thin liquidity, spoofed names, or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
-      pnl && (pnl.totalRealizedPnlUsd !== 0 || pnl.totalUnrealizedPnlUsd !== 0)
-        ? `CoinGecko historical PnL across ${pnl.totalTokensTraded.toLocaleString("en-US")} traded tokens: ${pnl.totalRealizedPnlUsd >= 0 ? "+" : ""}${formatCompactUsd(pnl.totalRealizedPnlUsd)} realized.`
-        : "No realized DEX trading PnL recorded on CoinGecko for this wallet address yet.",
-    ],
+    degradedSources,
+    walletCoverage: {
+      inspectedCount,
+      totalCount: totalAssetsCount,
+      inspectedValuePct,
+      uninspectedCount,
+    },
+    plainEnglishDigest: isEmptyWallet
+      ? [
+          "Empty wallet detected: 0 SOL and 0 active token balances held on Solana Mainnet.",
+          "No active rug exposure or illiquid token traps found on this address.",
+          emptyAtaSummary.emptyAccountCount > 0
+            ? `${emptyAtaSummary.emptyAccountCount} empty token account(s) hold reclaimable SOL rent.`
+            : "0 reclaimable empty token accounts waiting to close.",
+        ]
+      : [
+          `Paper value is ${formatCompactUsd(totals.totalValueUsd)} across ${totalAssetsCount} asset(s); live Jupiter quotes show ${formatCompactUsd(totals.realCashOutUsd)} instant cash-out (${totals.liquidityHaircutPct.toFixed(1)}% liquidity haircut).`,
+          flaggedList.length === 0
+            ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
+            : materialList.length === 0
+              ? `${(safeShare * 100).toFixed(1)}% of your real dollar value sits in verified safe assets. ${dustList.length} inspected item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore.`
+              : `${materialList.length} token(s) worth ${formatCompactUsd(materialFlaggedUsd)} show thin liquidity, spoofed names, or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
+          pnl && (pnl.totalRealizedPnlUsd !== 0 || pnl.totalUnrealizedPnlUsd !== 0)
+            ? `CoinGecko historical PnL across ${pnl.totalTokensTraded.toLocaleString("en-US")} traded tokens: ${pnl.totalRealizedPnlUsd >= 0 ? "+" : ""}${formatCompactUsd(pnl.totalRealizedPnlUsd)} realized.`
+            : "No realized DEX trading PnL recorded on CoinGecko for this wallet address yet.",
+        ],
     holdingsCount: totalAssetsCount,
     flaggedCount: flaggedList.length,
     materialFlaggedCount: materialList.length,

@@ -1,20 +1,5 @@
-import {
-  fetchCgCoinProfile,
-  fetchCgFiatRates,
-  fetchCgHoldersChart,
-  fetchCgPoolOhlcv,
-  fetchCgTokenInfo,
-  fetchCgTokenOverview,
-  fetchCgTokenPools,
-  fetchCgTokenTrades,
-  fetchCgTopHolders,
-} from "@/adapters/coingecko";
-import {
-  fetchRawSlippageQuotes,
-  mapQuotesToSlippageTiers,
-  simulateRoundTripTrade,
-} from "@/adapters/jupiter";
-import { fetchSolanaMintSecurity } from "@/adapters/solana";
+import { fetchCgCoinProfile, fetchCgPoolOhlcv, UpstreamHttpError } from "@/adapters/coingecko";
+import { mapQuotesToSlippageTiers, simulateRoundTripTrade } from "@/adapters/jupiter";
 import { getRegulatedAssetByMint, SOL_MINT } from "@/domain/constants";
 import { checkUsEquitySession } from "@/domain/scoring/equity-session";
 import { computeMevSlippageGuide } from "@/domain/scoring/mev-slippage";
@@ -27,6 +12,7 @@ import {
 } from "@/domain/validation/market-sanity";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildShieldProvenance } from "./provenance";
+import { fetchShieldInputsSafe } from "./token-shield.helper";
 
 export async function buildTokenShieldReport(mintInput: string): Promise<TokenShieldReport> {
   const mint = mintInput.trim();
@@ -34,7 +20,8 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     throw new Error("Please enter a valid Solana token mint address.");
   }
 
-  const [
+  const {
+    degradedSources,
     overviewRes,
     info,
     topHolders,
@@ -44,24 +31,19 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     fiatRes,
     rawQuotes,
     holdersChart,
-  ] = await Promise.all([
-    fetchCgTokenOverview(mint),
-    fetchCgTokenInfo(mint),
-    fetchCgTopHolders(mint),
-    fetchCgTokenPools(mint),
-    fetchCgTokenTrades(mint),
-    fetchSolanaMintSecurity(mint),
-    fetchCgFiatRates(),
-    fetchRawSlippageQuotes(mint),
-    fetchCgHoldersChart(mint).catch(() => ({
-      points: [],
-      delta: null,
-      changePct: null,
-    })),
-  ]);
+  } = await fetchShieldInputsSafe(mint);
 
   const overview = overviewRes.overview;
   if (!overview && !onchain.rpcVerified) {
+    if (
+      degradedSources.includes("CoinGecko Market Overview") &&
+      degradedSources.includes("Solana Mainnet RPC")
+    ) {
+      throw new UpstreamHttpError(
+        503,
+        "CoinGecko and Solana RPC upstream services are temporarily unavailable. Please retry."
+      );
+    }
     throw new Error("Token not found on Solana Mainnet or CoinGecko.");
   }
 
@@ -85,7 +67,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
   const tokenSide = pickedPool.isQuoteToken ? "quote" : "base";
   const slippageTiers = mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
-  const [ohlcv48h, coinProfile, roundTrip250] = await Promise.all([
+  const [ohlcvSettled, profileSettled, roundTripSettled] = await Promise.allSettled([
     primaryPoolAddress
       ? fetchCgPoolOhlcv(primaryPoolAddress, "48h", {
           tokenSide,
@@ -93,7 +75,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
           expectedPriceUsd: priceUsd,
         })
       : Promise.resolve([]),
-    fetchCgCoinProfile(coingeckoCoinId).catch(() => null),
+    fetchCgCoinProfile(coingeckoCoinId),
     simulateRoundTripTrade({
       mint,
       symbol,
@@ -101,8 +83,15 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
       usdAmount: 250,
       totalReserveUsd,
       existingBuyQuote: rawQuotes.q250,
-    }).catch(() => null),
+    }),
   ]);
+
+  if (ohlcvSettled.status === "rejected") degradedSources.push("CoinGecko 48H OHLCV");
+  if (roundTripSettled.status === "rejected") degradedSources.push("Jupiter Round-Trip Check");
+
+  const ohlcv48h = ohlcvSettled.status === "fulfilled" ? ohlcvSettled.value : [];
+  const coinProfile = profileSettled.status === "fulfilled" ? profileSettled.value : null;
+  const roundTrip250 = roundTripSettled.status === "fulfilled" ? roundTripSettled.value : null;
 
   const tier50 = slippageTiers.find((t) => t.usdAmount === 50);
   const tier250 = slippageTiers.find((t) => t.usdAmount === 250);
@@ -129,6 +118,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     mintAuthority: onchain.mintAuthority,
     freezeAuthority: onchain.freezeAuthority,
     rpcVerified: onchain.rpcVerified,
+    extensions: onchain.extensions,
     hasTransferFee: onchain.hasTransferFee,
     transferFeeBps: onchain.transferFeeBps,
     hasPermanentDelegate: onchain.hasPermanentDelegate,
@@ -195,6 +185,8 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     score: scoring.score,
     rawScore: scoring.rawScore,
     hardCapApplied: scoring.hardCapApplied,
+    hardCaps: scoring.hardCaps,
+    degradedSources,
     priceDivergenceWarning: priceDivergence.warning,
     priceDivergencePct: priceDivergence.divergencePct,
     effectiveDexPriceUsd,
@@ -207,26 +199,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     spoofWarning: scoring.spoofWarning,
     plainEnglishBullets: scoring.plainEnglishBullets,
     pillars: scoring.pillars,
-    onchain: {
-      mintAuthority: onchain.mintAuthority,
-      freezeAuthority: onchain.freezeAuthority,
-      tokenProgram: onchain.tokenProgram,
-      supplyFormatted: onchain.supplyFormatted,
-      extensions: onchain.extensions,
-      hasTransferFee: onchain.hasTransferFee,
-      transferFeeBps: onchain.transferFeeBps,
-      hasPermanentDelegate: onchain.hasPermanentDelegate,
-      hasTransferHook: onchain.hasTransferHook,
-      transferHookAuthority: onchain.transferHookAuthority,
-      hasDefaultFrozen: onchain.hasDefaultFrozen,
-      hasMintCloseAuthority: onchain.hasMintCloseAuthority,
-      isNonTransferable: onchain.isNonTransferable,
-      isPaused: onchain.isPaused,
-      hasPauseAuthority: onchain.hasPauseAuthority,
-      scaledUiMultiplier: onchain.scaledUiMultiplier,
-      isInterestBearing: onchain.isInterestBearing,
-      rpcVerified: onchain.rpcVerified,
-    },
+    onchain,
     holders: {
       count: info?.holdersCount ?? null,
       top1Pct,

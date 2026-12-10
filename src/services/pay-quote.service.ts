@@ -6,8 +6,9 @@ import {
   buildSolanaPayUri,
   computePayTokenQuantity,
   evaluatePaySafetyGate,
+  validatePayFiatAmount,
 } from "@/domain/pay/pay-policy";
-import { isSolanaExecutableAccount } from "@/adapters/solana";
+import { inspectPayRecipientAccount, SolanaRpcError } from "@/adapters/solana";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildTokenShieldReport } from "./token-shield.service";
@@ -20,8 +21,9 @@ export async function buildPayQuote(params: {
   memoNote?: string;
 }): Promise<PayQuoteResult> {
   const fiatAmount = Number(params.fiatAmount);
-  if (!Number.isFinite(fiatAmount) || fiatAmount <= 0 || fiatAmount > 100_000_000) {
-    throw new Error("Please enter a valid payment amount between 0.01 and 100,000,000.");
+  const amtErr = validatePayFiatAmount(fiatAmount);
+  if (amtErr) {
+    throw new Error("Please enter a valid payment amount between 0.01 and 1,000,000,000.");
   }
 
   const recipient = (params.recipientAddress || "").trim();
@@ -34,9 +36,10 @@ export async function buildPayQuote(params: {
   if (staticBlock) {
     throw new Error(staticBlock);
   }
-  if (await isSolanaExecutableAccount(recipient)) {
+  const recipientAccountCheck = await inspectPayRecipientAccount(recipient);
+  if (recipientAccountCheck.blocked) {
     throw new Error(
-      "Address Safety Block: Cannot send payment to a Solana Program / executable address."
+      `Address Safety Block: ${recipientAccountCheck.reason || "Cannot send payment to an executable program or mint address."}`
     );
   }
 
@@ -86,6 +89,11 @@ export async function buildPayQuote(params: {
       payTokenDecimals,
       memoNote: cleanNote,
     });
+    if (!solanaPayUri) {
+      throw new Error(
+        "Invalid payment amount: invoice converts to zero smallest units for this asset."
+      );
+    }
     const qrDataUrl = await QRCode.toDataURL(solanaPayUri, {
       width: 320,
       margin: 2,
@@ -141,8 +149,28 @@ export async function buildPayQuote(params: {
   const top1Pct = shieldReport.holders.top1Pct;
   const top10Pct = shieldReport.holders.top10Pct;
 
-  const mintActive = !isExempt && Boolean(onchainSec.rpcVerified && onchainSec.mintAuthority !== null);
-  const freezeActive = !isExempt && Boolean(onchainSec.rpcVerified && onchainSec.freezeAuthority !== null);
+  const creatorPillar = shieldReport.pillars.find((p) => p.id === "creator_control");
+  const cgMintActive = Boolean(
+    creatorPillar?.metrics.find((m) => /print/i.test(m.label))?.value.startsWith("Yes")
+  );
+  const cgFreezeActive = Boolean(
+    creatorPillar?.metrics.find((m) => /freeze/i.test(m.label))?.value.startsWith("Yes")
+  );
+
+  // INV-17: Non-regulated tokens CANNOT skip on-chain RPC verification on Solana Pay unless CG already flagged active risk.
+  if (!isExempt && !onchainSec.rpcVerified && !cgMintActive && !cgFreezeActive) {
+    throw new SolanaRpcError(
+      503,
+      "Solana RPC verification unavailable — refusing unverified settlement token."
+    );
+  }
+
+  const mintActive =
+    !isExempt &&
+    (onchainSec.rpcVerified ? onchainSec.mintAuthority !== null : cgMintActive);
+  const freezeActive =
+    !isExempt &&
+    (onchainSec.rpcVerified ? onchainSec.freezeAuthority !== null : cgFreezeActive);
   const extremeConcentration =
     !isExempt && ((top10Pct !== null && top10Pct > 90) || (top1Pct !== null && top1Pct > 60));
 
@@ -151,6 +179,11 @@ export async function buildPayQuote(params: {
   let liquidityMessage = "Clean settlement: backed by verified Shield liquidity.";
 
   const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
+  if (rawAtomic === "0") {
+    throw new Error(
+      "Invalid payment amount: invoice converts to zero smallest units for this asset."
+    );
+  }
   const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 150);
   if (!jupQuote) {
     liquiditySufficient = false;
@@ -212,6 +245,12 @@ export async function buildPayQuote(params: {
     payTokenDecimals,
     memoNote: cleanNote,
   });
+
+  if (!gate.safetyBlocked && !solanaPayUri) {
+    throw new Error(
+      "Invalid payment amount: invoice converts to zero smallest units or unsupported precision."
+    );
+  }
 
   const qrDataUrl =
     gate.safetyBlocked || !solanaPayUri

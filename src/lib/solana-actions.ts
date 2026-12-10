@@ -1,7 +1,7 @@
 import { getRegulatedAssetByMint } from "@/domain/constants";
+import { formatAgeHours, formatCompactUsd } from "@/domain/format/fiat";
 import { resolveAuthorityDisplay } from "@/domain/scoring/token-pillars";
-import { formatAgeHours, formatCompactUsd } from "./shield-score";
-import type { TokenShieldReport } from "./types";
+import type { TokenShieldReport } from "@/domain/types";
 
 export const SOLANA_ACTION_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -64,12 +64,21 @@ export function buildShieldActionGetPayload(
   const top10Text =
     report.holders.top10Pct !== null
       ? `${report.holders.top10Pct.toFixed(1)}%`
-      : "Indexing";
+      : "Unverified";
   const impact250 = report.slippageTiers.find((t) => t.usdAmount === 250);
   const impactText =
     impact250?.available && impact250.priceImpactPct !== null
       ? `${impact250.priceImpactPct.toFixed(2)}%`
       : "No route";
+  const rtLoss = report.roundTrip250?.roundTripLossPct;
+  const rtText =
+    rtLoss !== null && rtLoss !== undefined ? ` | $250 Round-Trip Loss: ${rtLoss.toFixed(1)}%` : "";
+  const feeText =
+    report.onchain.hasTransferFee &&
+    typeof report.onchain.transferFeeBps === "number" &&
+    report.onchain.transferFeeBps > 0
+      ? ` | Transfer Fee: ${(report.onchain.transferFeeBps / 100).toFixed(1)}%`
+      : "";
 
   const verdictPrefix =
     report.verdict === "HIGH_RUG_RISK"
@@ -80,7 +89,7 @@ export function buildShieldActionGetPayload(
 
   const description = [
     `${report.plainEnglishBullets[0] || ""}`,
-    `Liquidity: ${formatCompactUsd(report.totalReserveUsd)} (${formatAgeHours(oldestAge)} old) | Mint: ${mintStatus} | Freeze: ${freezeStatus} | Top 10 Holders: ${top10Text} | $250 Slippage: ${impactText}.`,
+    `Liquidity: ${formatCompactUsd(report.totalReserveUsd)} (${formatAgeHours(oldestAge)} old) | Mint: ${mintStatus} | Freeze: ${freezeStatus} | Top 10 Holders: ${top10Text} | $250 Slippage: ${impactText}${feeText}${rtText}.`,
     `Data by CoinGecko API + Solana RPC + Jupiter.`,
   ]
     .filter(Boolean)

@@ -1,18 +1,25 @@
 import { NextResponse } from "next/server";
 import { buildJupiterSwapTransaction } from "@/adapters/jupiter";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { checkRateLimit, sanitizePublicError } from "@/infra/security";
+import {
+  buildRateLimitHeaders,
+  checkRateLimit,
+  readJsonBodyWithLimit,
+  resolveTrustedOrigin,
+  sanitizePublicError,
+} from "@/infra/security";
+import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 import { runSolanaTxPreflight } from "@/services/tx-preflight.service";
-import { buildShieldActionGetPayload, SOLANA_ACTION_HEADERS } from "@/lib/solana-actions";
 
 function resolveOrigin(req: Request): string {
   const url = new URL(req.url);
-  const fwdHost = req.headers.get("x-forwarded-host");
-  const fwdProto = req.headers.get("x-forwarded-proto") || "https";
-  if (fwdHost) return `${fwdProto}://${fwdHost}`;
-  if (url.origin && url.origin !== "null") return url.origin;
-  return process.env.NEXT_PUBLIC_APP_URL || "https://st-cleargecko.vercel.app";
+  return resolveTrustedOrigin({
+    forwardedHost: req.headers.get("x-forwarded-host"),
+    forwardedProto: req.headers.get("x-forwarded-proto"),
+    hostHeader: req.headers.get("host"),
+    requestOrigin: url.origin,
+  });
 }
 
 export async function OPTIONS() {
@@ -24,10 +31,11 @@ export async function GET(
   context: { params: Promise<{ mint: string }> }
 ) {
   const limit = checkRateLimit(req, "api:actions:get", 120);
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { message: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429, headers: SOLANA_ACTION_HEADERS }
+      { status: 429, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -36,16 +44,26 @@ export async function GET(
     if (!isValidSolanaAddress(mint)) {
       return NextResponse.json(
         { message: "Invalid Solana token mint address." },
-        { status: 400, headers: SOLANA_ACTION_HEADERS }
+        { status: 400, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
     const report = await buildTokenShieldReport(mint);
     const payload = buildShieldActionGetPayload(report, resolveOrigin(req));
-    return NextResponse.json(payload, { status: 200, headers: SOLANA_ACTION_HEADERS });
+    return NextResponse.json(payload, {
+      status: 200,
+      headers: {
+        ...SOLANA_ACTION_HEADERS,
+        ...rateHeaders,
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     const message = sanitizePublicError(err, "Unable to load ClearGecko Blink.");
-    return NextResponse.json({ message }, { status: 400, headers: SOLANA_ACTION_HEADERS });
+    return NextResponse.json(
+      { message },
+      { status: 400, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
+    );
   }
 }
 
@@ -54,10 +72,19 @@ export async function POST(
   context: { params: Promise<{ mint: string }> }
 ) {
   const limit = checkRateLimit(req, "api:actions:post", 60);
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { message: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429, headers: SOLANA_ACTION_HEADERS }
+      { status: 429, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
+    );
+  }
+
+  const parsed = await readJsonBodyWithLimit(req, 16_384);
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { message: parsed.error },
+      { status: parsed.status, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -66,7 +93,7 @@ export async function POST(
     if (!isValidSolanaAddress(mint)) {
       return NextResponse.json(
         { message: "Invalid Solana token mint address." },
-        { status: 400, headers: SOLANA_ACTION_HEADERS }
+        { status: 400, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
@@ -76,12 +103,12 @@ export async function POST(
       Number.isFinite(amountRaw) && amountRaw > 0 && amountRaw <= 50_000 ? amountRaw : 25;
     const confirmRisk = url.searchParams.get("confirmRisk") === "true";
 
-    const body = (await req.json().catch(() => ({}))) as { account?: string };
-    const account = body.account?.trim() || "";
+    const account =
+      typeof parsed.data.account === "string" ? parsed.data.account.trim() : "";
     if (!isValidSolanaAddress(account)) {
       return NextResponse.json(
         { message: "Missing or invalid Solana wallet 'account' in request body." },
-        { status: 400, headers: SOLANA_ACTION_HEADERS }
+        { status: 400, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
@@ -91,7 +118,7 @@ export async function POST(
         {
           message: `Blocked by ClearGecko (${report.score}/100 HIGH RUG RISK). Pass ?confirmRisk=true to override.`,
         },
-        { status: 403, headers: SOLANA_ACTION_HEADERS }
+        { status: 403, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
@@ -125,10 +152,13 @@ export async function POST(
           preflight,
         },
       },
-      { status: 200, headers: SOLANA_ACTION_HEADERS }
+      { status: 200, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
     );
   } catch (err) {
     const message = sanitizePublicError(err, "Failed to construct Blink swap transaction.");
-    return NextResponse.json({ message }, { status: 400, headers: SOLANA_ACTION_HEADERS });
+    return NextResponse.json(
+      { message },
+      { status: 400, headers: { ...SOLANA_ACTION_HEADERS, ...rateHeaders, "Cache-Control": "no-store" } }
+    );
   }
 }

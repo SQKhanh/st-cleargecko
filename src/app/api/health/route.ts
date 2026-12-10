@@ -4,7 +4,7 @@ import { fetchJupiterQuote } from "@/adapters/jupiter";
 import { rpcCall } from "@/adapters/solana";
 import { BONK_MINT, USDC_MINT } from "@/domain/constants";
 import { getCacheStats } from "@/infra/cache";
-import { checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
 
 async function timedProbe<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: number; value?: T }> {
@@ -20,10 +20,11 @@ async function timedProbe<T>(fn: () => Promise<T>): Promise<{ ok: boolean; ms: n
 export async function GET(req: Request) {
   const trace = createRequestTrace("/api/health");
   const limit = checkRateLimit(req, "api:health", 180);
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { ok: false, error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429, headers: { "Cache-Control": "no-store" } }
+      { status: 429, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
 
   const basePayload = {
     service: "ClearGecko",
-    version: "9.1.0",
+    version: "10.0.0",
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 12),
     coingeckoConfigured: Boolean(process.env.COINGECKO_API_KEY?.trim()),
     coingeckoTier: (process.env.COINGECKO_API_TIER || "pro").toLowerCase(),

@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { fetchCgBatchTokenPrices, fetchCgFiatRates } from "@/adapters/coingecko";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
-import { checkRateLimit, sanitizePublicError } from "@/infra/security";
+import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
 
 export async function GET(req: Request) {
   const limit = checkRateLimit(req, "api:prices", 120);
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429 }
+      { status: 429, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -22,7 +23,16 @@ export async function GET(req: Request) {
       .slice(0, 12);
 
     if (mints.length === 0) {
-      return NextResponse.json({ prices: {}, fiatRates: null }, { status: 200 });
+      return NextResponse.json(
+        { prices: {}, fiatRates: null },
+        {
+          status: 200,
+          headers: {
+            "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40",
+            ...rateHeaders,
+          },
+        }
+      );
     }
 
     const [priceMap, fiatRes] = await Promise.all([
@@ -43,10 +53,19 @@ export async function GET(req: Request) {
 
     return NextResponse.json(
       { prices, fiatRates: fiatRes.rates },
-      { status: 200 }
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40",
+          ...rateHeaders,
+        },
+      }
     );
   } catch (err) {
     const message = sanitizePublicError(err, "Unable to refresh watchlist prices.");
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: message },
+      { status: 500, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
+    );
   }
 }

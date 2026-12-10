@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { simulateRoundTripTrade } from "@/lib/jupiter";
-import { checkRateLimit, sanitizePublicError } from "@/lib/security";
-import { isValidSolanaAddress } from "@/lib/solana";
+import { simulateRoundTripTrade } from "@/adapters/jupiter";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { buildRateLimitHeaders, checkRateLimit, sanitizePublicError } from "@/infra/security";
 
 export async function GET(req: Request) {
   const limit = checkRateLimit(req, "api:simulate");
+  const rateHeaders = buildRateLimitHeaders(limit);
   if (!limit.ok) {
     return NextResponse.json(
       { error: `Too many requests. Please wait ${limit.retryAfterSec}s.` },
-      { status: 429 }
+      { status: 429, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 
@@ -23,13 +24,13 @@ export async function GET(req: Request) {
     if (!isValidSolanaAddress(mint)) {
       return NextResponse.json(
         { error: "Invalid Solana token mint." },
-        { status: 400 }
+        { status: 400, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
     if (!Number.isFinite(usdAmount) || usdAmount <= 0 || usdAmount > 50_000) {
       return NextResponse.json(
         { error: "Simulation USD amount must be between 1 and 50,000." },
-        { status: 400 }
+        { status: 400, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
@@ -46,9 +47,15 @@ export async function GET(req: Request) {
       totalReserveUsd:
         Number.isFinite(reserveRaw) && reserveRaw >= 0 ? reserveRaw : 0,
     });
-    return NextResponse.json(sim, { status: 200 });
+    return NextResponse.json(sim, {
+      status: 200,
+      headers: { ...rateHeaders, "Cache-Control": "no-store" },
+    });
   } catch (err) {
     const message = sanitizePublicError(err, "Round-trip simulation failed.");
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: message },
+      { status: 500, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
+    );
   }
 }
