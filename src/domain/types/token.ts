@@ -2,6 +2,8 @@ export type FiatCurrency = "usd" | "vnd" | "eur" | "gbp" | "cad" | "aud" | "php"
 
 export type RiskVerdict = "SAFE_TO_SWAP" | "PROCEED_WITH_CAUTION" | "HIGH_RUG_RISK";
 
+export type WalletVerdict = RiskVerdict | "EMPTY_WALLET";
+
 export type PillarStatus = "pass" | "warn" | "fail";
 
 export interface ShieldPillar {
@@ -196,6 +198,8 @@ export interface TokenShieldReport {
   mevSlippageGuide?: MevSlippageGuide | null;
   rawScore?: number;
   hardCapApplied?: HardCapApplied | null;
+  hardCaps?: HardCapApplied[];
+  degradedSources?: string[];
   priceDivergenceWarning?: string | null;
   priceDivergencePct?: number | null;
   effectiveDexPriceUsd?: number | null;

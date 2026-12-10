@@ -1,7 +1,7 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v9.0 Spec-Driven UX Constitution`  
-> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode (daytime POS/desktop) or Obsidian Dark Mode (night ergonomics) on `390×844` Mobile with zero Alert Fatigue and `>= 44px` touch ergonomics.*
+> **Document Status:** `ClearGecko v10.0 Beginner-First UX & Fail-Closed Concurrency Contract`  
+> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode on `390×844` Mobile with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `>= 44px` touch ergonomics, and strict CSP compliance.*
 
 ---
 

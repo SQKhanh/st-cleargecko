@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v9.1 Spec-Driven Release Lock`  
-> **Remediation Progress:** `v9.0` jumped `62 -> 91/100 (0 BLOCKER)`; `v9.1` closes the final 3 MAJOR (`1111...1111` Program Pay block, Fresh Launches dedup & `Bonding Curve` clarity, Dark Radar pill contrast & zero-flash theme toggle) + 3 MINOR (`>= 44px` body/methodology CTAs, live `1440 -> 390` `/methodology` reflow, complete `v9.1` sync).
+> **Document Status:** `ClearGecko v10.0 Production Hardening & Spec-Driven Release Lock`  
+> **Remediation Progress:** `v9.1` (`d8fe5b8`) closed UI polish -> `v10.0` closes all Round #4 & Security Audit findings (`CG-01..CG-13`), CSP/host allowlist, Multi-RPC retry/degraded fault isolation, CDN cacheability, exact 32-byte Base58 & NFKC/Bidi spoof defense, `USDS`/`cbBTC`/`wETH`/`PYUSD`/`BERN`/`EmptyWallet` domain truthfulness, and Track-1 Beginner-First Accordion UX.
 
 ---
 

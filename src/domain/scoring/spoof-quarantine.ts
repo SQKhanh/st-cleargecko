@@ -1,5 +1,9 @@
 import { CANONICAL_PROTECTED_SYMBOLS } from "../constants";
-import { hasHomoglyphChars } from "../validation/text";
+import {
+  hasBidiOrZeroWidthChars,
+  hasHomoglyphChars,
+  normalizeTickerForSpoofCheck,
+} from "../validation/text";
 
 export { hasHomoglyphChars };
 
@@ -12,11 +16,19 @@ export function detectSpoofSymbol(params: {
   volume24hUsd?: number;
 }): string | null {
   const combined = `${params.symbol || ""} ${params.name || ""}`;
-  if (hasHomoglyphChars(combined)) {
-    return `Lookalike Spoof Alert: "${params.symbol}" contains deceptive non-Latin characters mimicking a trusted asset.`;
+  if (hasHomoglyphChars(combined) || hasBidiOrZeroWidthChars(combined)) {
+    return `Lookalike Spoof Alert: "${params.symbol}" contains deceptive Unicode / Bidi / homoglyph characters mimicking a trusted asset.`;
   }
-  const upperSym = (params.symbol || "").trim().toUpperCase();
-  const canonicalMint = CANONICAL_PROTECTED_SYMBOLS[upperSym];
+
+  const normalizedSym = normalizeTickerForSpoofCheck(params.symbol);
+  const rawUpper = (params.symbol || "").trim().toUpperCase();
+  const canonicalMint = CANONICAL_PROTECTED_SYMBOLS[normalizedSym];
+
+  // If normalization altered the ticker characters to match a canonical protected ticker, always block.
+  if (canonicalMint && canonicalMint !== params.mint && normalizedSym !== rawUpper) {
+    return `Lookalike Spoof Alert: Normalized ticker "${normalizedSym}" mimics official ${normalizedSym} (${canonicalMint.slice(0, 6)}...).`;
+  }
+
   const deadWashPool =
     params.volume24hUsd !== undefined && params.volume24hUsd < 10_000;
   if (
@@ -25,7 +37,7 @@ export function detectSpoofSymbol(params: {
     !params.coingeckoCoinId &&
     (params.totalReserveUsd < 500_000 || deadWashPool)
   ) {
-    return `Ticker Impersonation Risk: Uses "${upperSym}" symbol without matching the official canonical Solana mint (${canonicalMint.slice(0, 6)}...).`;
+    return `Ticker Impersonation Risk: Uses "${normalizedSym}" symbol without matching the official canonical Solana mint (${canonicalMint.slice(0, 6)}...).`;
   }
   return null;
 }

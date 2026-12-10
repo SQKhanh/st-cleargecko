@@ -56,7 +56,7 @@ export function scoreLiquidityDepth(input: ShieldScoringInput): ShieldPillar {
       { label: "Oldest pool age", value: formatAgeHours(maxAgeHours), highlight: maxAgeHours !== null && maxAgeHours >= 168 ? "pass" : maxAgeHours !== null && maxAgeHours >= 24 ? "warn" : "fail" },
       {
         label: "LP burn / lock",
-        value: bestLockedPct !== null ? `${bestLockedPct.toFixed(0)}% Locked` : "Indexing",
+        value: bestLockedPct !== null ? `${bestLockedPct.toFixed(0)}% Locked` : "Unverified / Not Reported",
         highlight: bestLockedPct === null ? undefined : bestLockedPct >= 80 ? "pass" : bestLockedPct >= 50 ? "warn" : "fail",
       },
       { label: "24h trading volume", value: formatCompactUsd(input.volume24hUsd) },
@@ -64,19 +64,28 @@ export function scoreLiquidityDepth(input: ShieldScoringInput): ShieldPillar {
   };
 }
 
-export function scoreWhaleConcentration(input: ShieldScoringInput): ShieldPillar {
+export function scoreWhaleConcentration(
+  input: ShieldScoringInput,
+  isRegulatedEntity = false
+): ShieldPillar {
   let score = 6;
   let status: PillarStatus = "warn";
-  let summary = "Top holder distribution is still being indexed — treat early token ownership with caution.";
+  let summary = "Top holder distribution is unverified or not indexed — treat early token ownership with caution.";
   if (input.top10Pct !== null) {
-    score = input.top10Pct <= 35 ? 15 : input.top10Pct <= 55 ? 12 : input.top10Pct <= 75 ? 7 : 2;
-    if (input.top1Pct !== null && input.top1Pct > 35) score = Math.max(1, score - 4);
-    if (input.devHoldingPct !== null && input.devHoldingPct > 10) score = Math.max(1, score - 3);
-    status = score >= 11 ? "pass" : score >= 6 ? "warn" : "fail";
-    summary =
-      score >= 11
-        ? `Top 10 wallets hold ${input.top10Pct.toFixed(1)}% of supply, showing healthy distribution across ${input.holdersCount ? input.holdersCount.toLocaleString("en-US") : "many"} holders.`
-        : `Concentrated ownership: top 10 wallets control ${input.top10Pct.toFixed(1)}% of supply${input.top1Pct ? ` (largest wallet holds ${input.top1Pct.toFixed(1)}%)` : ""}.`;
+    if (isRegulatedEntity && input.totalReserveUsd >= 250_000) {
+      score = input.top10Pct <= 35 ? 15 : input.top10Pct <= 55 ? 12 : 10;
+      status = "pass";
+      summary = `Institutional / protocol vault distribution: top 10 accounts hold ${input.top10Pct.toFixed(1)}% across bridges, CEX custody & DEX LPs.`;
+    } else {
+      score = input.top10Pct <= 35 ? 15 : input.top10Pct <= 55 ? 12 : input.top10Pct <= 75 ? 7 : 2;
+      if (input.top1Pct !== null && input.top1Pct > 35) score = Math.max(1, score - 4);
+      if (input.devHoldingPct !== null && input.devHoldingPct > 10) score = Math.max(1, score - 3);
+      status = score >= 11 ? "pass" : score >= 6 ? "warn" : "fail";
+      summary =
+        score >= 11
+          ? `Top 10 wallets hold ${input.top10Pct.toFixed(1)}% of supply, showing healthy distribution across ${input.holdersCount ? input.holdersCount.toLocaleString("en-US") : "many"} holders.`
+          : `Concentrated ownership: top 10 wallets control ${input.top10Pct.toFixed(1)}% of supply${input.top1Pct ? ` (largest wallet holds ${input.top1Pct.toFixed(1)}%)` : ""}.`;
+    }
   }
   return {
     id: "whale_concentration",
@@ -87,7 +96,7 @@ export function scoreWhaleConcentration(input: ShieldScoringInput): ShieldPillar
     status,
     sourceLabel: "CoinGecko Top Holders",
     metrics: [
-      { label: "Top 10 wallets share", value: input.top10Pct !== null ? `${input.top10Pct.toFixed(1)}%` : "Indexing", highlight: input.top10Pct === null ? "warn" : input.top10Pct <= 55 ? "pass" : input.top10Pct <= 75 ? "warn" : "fail" },
+      { label: "Top 10 wallets share", value: input.top10Pct !== null ? `${input.top10Pct.toFixed(1)}%` : "Unverified", highlight: input.top10Pct === null ? "warn" : isRegulatedEntity || input.top10Pct <= 55 ? "pass" : input.top10Pct <= 75 ? "warn" : "fail" },
       { label: "Top #1 holder", value: input.top1Pct !== null ? `${input.top1Pct.toFixed(1)}%` : "N/A" },
       { label: "Total holders", value: input.holdersCount !== null ? input.holdersCount.toLocaleString("en-US") : "N/A" },
     ],
@@ -142,12 +151,11 @@ export function scoreTradePressure(
 export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: boolean) {
   const tier50 = input.slippageTiers.find((t) => t.usdAmount === 50);
   const tier250 = input.slippageTiers.find((t) => t.usdAmount === 250) || input.slippageTiers[0];
+  const rtLoss = input.roundTrip250?.roundTripLossPct ?? null;
   const severeExitLoss =
     !isRegulatedEntity &&
     (input.roundTrip250?.sellable === false ||
-      (input.roundTrip250?.roundTripLossPct !== null &&
-        input.roundTrip250?.roundTripLossPct !== undefined &&
-        input.roundTrip250.roundTripLossPct > 25) ||
+      (rtLoss !== null && rtLoss > 25) ||
       (tier50?.available === true && (tier50.priceImpactPct ?? 0) > 25));
 
   let score = 0;
@@ -157,10 +165,18 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
     summary =
       input.roundTrip250?.sellable === false
         ? "Critical Exit Trap: Jupiter found no clean round-trip exit route back to USDC at $250."
-        : `Critical Liquidity Collapse: Swapping loses >25% immediately to price impact (${(input.roundTrip250?.roundTripLossPct ?? tier50?.priceImpactPct ?? 99).toFixed(1)}%).`;
+        : `Critical Liquidity Collapse: Swapping loses >25% immediately to price impact (${(rtLoss ?? tier50?.priceImpactPct ?? 99).toFixed(1)}%).`;
+  } else if (!isRegulatedEntity && rtLoss !== null && rtLoss >= 10) {
+    score = 2;
+    status = "fail";
+    summary = `High Exit Friction Trap: $250 buy -> sell loses ${rtLoss.toFixed(1)}% due to Token-2022 transfer tax or thin pool depth.`;
   } else if (tier250 && tier250.available) {
     const impact = tier250.priceImpactPct ?? 0;
-    if (impact <= 0.5) {
+    if (!isRegulatedEntity && rtLoss !== null && rtLoss >= 5) {
+      score = 6;
+      status = "warn";
+      summary = `Elevated round-trip exit loss (${rtLoss.toFixed(1)}% on $250) — transfer tax or spread takes a noticeable bite.`;
+    } else if (impact <= 0.5) {
       score = 15;
       status = "pass";
       summary = `Buying $250 settles cleanly via ${tier250.routeSummary || "Jupiter"} with only ${impact.toFixed(2)}% price impact.`;

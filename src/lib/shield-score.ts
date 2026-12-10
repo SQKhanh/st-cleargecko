@@ -14,7 +14,12 @@ export {
   formatTokenAmount,
 } from "../domain/format/fiat";
 export { checkUsEquitySession } from "../domain/scoring/equity-session";
-export { computePayTokenQuantity, evaluatePaySafetyGate, buildSolanaPayUri } from "../domain/pay/pay-policy";
+export {
+  computePayTokenQuantity,
+  evaluatePaySafetyGate,
+  buildSolanaPayUri,
+  validatePayFiatAmount,
+} from "../domain/pay/pay-policy";
 export type { ShieldScoringInput } from "../domain/scoring/token-pillars";
 export { computeShieldScore, type ShieldScoreOutput } from "../domain/scoring/safety-caps";
 export {

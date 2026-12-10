@@ -21,6 +21,16 @@ export const QUICK_PAY_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
   php: ["500", "1500", "5000"],
 };
 
+export function validatePayFiatAmount(fiatAmount: number): string | null {
+  if (!Number.isFinite(fiatAmount) || fiatAmount < 0.01) {
+    return "Minimum payment invoice amount is 0.01.";
+  }
+  if (fiatAmount > 1_000_000_000) {
+    return "Maximum single invoice amount is 1,000,000,000.";
+  }
+  return null;
+}
+
 export function computePayTokenQuantity(params: {
   fiatAmount: number;
   currency: FiatCurrency;
@@ -197,10 +207,25 @@ export function buildSolanaPayUri(params: {
   payTokenDecimals: number;
   memoNote?: string;
 }): string {
-  if (params.safetyBlocked || !params.recipientAddress.trim()) return "";
-  const amountStr = Number(
-    params.tokenAmount.toFixed(Math.min(6, params.payTokenDecimals))
-  ).toString();
+  if (
+    params.safetyBlocked ||
+    !params.recipientAddress.trim() ||
+    !Number.isFinite(params.tokenAmount) ||
+    params.tokenAmount <= 0
+  ) {
+    return "";
+  }
+  const scale = Math.min(9, Math.max(0, Math.trunc(params.payTokenDecimals)));
+  const minAtomicUi = 1 / 10 ** Math.max(0, Math.trunc(params.payTokenDecimals));
+  if (params.tokenAmount < minAtomicUi) return "";
+
+  const fixed = params.tokenAmount.toFixed(scale);
+  if (/[eE]/.test(fixed)) return "";
+  const amountStr = fixed.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
+  if (!amountStr || amountStr === "0" || !/^\d+(\.\d+)?$/.test(amountStr)) {
+    return "";
+  }
+
   const cleanNote = params.memoNote?.trim() || "";
   const label = encodeURIComponent("ClearGecko Pay");
   const message = encodeURIComponent(

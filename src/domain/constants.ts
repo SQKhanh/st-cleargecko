@@ -3,14 +3,21 @@ import type { FiatCurrency } from "./types";
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+export const USDS_MINT = "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA";
+export const EURC_MINT = "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr";
 export const PYUSD_MINT = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
 export const BONK_MINT = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 export const JUP_MINT = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
 export const WIF_MINT = "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm";
+export const JITOSOL_MINT = "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn";
+export const MSOL_MINT = "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So";
+export const JLP_MINT = "27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4";
 export const NVDAX_MINT = "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh";
 export const TSLAX_MINT = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
 export const SPYX_MINT = "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W";
 export const LIBRA_MINT = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
+export const BERN_MINT = "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo";
+export const CBBTC_MINT = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij";
 export const WORMHOLE_ETH_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
 export const WORMHOLE_BTC_MINT = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
 export const SPOOF_ETH_DEMO_WALLET = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
@@ -22,25 +29,35 @@ export const SIMD437_ATA_RENT_LAMPORTS = 1_488_440;
 export interface RegulatedAssetMetadata {
   symbol: string;
   issuer: string;
-  kind: "stablecoin" | "tokenized_stock";
+  kind: "stablecoin" | "tokenized_stock" | "bluechip_wrapped" | "liquid_staking";
 }
 
 /**
- * Cryptographic mint-address allowlist for institutional exemption (INV-03).
+ * Cryptographic mint-address allowlist for institutional & canonical bridge/pool exemption (INV-03, INV-21).
  * Never grant Freeze/Mint/Permanent-Delegate immunity from unverified category labels alone.
  */
 export const REGULATED_ASSETS_BY_MINT: Record<string, RegulatedAssetMetadata> = {
   [USDC_MINT]: { symbol: "USDC", issuer: "Circle", kind: "stablecoin" },
   [USDT_MINT]: { symbol: "USDT", issuer: "Tether", kind: "stablecoin" },
+  [USDS_MINT]: { symbol: "USDS", issuer: "Sky (MakerDAO)", kind: "stablecoin" },
+  [EURC_MINT]: { symbol: "EURC", issuer: "Circle", kind: "stablecoin" },
   [PYUSD_MINT]: { symbol: "PYUSD", issuer: "Paxos / PayPal", kind: "stablecoin" },
   [NVDAX_MINT]: { symbol: "NVDAx", issuer: "Backed xStocks", kind: "tokenized_stock" },
   [TSLAX_MINT]: { symbol: "TSLAx", issuer: "Backed xStocks", kind: "tokenized_stock" },
   [SPYX_MINT]: { symbol: "SPYx", issuer: "Backed xStocks", kind: "tokenized_stock" },
+  [CBBTC_MINT]: { symbol: "cbBTC", issuer: "Coinbase Custody", kind: "bluechip_wrapped" },
+  [WORMHOLE_ETH_MINT]: { symbol: "wETH", issuer: "Wormhole Portal Bridge", kind: "bluechip_wrapped" },
+  [WORMHOLE_BTC_MINT]: { symbol: "wBTC", issuer: "Wormhole Portal Bridge", kind: "bluechip_wrapped" },
+  [JITOSOL_MINT]: { symbol: "JitoSOL", issuer: "Jito Stake Pool", kind: "liquid_staking" },
+  [MSOL_MINT]: { symbol: "mSOL", issuer: "Marinade Stake Pool", kind: "liquid_staking" },
+  [JLP_MINT]: { symbol: "JLP", issuer: "Jupiter Perps Pool", kind: "liquid_staking" },
 };
 
 export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
   [USDC_MINT]: { symbol: "USDC", issuer: "Circle" },
   [USDT_MINT]: { symbol: "USDT", issuer: "Tether" },
+  [USDS_MINT]: { symbol: "USDS", issuer: "Sky (MakerDAO)" },
+  [EURC_MINT]: { symbol: "EURC", issuer: "Circle" },
   [PYUSD_MINT]: { symbol: "PYUSD", issuer: "Paxos / PayPal" },
 };
 
@@ -53,14 +70,23 @@ export const CANONICAL_PROTECTED_SYMBOLS: Record<string, string> = {
   WSOL: SOL_MINT,
   USDC: USDC_MINT,
   USDT: USDT_MINT,
+  USDS: USDS_MINT,
+  EURC: EURC_MINT,
   PYUSD: PYUSD_MINT,
   JUP: JUP_MINT,
+  JLP: JLP_MINT,
   BONK: BONK_MINT,
   WIF: WIF_MINT,
+  JITOSOL: JITOSOL_MINT,
+  MSOL: MSOL_MINT,
   ETH: WORMHOLE_ETH_MINT,
   WETH: WORMHOLE_ETH_MINT,
   BTC: WORMHOLE_BTC_MINT,
   WBTC: WORMHOLE_BTC_MINT,
+  CBBTC: CBBTC_MINT,
+  NVDAX: NVDAX_MINT,
+  TSLAX: TSLAX_MINT,
+  SPYX: SPYX_MINT,
 };
 
 export const SPL_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";

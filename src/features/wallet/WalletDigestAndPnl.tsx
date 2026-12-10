@@ -32,7 +32,7 @@ export function WalletDigestAndPnl({
     const summaryLines = [
       `ClearGecko Weekly Wallet Digest (${report.walletAddress.slice(0, 6)}...${report.walletAddress.slice(-4)})`,
       ...localizedDigestLines,
-      `Hygiene Score: ${report.hygieneScore}/100 | Safe Allocation: ${allocation.safePct.toFixed(1)}%`,
+      `Hygiene Score: ${report.hygieneScore !== null ? `${report.hygieneScore}/100` : "N/A (Empty Wallet)"} | Safe Allocation: ${allocation.safePct.toFixed(1)}%`,
       ...report.holdings
         .slice(0, 5)
         .map((h) => `- ${h.symbol}: ${formatFiatValue(h.valueUsd, currency, report.fiatRates)} [${h.riskTag}]`),
@@ -49,7 +49,9 @@ export function WalletDigestAndPnl({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {report.hygieneScore >= 75 ? (
+              {report.hygieneScore === null ? (
+                <ShieldCheck className="h-4 w-4 text-slate-400" />
+              ) : report.hygieneScore >= 75 ? (
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />
               ) : (
                 <ShieldAlert className="h-4 w-4 text-amber-600" />
@@ -149,14 +151,16 @@ export function WalletDigestAndPnl({
             </span>
             <span
               className={`rounded-full px-2.5 py-0.5 font-bold tabular-nums ${
-                report.hygieneScore >= 75
-                  ? "bg-emerald-50 text-emerald-700"
-                  : report.hygieneScore >= 45
-                    ? "bg-amber-50 text-amber-700"
-                    : "bg-rose-50 text-rose-700"
+                report.hygieneScore === null
+                  ? "bg-slate-100 text-slate-600"
+                  : report.hygieneScore >= 75
+                    ? "bg-emerald-50 text-emerald-700"
+                    : report.hygieneScore >= 45
+                      ? "bg-amber-50 text-amber-700"
+                      : "bg-rose-50 text-rose-700"
               }`}
             >
-              {report.hygieneScore}/100
+              {report.hygieneScore !== null ? `${report.hygieneScore}/100` : "Empty Wallet"}
             </span>
           </div>
         </div>

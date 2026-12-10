@@ -14,6 +14,7 @@ export interface ShieldScoreOutput {
   score: number;
   rawScore: number;
   hardCapApplied: HardCapApplied | null;
+  hardCaps: HardCapApplied[];
   verdict: RiskVerdict;
   verdictLabel: string;
   verdictColor: "emerald" | "amber" | "rose";
@@ -35,7 +36,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
 
   const creatorEval = scoreCreatorControl(input);
   const liqPillar = scoreLiquidityDepth(input);
-  const whalePillar = scoreWhaleConcentration(input);
+  const whalePillar = scoreWhaleConcentration(input, creatorEval.isRegulatedEntity);
   const tradePillar = scoreTradePressure(input, creatorEval.isRegulatedEntity);
   const slipEval = scoreSwapSlippage(input, creatorEval.isRegulatedEntity);
   const idPillar = scoreIdentityTrust(input);
@@ -54,6 +55,19 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     Math.min(100, Math.round(pillars.reduce((acc, p) => acc + p.score, 0)))
   );
 
+  const rtLoss = input.roundTrip250?.roundTripLossPct ?? null;
+  const isVerifiedDeepBlueChip =
+    Boolean(input.coingeckoCoinId) &&
+    input.gtVerified &&
+    !spoofWarning &&
+    input.totalReserveUsd >= 250_000 &&
+    input.volume24hUsd >= 500_000 &&
+    input.roundTrip250?.sellable === true &&
+    rtLoss !== null &&
+    rtLoss < 1.0 &&
+    !creatorEval.freezeActive &&
+    !creatorEval.hasDefaultFrozen;
+
   const extremeConcentration =
     !creatorEval.isRegulatedEntity &&
     ((input.top10Pct !== null && input.top10Pct > 90) ||
@@ -68,7 +82,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     null
   );
 
-  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04, INV-11, INV-14, INV-15)
+  // Hard Non-Compensable Safety Caps (INV-02, INV-03, INV-04, INV-11, INV-14, INV-15, INV-21)
   const triggeredCaps: { maxScore: number; code: string; reason: string }[] = [];
   if (spoofWarning) {
     triggeredCaps.push({ maxScore: 20, code: "LOOKALIKE_SPOOF", reason: "Ticker mimics a protected token" });
@@ -88,7 +102,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
   if (unexitableOrNoRoute) {
     triggeredCaps.push({ maxScore: 28, code: "NO_EXIT_ROUTE", reason: "No clean $250 exit route or >25% round-trip slippage collapse" });
   }
-  if (extremeConcentration || creatorEval.hasDefaultFrozen || creatorEval.freezeActive) {
+  if (creatorEval.freezeActive || creatorEval.hasDefaultFrozen || (extremeConcentration && !isVerifiedDeepBlueChip)) {
     triggeredCaps.push({
       maxScore: 30,
       code: creatorEval.freezeActive ? "FREEZE_AUTHORITY" : "INSIDER_OR_FROZEN",
@@ -97,6 +111,12 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
         : creatorEval.hasDefaultFrozen
           ? "Token-2022 DefaultAccountState freezes accounts"
           : "Extreme insider holder concentration (>90% Top 10 or >60% Top 1)",
+    });
+  } else if (extremeConcentration && isVerifiedDeepBlueChip) {
+    triggeredCaps.push({
+      maxScore: 68,
+      code: "CUSTODY_CONCENTRATION",
+      reason: "Concentrated top holders (>90% Top 10 / >60% Top 1) on verified blue-chip — verify bridge/CEX/LP custody",
     });
   }
   if (!creatorEval.isRegulatedEntity && (input.hasPermanentDelegate || creatorEval.hasTransferHook)) {
@@ -111,6 +131,19 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
       maxScore: 35,
       code: "LOW_LIQUIDITY_LT_5K",
       reason: "Effective Liquidity < $5,000 safety floor",
+    });
+  }
+  if (!creatorEval.isRegulatedEntity && rtLoss !== null && rtLoss >= 10) {
+    triggeredCaps.push({
+      maxScore: 38,
+      code: "HIGH_ROUND_TRIP_LOSS_10PCT",
+      reason: `High $250 round-trip exit loss (${rtLoss.toFixed(1)}% >= 10% HIGH RUG RISK)`,
+    });
+  } else if (!creatorEval.isRegulatedEntity && rtLoss !== null && rtLoss >= 5) {
+    triggeredCaps.push({
+      maxScore: 48,
+      code: "MODERATE_ROUND_TRIP_LOSS_5PCT",
+      reason: `Elevated $250 round-trip exit loss (${rtLoss.toFixed(1)}% >= 5%)`,
     });
   }
   if (!creatorEval.isRegulatedEntity && creatorEval.transferFeeBps >= 500) {
@@ -161,15 +194,16 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     ? Math.max(0, Math.min(100, Math.min(rawScore, bindingCap.maxScore)))
     : rawScore;
 
-  const hardCapApplied: HardCapApplied | null =
-    bindingCap && totalScore < rawScore
-      ? {
-          code: bindingCap.code,
-          rawScore,
-          maxScore: bindingCap.maxScore,
-          reason: bindingCap.reason,
-        }
-      : null;
+  const hardCaps: HardCapApplied[] = triggeredCaps
+    .filter((cap) => cap.maxScore < rawScore)
+    .map((cap) => ({
+      code: cap.code,
+      rawScore,
+      maxScore: cap.maxScore,
+      reason: cap.reason,
+    }));
+
+  const hardCapApplied: HardCapApplied | null = hardCaps[0] ?? null;
 
   let verdict: RiskVerdict = "PROCEED_WITH_CAUTION";
   let verdictLabel = "PROCEED WITH CAUTION";
@@ -189,9 +223,13 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     ? "Spoof Impersonation Alert"
     : creatorEval.regulatedAsset?.kind === "stablecoin"
       ? `Regulated Stablecoin · ${creatorEval.regulatedAsset.issuer}`
-      : creatorEval.hasRwaCategory
-        ? "Tokenized Stock · RWA"
-        : null;
+      : creatorEval.regulatedAsset?.kind === "bluechip_wrapped"
+        ? `Canonical Blue-Chip · ${creatorEval.regulatedAsset.issuer}`
+        : creatorEval.regulatedAsset?.kind === "liquid_staking"
+          ? `Protocol Pool / LST · ${creatorEval.regulatedAsset.issuer}`
+          : creatorEval.hasRwaCategory
+            ? "Tokenized Stock · RWA"
+            : null;
 
   const criticalWarnings: string[] = [];
   if (spoofWarning) criticalWarnings.push(spoofWarning);
@@ -218,6 +256,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     score: totalScore,
     rawScore,
     hardCapApplied,
+    hardCaps,
     verdict,
     verdictLabel,
     verdictColor,

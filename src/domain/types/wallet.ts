@@ -1,4 +1,11 @@
-import type { FiatCurrency, ProvenanceItem, RiskVerdict } from "./token";
+import type { FiatCurrency, ProvenanceItem, WalletVerdict } from "./token";
+
+export interface WalletCoverageSummary {
+  inspectedCount: number;
+  totalCount: number;
+  inspectedValuePct: number;
+  uninspectedCount: number;
+}
 
 export interface WalletHoldingRisk {
   mint: string;
@@ -70,8 +77,10 @@ export interface WalletSafetyReport {
   liquidityHaircutPct: number;
   feedDeltaUsd: number;
   pnl: WalletPnlSummary | null;
-  hygieneScore: number;
-  hygieneVerdict: RiskVerdict;
+  hygieneScore: number | null;
+  hygieneVerdict: WalletVerdict;
+  degradedSources?: string[];
+  walletCoverage?: WalletCoverageSummary;
   plainEnglishDigest: string[];
   holdingsCount: number;
   flaggedCount: number;

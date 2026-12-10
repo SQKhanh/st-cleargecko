@@ -1,5 +1,6 @@
 import { getRegulatedAssetByMint, type RegulatedAssetMetadata } from "../constants";
 import type { PillarStatus, PoolSummary, ShieldPillar, SlippageTier } from "../types";
+import { buildAllExtensionsLabel } from "./extensions";
 
 export interface ShieldScoringInput {
   mint: string;
@@ -12,6 +13,7 @@ export interface ShieldScoringInput {
   mintAuthority: string | null;
   freezeAuthority: string | null;
   rpcVerified: boolean;
+  extensions?: string[];
   hasTransferFee: boolean;
   transferFeeBps?: number | null;
   hasPermanentDelegate: boolean;
@@ -176,7 +178,11 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
       ? `Regulated stablecoin (${regulatedAsset.issuer}): mint/freeze permissions are governed by verified institutional compliance.`
       : regulatedAsset?.kind === "tokenized_stock"
         ? `Verified Tokenized Asset (${regulatedAsset.issuer}): issuer maintains regulated Token-2022 compliance permissions.`
-        : isPaused
+        : regulatedAsset?.kind === "bluechip_wrapped"
+          ? `Canonical Wrapped Asset (${regulatedAsset.issuer}): mint/custody authority is governed by an institutional bridge or custodian.`
+          : regulatedAsset?.kind === "liquid_staking"
+            ? `Canonical Pool / LST (${regulatedAsset.issuer}): supply permissions are governed by audited on-chain staking vaults.`
+            : isPaused
           ? "Token-2022 Pausable extension is currently PAUSED — all wallet transfers are frozen."
           : nonTransferable
             ? "Token-2022 Non-Transferable restriction blocks holders from swapping or sending."
@@ -200,25 +206,23 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
                               ? `Token-2022 transfer fee (${(feeBps / 100).toFixed(2)}%) applies on moves.`
                               : "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked.";
 
-  const extLabel = isPaused
-    ? "Globally Paused"
-    : input.hasPermanentDelegate
-      ? "Permanent Delegate"
-      : hookActive
-        ? hasMutableHookAuthority
-          ? "Mutable Transfer Hook"
-          : "Transfer Hook"
-        : defaultFrozen
-          ? "Default Frozen"
-          : nonTransferable
-            ? "Non-Transferable"
-            : hasPauseAuthority
-              ? "Pause Authority"
-              : hasUiScalingRisk
-                ? "Scaled / Interest UI"
-                : feeBps > 0
-                  ? `Transfer Fee (${(feeBps / 100).toFixed(1)}%)`
-                  : "Clean";
+  const rawScaledRisk =
+    (typeof input.scaledUiMultiplier === "number" && input.scaledUiMultiplier !== 1) ||
+    Boolean(input.isInterestBearing);
+  const { label: extLabel, count: extCount } = buildAllExtensionsLabel({
+    rawExtensions: input.extensions,
+    isPaused: Boolean(input.isPaused),
+    hasPauseAuthority: Boolean(input.hasPauseAuthority),
+    hasPermanentDelegate: Boolean(input.hasPermanentDelegate),
+    hasTransferHook: Boolean(input.hasTransferHook),
+    hasMutableHookAuthority: Boolean(input.hasTransferHook && input.transferHookAuthority),
+    hasDefaultFrozen: Boolean(input.hasDefaultFrozen),
+    isNonTransferable: Boolean(input.isNonTransferable),
+    hasUiScalingRisk: rawScaledRisk,
+    hasTransferFee: Boolean(input.hasTransferFee),
+    transferFeeBps: feeBps,
+    hasMintCloseAuthority: Boolean(input.hasMintCloseAuthority),
+  });
 
   const authLabels = resolveAuthorityDisplay({
     mintAuthorityPresent: rawMintActive,
@@ -226,6 +230,12 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
     isPaused,
     regulatedAsset,
   });
+
+  const extHighlight: PillarStatus = severeExtension
+    ? "fail"
+    : warnExtension || (isRegulatedEntity && extCount > 0)
+      ? "warn"
+      : "pass";
 
   return {
     regulatedAsset,
@@ -252,7 +262,7 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
       metrics: [
         { label: "Can print more tokens?", value: authLabels.mintLabel, highlight: authLabels.mintHighlight },
         { label: "Can freeze buyer wallets?", value: authLabels.freezeLabel, highlight: authLabels.freezeHighlight },
-        { label: "Extensions & Fees", value: extLabel, highlight: severeExtension ? "fail" : warnExtension ? "warn" : "pass" },
+        { label: "Extensions & Fees", value: extLabel, highlight: extHighlight },
       ],
     },
   };
