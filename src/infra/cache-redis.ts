@@ -1,16 +1,33 @@
 import type { CacheEntry, CacheStore } from "./cache-types";
 
+const REDIS_TIMEOUT_MS = 500;
+const REDIS_CIRCUIT_OPEN_MS = 15_000;
+const PIPELINE_DEL_BATCH_SIZE = 250;
+
 export class UpstashRedisCacheStore implements CacheStore {
   readonly backendName = "upstash-redis" as const;
   private trackedKeys = new Set<string>();
+  private circuitOpenUntil = 0;
 
   constructor(
     private readonly restUrl: string,
     private readonly restToken: string,
     private readonly localFallback: CacheStore,
     private readonly staleWindowMs = 900_000,
-    private readonly maxTrackedKeys = 1_500
+    private readonly maxTrackedKeys = 50_000
   ) {}
+
+  private isCircuitOpen(): boolean {
+    return Date.now() < this.circuitOpenUntil;
+  }
+
+  private tripCircuit(): void {
+    this.circuitOpenUntil = Date.now() + REDIS_CIRCUIT_OPEN_MS;
+  }
+
+  private baseUrl(): string {
+    return this.restUrl.replace(/\/+$/, "");
+  }
 
   getFresh<T>(key: string, now: number): CacheEntry<T> | null {
     return this.localFallback.getFresh(key, now);
@@ -22,16 +39,20 @@ export class UpstashRedisCacheStore implements CacheStore {
 
   set<T>(key: string, entry: CacheEntry<T>): void {
     this.localFallback.set(key, entry);
-    if (this.trackedKeys.size >= this.maxTrackedKeys) {
-      this.trackedKeys.clear();
+    this.trackedKeys.delete(key);
+    while (this.trackedKeys.size >= this.maxTrackedKeys) {
+      const oldest = this.trackedKeys.values().next().value;
+      if (oldest === undefined) break;
+      this.trackedKeys.delete(oldest);
     }
     this.trackedKeys.add(key);
+
+    if (this.isCircuitOpen()) return;
 
     const ttlSec = Math.max(5, Math.ceil((entry.expiresAt - entry.fetchedAt) / 1000));
     const staleTtlSec = Math.max(60, Math.ceil(this.staleWindowMs / 1000));
     const serialized = JSON.stringify(entry);
-    const pipelineUrl = `${this.restUrl.replace(/\/+$/, "")}/pipeline`;
-    void fetch(pipelineUrl, {
+    void fetch(`${this.baseUrl()}/pipeline`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${this.restToken}`,
@@ -41,21 +62,29 @@ export class UpstashRedisCacheStore implements CacheStore {
         ["SETEX", key, String(ttlSec), serialized],
         ["SETEX", `stale:${key}`, String(staleTtlSec), serialized],
       ]),
-      signal: AbortSignal.timeout(1500),
-    }).catch(() => {
-      // Async L2 write failure never breaks request path
-    });
+      signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+    })
+      .then((res) => {
+        if (!res.ok && res.status >= 500) this.tripCircuit();
+      })
+      .catch(() => {
+        this.tripCircuit();
+      });
   }
 
   async hydrateRemote<T>(key: string): Promise<CacheEntry<T> | null> {
+    if (this.isCircuitOpen()) return null;
     try {
-      const url = `${this.restUrl.replace(/\/+$/, "")}/get/${encodeURIComponent(key)}`;
+      const url = `${this.baseUrl()}/get/${encodeURIComponent(key)}`;
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${this.restToken}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (res.status >= 500) this.tripCircuit();
+        return null;
+      }
       const body = (await res.json()) as { result?: string | null };
       if (!body.result) return null;
       const parsed = JSON.parse(body.result) as CacheEntry<T>;
@@ -65,20 +94,25 @@ export class UpstashRedisCacheStore implements CacheStore {
       }
       return null;
     } catch {
+      this.tripCircuit();
       return null;
     }
   }
 
   async hydrateStale<T>(key: string, maxStaleMs = this.staleWindowMs): Promise<CacheEntry<T> | null> {
+    if (this.isCircuitOpen()) return null;
     try {
       const staleKey = `stale:${key}`;
-      const url = `${this.restUrl.replace(/\/+$/, "")}/get/${encodeURIComponent(staleKey)}`;
+      const url = `${this.baseUrl()}/get/${encodeURIComponent(staleKey)}`;
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${this.restToken}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        if (res.status >= 500) this.tripCircuit();
+        return null;
+      }
       const body = (await res.json()) as { result?: string | null };
       if (!body.result) return null;
       const parsed = JSON.parse(body.result) as CacheEntry<T>;
@@ -87,6 +121,7 @@ export class UpstashRedisCacheStore implements CacheStore {
       }
       return null;
     } catch {
+      this.tripCircuit();
       return null;
     }
   }
@@ -95,22 +130,34 @@ export class UpstashRedisCacheStore implements CacheStore {
     this.localFallback.deleteByPrefix(prefix);
     const matches = Array.from(this.trackedKeys).filter((k) => !prefix || k.startsWith(prefix));
     if (matches.length === 0) return;
+
     const cmds: string[][] = [];
     for (const k of matches) {
       this.trackedKeys.delete(k);
       cmds.push(["DEL", k]);
       cmds.push(["DEL", `stale:${k}`]);
     }
-    const pipelineUrl = `${this.restUrl.replace(/\/+$/, "")}/pipeline`;
-    void fetch(pipelineUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.restToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(cmds),
-      signal: AbortSignal.timeout(1500),
-    }).catch(() => {});
+
+    if (this.isCircuitOpen()) return;
+    const pipelineUrl = `${this.baseUrl()}/pipeline`;
+    for (let i = 0; i < cmds.length; i += PIPELINE_DEL_BATCH_SIZE) {
+      const chunk = cmds.slice(i, i + PIPELINE_DEL_BATCH_SIZE);
+      void fetch(pipelineUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.restToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(chunk),
+        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+      })
+        .then((res) => {
+          if (!res.ok && res.status >= 500) this.tripCircuit();
+        })
+        .catch(() => {
+          this.tripCircuit();
+        });
+    }
   }
 
   size(): number {

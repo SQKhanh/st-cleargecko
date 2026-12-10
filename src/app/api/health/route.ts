@@ -37,7 +37,7 @@ export async function GET(req: Request) {
 
   const basePayload = {
     service: "ClearGecko",
-    version: "10.3.0",
+    version: "11.0.0",
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 12),
     coingeckoConfigured: Boolean(process.env.COINGECKO_API_KEY?.trim()),
     coingeckoTier: (process.env.COINGECKO_API_TIER || "pro").toLowerCase(),

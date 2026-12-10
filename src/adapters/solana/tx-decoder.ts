@@ -20,8 +20,10 @@ const KNOWN_PROGRAMS: Record<string, string> = {
 const DANGEROUS_TOKEN_OPCODES: Record<number, string> = {
   4: "SPL Approve",
   6: "SPL SetAuthority",
+  7: "SPL MintTo",
   8: "SPL Burn",
   13: "SPL ApproveChecked",
+  14: "SPL MintToChecked",
   15: "SPL BurnChecked",
 };
 
@@ -39,6 +41,8 @@ function inspectSystemInstruction(dataBytes: Uint8Array, acc: DecodeAccumulator)
   const opcode = Buffer.from(dataBytes).readUInt32LE(0);
   if (opcode === 1) {
     acc.dangerousOps.add("System Assign");
+  } else if (opcode === 7) {
+    acc.dangerousOps.add("System AuthorizeNonceAccount");
   } else if (opcode === 10) {
     acc.dangerousOps.add("System AssignWithSeed");
   } else if (opcode === 2 && dataBytes.length >= 12) {

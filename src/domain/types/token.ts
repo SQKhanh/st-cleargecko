@@ -1,4 +1,4 @@
-export type FiatCurrency = "usd" | "vnd" | "eur" | "gbp" | "cad" | "aud" | "php";
+export type FiatCurrency = "usd" | "vnd" | "eur" | "gbp" | "cad" | "aud" | "php" | "jpy" | "sgd";
 
 export type RiskVerdict = "SAFE_TO_SWAP" | "PROCEED_WITH_CAUTION" | "HIGH_RUG_RISK";
 

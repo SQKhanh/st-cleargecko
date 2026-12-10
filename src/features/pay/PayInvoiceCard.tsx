@@ -8,7 +8,7 @@ import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 
 function formatPayTokenDisplay(amount: number, symbol: string): string {
-  if (!Number.isFinite(amount)) return "0";
+  if (!Number.isFinite(amount) || amount <= 0) return "0";
   const upper = symbol.toUpperCase();
   if ((upper === "USDC" || upper === "USDT") && amount >= 0.01) {
     return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,7 +16,7 @@ function formatPayTokenDisplay(amount: number, symbol: string): string {
   if (amount >= 1000) return amount.toLocaleString("en-US", { maximumFractionDigits: 0 });
   if (amount >= 1) return amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
   if (amount >= 0.01) return amount.toLocaleString("en-US", { maximumFractionDigits: 4 });
-  return amount.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  return amount.toLocaleString("en-US", { maximumFractionDigits: 8 });
 }
 
 interface PayInvoiceCardProps {
@@ -41,17 +41,17 @@ export function PayInvoiceCard({
   return (
     <div
       data-tour="pay-invoice"
-      className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 lg:col-span-5"
+      className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 lg:col-span-5"
     >
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="whitespace-nowrap text-[13px] font-semibold text-slate-900 sm:text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[13px] font-semibold text-slate-900 sm:text-sm">
           Live Solana Pay Invoice
         </h3>
         <a
           href="https://www.coingecko.com/en/api"
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:bg-slate-200 sm:px-2.5 sm:text-[11px]"
+          className="max-w-full shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:bg-slate-200 sm:px-2.5 sm:text-[11px]"
         >
           CoinGecko FX + Jupiter
         </a>
@@ -147,24 +147,31 @@ export function PayInvoiceCard({
           <div className="mt-5 flex flex-col items-center">
             <div
               data-qr-quiet-zone="true"
-              className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"
+              className="max-w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-xs sm:p-3.5"
             >
-              <img src={quote.qrDataUrl} alt="Solana Pay QR Code" className="h-56 w-56 rounded-lg" />
+              <img
+                src={quote.qrDataUrl}
+                alt="Solana Pay QR Code"
+                className="aspect-square h-auto w-full max-w-[224px] rounded-lg"
+              />
             </div>
 
-            <div className="mt-4 w-full rounded-2xl bg-slate-50 p-4 text-center">
+            <div className="mt-4 w-full rounded-2xl bg-slate-50 p-3.5 text-center sm:p-4">
               {quote.memoNote && (
-                <div className="mb-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
+                <div className="mb-1 inline-block max-w-full truncate rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
                   {quote.memoNote}
                 </div>
               )}
               <div className="text-xs text-slate-500">Customer Pays Exactly</div>
-              <div className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="mt-1 break-all text-xl font-bold text-slate-900 tabular-nums sm:text-2xl">
                 {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)} {quote.payTokenSymbol}
               </div>
               <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                {quote.fiatAmount.toLocaleString("en-US")} {quote.fiatCurrency.toUpperCase()} ≈ $
-                {quote.usdEquivalent.toFixed(2)} USD (1 {quote.payTokenSymbol} ={" "}
+                {quote.fiatAmount.toLocaleString("en-US")} {quote.fiatCurrency.toUpperCase()} ≈{" "}
+                {quote.usdEquivalent > 0 && quote.usdEquivalent < 0.01
+                  ? "< $0.01"
+                  : `$${quote.usdEquivalent.toFixed(2)}`}{" "}
+                USD (1 {quote.payTokenSymbol} ={" "}
                 {formatFiatValue(quote.payTokenPriceUsd, currency, quote.fiatRates)})
               </div>
             </div>

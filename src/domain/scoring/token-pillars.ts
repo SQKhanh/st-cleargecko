@@ -1,4 +1,5 @@
 export {
+  isVerifiedProtocolMintSafe,
   resolveAuthorityDisplay,
   scoreCreatorControl,
   type AuthorityDisplayLabels,

@@ -1,131 +1,30 @@
-import { getRegulatedAssetByMint, type RegulatedAssetMetadata } from "../constants";
-import type { PillarStatus, PoolSummary, ShieldPillar, SlippageTier } from "../types";
+import { getRegulatedAssetByMint } from "../constants";
+import type { PillarStatus } from "../types";
+import {
+  isVerifiedProtocolMintSafe,
+  resolveAuthorityDisplay,
+  type AuthorityDisplayLabels,
+  type CreatorEvalContext,
+  type ShieldScoringInput,
+} from "./creator-authority";
 import { buildAllExtensionsLabel } from "./extensions";
 
-export interface ShieldScoringInput {
-  mint: string;
-  name?: string;
-  symbol: string;
-  priceUsd: number;
-  fdvUsd: number | null;
-  totalReserveUsd: number;
-  volume24hUsd: number;
-  mintAuthority: string | null;
-  freezeAuthority: string | null;
-  rpcVerified: boolean;
-  extensions?: string[];
-  hasTransferFee: boolean;
-  transferFeeBps?: number | null;
-  hasPermanentDelegate: boolean;
-  hasTransferHook?: boolean;
-  transferHookAuthority?: string | null;
-  hasDefaultFrozen?: boolean;
-  hasMintCloseAuthority?: boolean;
-  isNonTransferable?: boolean;
-  isPaused?: boolean;
-  hasPauseAuthority?: boolean;
-  scaledUiMultiplier?: number | null;
-  isInterestBearing?: boolean;
-  cgMintAuthorityFlag: string | null;
-  cgFreezeAuthorityFlag: string | null;
-  isHoneypot: string | null;
-  isNsfw: boolean;
-  coingeckoCoinId: string | null;
-  categories?: string[];
-  websites: string[];
-  twitterHandle: string | null;
-  telegramHandle: string | null;
-  discordUrl: string | null;
-  gtScore: number | null;
-  gtVerified: boolean;
-  holdersCount: number | null;
-  top1Pct: number | null;
-  top10Pct: number | null;
-  devHoldingPct: number | null;
-  pools: PoolSummary[];
-  trades: {
-    sampleCount: number;
-    buys: number;
-    sells: number;
-    buyRatioPct: number;
-    buyVolumeUsd: number;
-    sellVolumeUsd: number;
-    largestSellUsd: number;
-  };
-  slippageTiers: SlippageTier[];
-  roundTrip250?: {
-    sellable: boolean;
-    roundTripLossPct: number | null;
-    sellBackUsd: number | null;
-  } | null;
-}
+export {
+  isVerifiedProtocolMintSafe,
+  resolveAuthorityDisplay,
+  type AuthorityDisplayLabels,
+  type CreatorEvalContext,
+  type ShieldScoringInput,
+};
 
-export interface CreatorEvalContext {
-  regulatedAsset: RegulatedAssetMetadata | null;
-  isRegulatedEntity: boolean;
-  hasRwaCategory: boolean;
-  mintActive: boolean;
-  freezeActive: boolean;
-  transferFeeBps: number;
-  hasTransferHook: boolean;
-  hasMutableHookAuthority: boolean;
-  hasDefaultFrozen: boolean;
-  isNonTransferable: boolean;
-  isPaused: boolean;
-  hasPauseAuthority: boolean;
-  hasUiScalingRisk: boolean;
-  pillar: ShieldPillar;
-}
-
-export interface AuthorityDisplayLabels {
-  mintLabel: string;
-  freezeLabel: string;
-  mintHighlight: PillarStatus;
-  freezeHighlight: PillarStatus;
-  mintShort: string;
-  freezeShort: string;
-}
-
-/**
- * Canonical authority labeler shared by Web Shield UI and Solana Actions/Blinks (INV-13).
- * Regulated issuers (Circle USDC, Backed xStocks) show honest ACTIVE status without rug penalty.
- */
-export function resolveAuthorityDisplay(params: {
-  mintAuthorityPresent: boolean;
-  freezeAuthorityPresent: boolean;
-  isPaused?: boolean;
-  regulatedAsset: RegulatedAssetMetadata | null;
-}): AuthorityDisplayLabels {
-  const { mintAuthorityPresent, freezeAuthorityPresent, isPaused, regulatedAsset } = params;
-  if (regulatedAsset) {
-    return {
-      mintLabel: mintAuthorityPresent
-        ? `ACTIVE — Regulated Issuer (${regulatedAsset.issuer})`
-        : "No (Revoked)",
-      freezeLabel: freezeAuthorityPresent
-        ? `ACTIVE — Regulated Issuer (${regulatedAsset.issuer})`
-        : "No (Revoked)",
-      mintHighlight: mintAuthorityPresent ? "warn" : "pass",
-      freezeHighlight: freezeAuthorityPresent ? "warn" : "pass",
-      mintShort: mintAuthorityPresent ? `ACTIVE (${regulatedAsset.issuer})` : "Revoked",
-      freezeShort: freezeAuthorityPresent ? `ACTIVE (${regulatedAsset.issuer})` : "Revoked",
-    };
-  }
-  const freezeOrPaused = freezeAuthorityPresent || Boolean(isPaused);
-  return {
-    mintLabel: mintAuthorityPresent ? "Yes (Active)" : "No (Revoked)",
-    freezeLabel: freezeOrPaused ? "Yes (Active)" : "No (Revoked)",
-    mintHighlight: mintAuthorityPresent ? "fail" : "pass",
-    freezeHighlight: freezeOrPaused ? "fail" : "pass",
-    mintShort: mintAuthorityPresent ? "ACTIVE" : "Revoked",
-    freezeShort: freezeAuthorityPresent ? "ACTIVE" : "Revoked",
-  };
-}
-
-export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalContext {
-  // INV-03: Cryptographic mint allowlist ONLY — never grant authority immunity from metadata categories.
+export function scoreCreatorControl(
+  input: ShieldScoringInput,
+  spoofWarning: string | null = null
+): CreatorEvalContext {
+  // INV-03 / INV-26: Cryptographic allowlist + strict CoinGecko deep liquid pool heuristic (never metadata categories alone).
   const regulatedAsset = getRegulatedAssetByMint(input.mint);
   const isRegulatedEntity = Boolean(regulatedAsset);
+  const verifiedProtocolPool = !isRegulatedEntity && isVerifiedProtocolMintSafe(input, spoofWarning);
   const hasRwaCategory =
     regulatedAsset?.kind === "tokenized_stock" ||
     (Boolean(input.coingeckoCoinId) &&
@@ -139,7 +38,7 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
     ? input.freezeAuthority !== null
     : input.cgFreezeAuthorityFlag === "yes";
 
-  const mintActive = isRegulatedEntity ? false : rawMintActive;
+  const mintActive = isRegulatedEntity || verifiedProtocolPool ? false : rawMintActive;
   const freezeActive = isRegulatedEntity ? false : rawFreezeActive;
   const feeBps = input.hasTransferFee ? Math.max(0, input.transferFeeBps ?? 50) : 0;
   const hookActive = !isRegulatedEntity && Boolean(input.hasTransferHook);
@@ -180,9 +79,11 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
         ? `Verified Tokenized Asset (${regulatedAsset.issuer}): issuer maintains regulated Token-2022 compliance permissions.`
         : regulatedAsset?.kind === "bluechip_wrapped"
           ? `Canonical Wrapped Asset (${regulatedAsset.issuer}): mint/custody authority is governed by an institutional bridge or custodian.`
-          : regulatedAsset?.kind === "liquid_staking"
-            ? `Canonical Pool / LST (${regulatedAsset.issuer}): supply permissions are governed by audited on-chain staking vaults.`
-            : isPaused
+          : regulatedAsset?.kind === "liquid_staking" || regulatedAsset?.kind === "protocol_token"
+            ? `Canonical Pool / Protocol (${regulatedAsset.issuer}): supply permissions are governed by audited on-chain staking or protocol vaults.`
+            : verifiedProtocolPool && rawMintActive
+              ? "Active Mint Authority (Verified Protocol / Staking Pool): CoinGecko-verified deep pool with no freeze or dangerous extensions."
+              : isPaused
           ? "Token-2022 Pausable extension is currently PAUSED — all wallet transfers are frozen."
           : nonTransferable
             ? "Token-2022 Non-Transferable restriction blocks holders from swapping or sending."
@@ -229,6 +130,7 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
     freezeAuthorityPresent: rawFreezeActive,
     isPaused,
     regulatedAsset,
+    verifiedProtocolPool,
   });
 
   const extHighlight: PillarStatus = severeExtension
@@ -240,6 +142,7 @@ export function scoreCreatorControl(input: ShieldScoringInput): CreatorEvalConte
   return {
     regulatedAsset,
     isRegulatedEntity,
+    verifiedProtocolPool,
     hasRwaCategory,
     mintActive,
     freezeActive,

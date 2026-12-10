@@ -165,8 +165,14 @@ export async function buildPayQuote(params: {
     );
   }
 
+  const verifiedProtocolPoolMint = Boolean(
+    creatorPillar?.metrics
+      .find((m) => /print/i.test(m.label))
+      ?.value.includes("Verified Protocol / Staking Pool")
+  );
   const mintActive =
     !isExempt &&
+    !verifiedProtocolPoolMint &&
     (onchainSec.rpcVerified ? onchainSec.mintAuthority !== null : cgMintActive);
   const freezeActive =
     !isExempt &&

@@ -95,6 +95,8 @@ function makeReport(verdict: "SAFE_TO_SWAP" | "HIGH_RUG_RISK"): TokenShieldRepor
       cad: 1.43,
       aud: 1.52,
       php: 64,
+      jpy: 154,
+      sgd: 1.34,
     },
     fetchedAt: new Date().toISOString(),
     cacheHit: false,

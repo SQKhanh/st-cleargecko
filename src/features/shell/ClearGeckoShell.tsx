@@ -5,18 +5,19 @@ import { Loader2, X } from "lucide-react";
 import { ExplainTipProvider } from "@/components/ExplainTip";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
-import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
+import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayView } from "@/features/pay/PayView";
 import { DeepMarketExplorer } from "@/features/shield/DeepMarketExplorer";
 import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
 import { ShieldView } from "@/features/shield/ShieldView";
 import { WalletView } from "@/features/wallet/WalletView";
+import { useClearGeckoPreferences } from "@/hooks/useClearGeckoPreferences";
 import { useWalletSession } from "@/hooks/useWalletSession";
 import { useWatchlistState } from "@/hooks/useWatchlistState";
 import { safeFetchJson } from "@/shared/fetch-json";
 import { AppFooter } from "./AppFooter";
-import { AppHeader, type AppMode } from "./AppHeader";
+import { AppHeader } from "./AppHeader";
 import { type PresetItem, TokenSearchBar } from "./TokenSearchBar";
 
 interface ClearGeckoShellProps {
@@ -49,9 +50,14 @@ export function ClearGeckoShell({
   initialOrigin = "",
   initialMint,
 }: ClearGeckoShellProps) {
-  const [mode, setMode] = useState<AppMode>("shield");
-  const [currency, setCurrency] = useState<FiatCurrency>("usd");
   const [report, setReport] = useState<TokenShieldReport | null>(initialReport);
+  const {
+    mode,
+    setMode,
+    handleModeChange,
+    currency,
+    handleCurrencyChange,
+  } = useClearGeckoPreferences(report);
   const [presets, setPresets] = useState<PresetItem[]>(
     initialPresets.length > 0 ? initialPresets : FALLBACK_PRESETS
   );
@@ -130,16 +136,23 @@ export function ClearGeckoShell({
     } finally {
       if (reqId === latestReqRef.current) setLoadingMint(false);
     }
-  }, []);
+  }, [setMode]);
 
   useEffect(() => {
     const onPopState = () => {
       const match = window.location.pathname.match(/^\/shield\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
-      if (match?.[1] && isValidSolanaAddress(match[1])) void loadTokenReport(match[1], false);
+      if (match?.[1] && isValidSolanaAddress(match[1])) {
+        void loadTokenReport(match[1], false);
+        return;
+      }
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "radar" || tabParam === "pay" || tabParam === "wallet") {
+        setMode(tabParam);
+      }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [loadTokenReport]);
+  }, [loadTokenReport, setMode]);
 
   useEffect(() => {
     if (!initialReport) void loadTokenReport(initialMint || BONK_MINT, false);
@@ -183,11 +196,11 @@ export function ClearGeckoShell({
       <div className="flex min-h-screen flex-col">
         <AppHeader
           mode={mode}
-          onModeChange={setMode}
+          onModeChange={handleModeChange}
           currency={currency}
-          onCurrencyChange={setCurrency}
+          onCurrencyChange={handleCurrencyChange}
           connectedWallet={connectedWallet}
-          onConnectWallet={() => void connectWallet().then((pk) => !pk && setMode("wallet"))}
+          onConnectWallet={() => void connectWallet().then((pk) => !pk && handleModeChange("wallet"))}
           onDisconnectWallet={() => void disconnectWallet()}
           onOpenGuide={() => setTourOpen(true)}
         />
@@ -234,7 +247,7 @@ export function ClearGeckoShell({
                     currency={currency}
                     onUseForPay={(m) => {
                       setPayTokenMint(m);
-                      setMode("pay");
+                      handleModeChange("pay");
                     }}
                     appOrigin={appOrigin}
                     connectedWallet={connectedWallet}
@@ -264,12 +277,12 @@ export function ClearGeckoShell({
               }}
               onStartCompare={(m) => {
                 setRadarCompareMint(m);
-                setMode("shield");
+                handleModeChange("shield");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               onInspectWallet={(addr) => {
                 setInspectedWallet(addr);
-                setMode("wallet");
+                handleModeChange("wallet");
               }}
             />
           )}
@@ -299,7 +312,7 @@ export function ClearGeckoShell({
         <OnboardingTour
           open={tourOpen}
           onClose={() => setTourOpen(false)}
-          onJumpMode={(m) => setMode(m)}
+          onJumpMode={handleModeChange}
         />
       </div>
     </ExplainTipProvider>

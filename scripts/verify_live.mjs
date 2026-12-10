@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v10.3.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v11.0.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "10.3.0");
+    assert.equal(j.version, "11.0.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -544,6 +544,35 @@ async function main() {
     assert.ok((r.headers.get("content-type") || "").includes("image/png"));
     const buf = await r.arrayBuffer();
     assert.ok(buf.byteLength > 10_000, "Dynamic BONK Shield OpenGraph PNG too small");
+  });
+
+  await check("v11.0 VERIFIED PROTOCOL / STAKING POOLS (INF/jupSOL/ORCA) + JPY/SGD + TINY cbBTC PAY", async () => {
+    for (const mint of [
+      "5oVNBeEEQvYi1cX3ir8Dx5n1P7pdxydbGF2X4TxVusJm",
+      "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v",
+      "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
+    ]) {
+      const r = await fetch(`${base}/api/shield/${mint}`);
+      assert.equal(r.status, 200);
+      const j = await r.json();
+      assert.ok(j.score >= 75, `Expected verified protocol pool ${j.symbol} >= 75, got ${j.score}`);
+      assert.equal(j.verdict, "SAFE_TO_SWAP");
+    }
+    const rec = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+    const payJpy = await fetch(
+      `${base}/api/pay/quote?currency=jpy&amount=20&token=cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij&recipient=${rec}`
+    );
+    assert.equal(payJpy.status, 200);
+    const pj = await payJpy.json();
+    assert.equal(pj.fiatCurrency, "jpy");
+    assert.ok(pj.payTokenAmount > 0 && pj.payTokenAmount < 0.001, `Expected tiny cbBTC amount, got ${pj.payTokenAmount}`);
+
+    const paySgd = await fetch(
+      `${base}/api/pay/quote?currency=sgd&amount=35&token=${usdc}&recipient=${rec}`
+    );
+    assert.equal(paySgd.status, 200);
+    const ps = await paySgd.json();
+    assert.equal(ps.fiatCurrency, "sgd");
   });
 
   await check("GET /manifest.webmanifest (PWA Manifest)", async () => {

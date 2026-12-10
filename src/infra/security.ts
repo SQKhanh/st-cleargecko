@@ -35,7 +35,7 @@ const DEFAULT_ALLOWED_HOSTS = new Set<string>([
 ]);
 
 const INTERNAL_LEAK_RE =
-  /https?:\/\/|CG-[A-Za-z0-9]|x-cg-|api_key|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|JSON\.parse/i;
+  /https?:\/\/|CG-[A-Za-z0-9]|x-cg-|api_key|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|Expected .* in JSON|Unterminated string|Unexpected end of JSON|is not valid JSON|JSON\.parse/i;
 
 /**
  * Strips URLs, API keys, runtime TypeErrors/SyntaxErrors, and internal Solana RPC error fragments (`INV-10`, `INV-19`).
@@ -53,7 +53,7 @@ export function sanitizePublicError(err: unknown, fallback: string): string {
     return raw;
   }
 
-  if (/TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|JSON\.parse/i.test(raw)) {
+  if (/TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|Expected .* in JSON|Unterminated string|Unexpected end of JSON|is not valid JSON|JSON\.parse/i.test(raw)) {
     return fallback;
   }
 

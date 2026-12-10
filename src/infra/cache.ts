@@ -88,7 +88,7 @@ export const defaultCacheStore: CacheStore = createDefaultCacheStore();
 export const searchCacheStore: CacheStore = new BoundedMemoryCacheStore(500, 500);
 const inflightRequests = new Map<
   string,
-  Promise<{ entry: CacheEntry<unknown>; staleUsed: boolean }>
+  Promise<{ entry: CacheEntry<unknown>; staleUsed: boolean; cacheHit: boolean }>
 >();
 
 export async function cachedFetch<T>(
@@ -115,21 +115,8 @@ export async function cachedFetch<T>(
     };
   }
 
-  if (store instanceof UpstashRedisCacheStore) {
-    const remote = await store.hydrateRemote<T>(key);
-    if (remote) {
-      return {
-        data: remote.value,
-        cacheHit: true,
-        staleServed: false,
-        ageSeconds: Math.max(0, Math.round((Date.now() - remote.fetchedAt) / 1000)),
-        latencyMs: remote.latencyMs,
-      };
-    }
-  }
-
   const inflight = inflightRequests.get(key) as
-    | Promise<{ entry: CacheEntry<T>; staleUsed: boolean }>
+    | Promise<{ entry: CacheEntry<T>; staleUsed: boolean; cacheHit: boolean }>
     | undefined;
   if (inflight) {
     const coalesced = await inflight;
@@ -142,9 +129,17 @@ export async function cachedFetch<T>(
     };
   }
 
-  const work = (async (): Promise<{ entry: CacheEntry<T>; staleUsed: boolean }> => {
+  // INV-27: Register singleflight BEFORE hydrateRemote so concurrent cold callers coalesce 1x Redis + 1x upstream.
+  const work = (async (): Promise<{ entry: CacheEntry<T>; staleUsed: boolean; cacheHit: boolean }> => {
     const t0 = Date.now();
     try {
+      if (store instanceof UpstashRedisCacheStore) {
+        const remote = await store.hydrateRemote<T>(key);
+        if (remote) {
+          return { entry: remote, staleUsed: false, cacheHit: true };
+        }
+      }
+
       const value = await fetcher();
       const finished = Date.now();
       const entry: CacheEntry<T> = {
@@ -154,16 +149,16 @@ export async function cachedFetch<T>(
         latencyMs: Math.max(1, finished - t0),
       };
       store.set(key, entry);
-      return { entry, staleUsed: false };
+      return { entry, staleUsed: false, cacheHit: false };
     } catch (err) {
       const stale = store.getStale<T>(key, Date.now(), STALE_WINDOW_MS);
       if (stale) {
-        return { entry: stale, staleUsed: true };
+        return { entry: stale, staleUsed: true, cacheHit: true };
       }
       if (store instanceof UpstashRedisCacheStore) {
         const remoteStale = await store.hydrateStale<T>(key, STALE_WINDOW_MS);
         if (remoteStale) {
-          return { entry: remoteStale, staleUsed: true };
+          return { entry: remoteStale, staleUsed: true, cacheHit: true };
         }
       }
       throw err;
@@ -176,7 +171,7 @@ export async function cachedFetch<T>(
   const res = await work;
   return {
     data: res.entry.value,
-    cacheHit: res.staleUsed,
+    cacheHit: res.cacheHit || res.staleUsed,
     staleServed: res.staleUsed,
     ageSeconds: Math.max(0, Math.round((Date.now() - res.entry.fetchedAt) / 1000)),
     latencyMs: res.entry.latencyMs,

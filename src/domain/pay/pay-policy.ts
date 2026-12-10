@@ -9,6 +9,8 @@ export const DEFAULT_PAY_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
   cad: "35",
   aud: "40",
   php: "1500",
+  jpy: "4000",
+  sgd: "35",
 };
 
 export const QUICK_PAY_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
@@ -19,6 +21,8 @@ export const QUICK_PAY_AMOUNTS_BY_CURRENCY: Record<FiatCurrency, string[]> = {
   cad: ["15", "35", "125"],
   aud: ["15", "40", "150"],
   php: ["500", "1500", "5000"],
+  jpy: ["1500", "4000", "15000"],
+  sgd: ["15", "35", "125"],
 };
 
 export function validatePayFiatAmount(fiatAmount: number): string | null {

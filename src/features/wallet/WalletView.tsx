@@ -78,9 +78,10 @@ export function WalletView({
   const allocation = useMemo(() => {
     if (!report || report.totalValueUsd <= 0 || report.hygieneVerdict === "EMPTY_WALLET") {
       return {
-        safePct: report?.hygieneVerdict === "EMPTY_WALLET" ? 0 : 100,
+        safePct: 0,
         cautionPct: 0,
         unverifiedPct: 0,
+        uninspectedPct: 0,
       };
     }
     const safeUsd = report.holdings
@@ -93,10 +94,21 @@ export function WalletView({
       .filter((h) => h.riskTag === "UNVERIFIED")
       .reduce((s, h) => s + h.valueUsd, 0);
 
+    const rawSafe = Math.max(0, (safeUsd / report.totalValueUsd) * 100);
+    const rawCaution = Math.max(0, (cautionUsd / report.totalValueUsd) * 100);
+    const rawRisk = Math.max(0, (unverifiedUsd / report.totalValueUsd) * 100);
+    const sum = rawSafe + rawCaution + rawRisk;
+    const scale = sum > 100 ? 100 / sum : 1;
+    const safePct = rawSafe * scale;
+    const cautionPct = rawCaution * scale;
+    const unverifiedPct = rawRisk * scale;
+    const uninspectedPct = Math.max(0, 100 - safePct - cautionPct - unverifiedPct);
+
     return {
-      safePct: (safeUsd / report.totalValueUsd) * 100,
-      cautionPct: (cautionUsd / report.totalValueUsd) * 100,
-      unverifiedPct: (unverifiedUsd / report.totalValueUsd) * 100,
+      safePct,
+      cautionPct,
+      unverifiedPct,
+      uninspectedPct,
     };
   }, [report]);
 

@@ -1,5 +1,6 @@
 import { CANONICAL_PROTECTED_SYMBOLS } from "../constants";
 import {
+  extractCompoundBoundarySegments,
   hasBidiOrZeroWidthChars,
   hasHomoglyphChars,
   normalizeTickerForSpoofCheck,
@@ -37,6 +38,16 @@ export function detectSpoofSymbol(params: {
     !params.coingeckoCoinId
   ) {
     return `Ticker Impersonation Risk: Uses "${normalizedSym}" symbol without matching the official canonical Solana mint (${canonicalMint.slice(0, 6)}...).`;
+  }
+
+  // INV-26: Compound canonical spoof traps (`USDT-SOL`, `cbBTC-SOL`, `USDC_V2`, `BONK-2`, `SOL.REAL`).
+  if (!params.coingeckoCoinId) {
+    for (const seg of extractCompoundBoundarySegments(params.symbol)) {
+      const segMint = CANONICAL_PROTECTED_SYMBOLS[seg];
+      if (segMint && segMint !== params.mint) {
+        return `Compound Spoof Alert: Unlisted ticker "${params.symbol}" borrows canonical symbol "${seg}" (${segMint.slice(0, 6)}...).`;
+      }
+    }
   }
   return null;
 }

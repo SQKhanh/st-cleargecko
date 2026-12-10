@@ -1,7 +1,7 @@
 # Operations, CoinGecko Quota Model & Scale Runbook (`05-OPERATIONS-RUNBOOK.md`)
 
-> **Document Status:** `ClearGecko v10.3 Production Hardening, Edge CDN (s-maxage=60) & Multi-RPC Resilience Runbook`  
-> **Upstream Dependencies:** CoinGecko Analyst API (`pro-api.coingecko.com/api/v3` w/ bounded retry), Solana Mainnet JSON-RPC (`SOLANA_RPC_URL` + multi-mirror fallback + bounded retry), Jupiter Quote & Swap v1 (`lite-api.jup.ag/swap/v1`).
+> **Document Status:** `ClearGecko v11.0 Production Hardening, <= 8s Multi-RPC Deadline, 500ms/15s Redis Breaker & 1x Singleflight Runbook`  
+> **Upstream Dependencies:** CoinGecko Analyst API (`pro-api.coingecko.com/api/v3` w/ bounded retry), Solana Mainnet JSON-RPC (`SOLANA_RPC_URL` + multi-mirror `2,800ms`-per-attempt / `8,000ms`-total deadline failover), Jupiter Quote & Swap v1 (`lite-api.jup.ag/swap/v1` w/ `503` degradation).
 
 ---
 

@@ -3,15 +3,24 @@ import { PublicKey } from "@solana/web3.js";
 import { parseIncludedTokens } from "@/adapters/coingecko";
 import {
   BERN_MINT,
+  BSOL_MINT,
   CBBTC_MINT,
+  DRIFT_MINT,
+  FIAT_CONFIG,
+  INF_MINT,
   JITOSOL_MINT,
+  JUPSOL_MINT,
   NVDAX_MINT,
+  ORCA_MINT,
+  PYTH_MINT,
   PYUSD_MINT,
+  RAY_MINT,
   SOL_MINT,
   USDC_MINT,
   USDS_MINT,
   WORMHOLE_ETH_MINT,
 } from "@/domain/constants";
+import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
 import {
   buildSolanaPayUri,
   evaluatePaySafetyGate,
@@ -20,7 +29,10 @@ import {
 import { computeShieldScore } from "@/domain/scoring/safety-caps";
 import { detectSpoofSymbol, hasHomoglyphChars } from "@/domain/scoring/spoof-quarantine";
 import type { ShieldScoringInput } from "@/domain/scoring/creator-pillar";
-import { dedupeAndPrioritizeDiscoveryPools } from "@/domain/validation/market-sanity";
+import {
+  dedupeAndPrioritizeDiscoveryPools,
+  detectPriceDivergence,
+} from "@/domain/validation/market-sanity";
 import { decodeBase58Bytes, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { normalizeTickerForSpoofCheck } from "@/domain/validation/text";
 
@@ -404,5 +416,136 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
     expect(safest.some((p) => p.symbol === "Starknet")).toBe(false);
     expect(safest.length).toBe(2);
     expect(safest.every((p) => p.reserveUsd >= 250_000)).toBe(true);
+  });
+
+  it("v11.0 BLOCKER #1: verified protocol & staking pools (INF/jupSOL/ORCA + deep CoinGecko heuristic) exempt active Mint Authority cleanly", () => {
+    for (const [mint, symbol] of [
+      [INF_MINT, "INF"],
+      [JUPSOL_MINT, "jupSOL"],
+      [BSOL_MINT, "bSOL"],
+      [ORCA_MINT, "ORCA"],
+      [RAY_MINT, "RAY"],
+      [DRIFT_MINT, "DRIFT"],
+      [PYTH_MINT, "PYTH"],
+    ] as const) {
+      const out = computeShieldScore(
+        makeBaseInput({
+          mint,
+          symbol,
+          mintAuthority: "PoolGovMint1111111111111111111111111111111",
+          freezeAuthority: null,
+          coingeckoCoinId: symbol.toLowerCase(),
+        })
+      );
+      expect(out.score).toBeGreaterThanOrEqual(80);
+      expect(out.verdict).toBe("SAFE_TO_SWAP");
+      const creator = out.pillars.find((p) => p.id === "creator_control")!;
+      expect(creator.metrics[0].value).toBe("Active Mint Authority (Verified Protocol / Staking Pool)");
+    }
+
+    // Unlisted deep CoinGecko protocol token passes via live-data heuristic
+    const unlistedPool = computeShieldScore(
+      makeBaseInput({
+        mint: "DeepStakingLst11111111111111111111111111111",
+        symbol: "dSOL",
+        coingeckoCoinId: "deep-sol-lst",
+        mintAuthority: "StakePoolAuth111111111111111111111111111111",
+        freezeAuthority: null,
+        totalReserveUsd: 450_000,
+        volume24hUsd: 220_000,
+        roundTrip250: { sellable: true, roundTripLossPct: 0.45, sellBackUsd: 248.8 },
+      })
+    );
+    expect(unlistedPool.score).toBeGreaterThanOrEqual(75);
+    expect(unlistedPool.verdict).toBe("SAFE_TO_SWAP");
+    expect(unlistedPool.pillars[0].metrics[0].value).toBe(
+      "Active Mint Authority (Verified Protocol / Staking Pool)"
+    );
+
+    // Unverified shallow mint-authority token still caps at <= 55
+    const shallowMint = computeShieldScore(
+      makeBaseInput({
+        mint: "ShallowMint11111111111111111111111111111111",
+        symbol: "SHAL",
+        coingeckoCoinId: null,
+        mintAuthority: "DevMintAuth11111111111111111111111111111111",
+        freezeAuthority: null,
+        totalReserveUsd: 80_000,
+        volume24hUsd: 40_000,
+      })
+    );
+    expect(shallowMint.score).toBeLessThanOrEqual(55);
+  });
+
+  it("v11.0 CG-BLITZ-01: catches all 13 compound <CANONICAL>-SOL / _V2 / -2 / .REAL spoof bypasses", () => {
+    const compoundSpoofs = [
+      "USDT-SOL",
+      "WIF-SOL",
+      "cbBTC-SOL",
+      "PYUSD-SOL",
+      "USDC_V2",
+      "BONK-2",
+      "SOL.REAL",
+      "FAKE-USDC",
+      "JUP:SOL",
+      "REAL/WETH",
+      "$USDC-SOL",
+      "U.S.D.C-2",
+      "NVDAx-SOL",
+    ];
+    for (const sym of compoundSpoofs) {
+      const spoofMint = `Fake${sym.replace(/[^A-Za-z0-9]/g, "")}11111111111111111111111111`;
+      const warn = detectSpoofSymbol({
+        mint: spoofMint,
+        symbol: sym,
+        coingeckoCoinId: null,
+        totalReserveUsd: 750_000,
+      });
+      expect(warn, sym).toBeTruthy();
+
+      const out = computeShieldScore(
+        makeBaseInput({
+          mint: spoofMint,
+          symbol: sym,
+          coingeckoCoinId: null,
+          totalReserveUsd: 750_000,
+        })
+      );
+      expect(out.score, sym).toBeLessThanOrEqual(20);
+      expect(out.verdict, sym).toBe("HIGH_RUG_RISK");
+
+      const payGate = evaluatePaySafetyGate({
+        payTokenMint: spoofMint,
+        payTokenSymbol: sym,
+        spoofWarning: out.spoofWarning,
+        isHoneypot: null,
+        mintActive: false,
+        freezeActive: false,
+        hasPermanentDelegate: false,
+        hasTransferHook: false,
+        liquiditySufficient: true,
+        liquidityMessage: "Deep liquidity",
+        extremeConcentration: false,
+        concentrationPct: 15,
+        shieldScore: out.score,
+        shieldVerdict: out.verdict,
+        effectiveLiquidityUsd: 750_000,
+      });
+      expect(payGate.safetyBlocked, sym).toBe(true);
+    }
+  });
+
+  it("v11.0 CG-BLITZ-07 & MAJOR #1: >=10% price divergence threshold, 8-decimal cbBTC & JPY/SGD formatting", () => {
+    const div12 = detectPriceDivergence({ cgPriceUsd: 1.0, dexPriceUsd: 1.12 });
+    expect(div12.divergent).toBe(true);
+    const div5 = detectPriceDivergence({ cgPriceUsd: 1.0, dexPriceUsd: 1.05 });
+    expect(div5.divergent).toBe(false);
+
+    expect(formatTokenAmount(0.00000008, "cbBTC")).toBe("0.00000008 cbBTC");
+    expect(FIAT_CONFIG.jpy.symbol).toBe("¥");
+    expect(FIAT_CONFIG.sgd.symbol).toBe("S$");
+    const mockRates = { usd: 1, vnd: 25_000, eur: 0.9, gbp: 0.8, cad: 1.4, aud: 1.5, php: 60, jpy: 154, sgd: 1.34 };
+    expect(formatFiatValue(10, "jpy", mockRates)).toBe("¥1,540");
+    expect(formatFiatValue(10, "sgd", mockRates)).toBe("S$13.40");
   });
 });

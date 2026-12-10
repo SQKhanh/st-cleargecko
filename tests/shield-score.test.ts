@@ -195,6 +195,8 @@ describe("multi-currency Solana Pay calculations", () => {
     cad: 1.4,
     aud: 1.5,
     php: 60,
+    jpy: 150,
+    sgd: 1.35,
   };
 
   it("converts VND checkout accurately into SOL quantity", () => {

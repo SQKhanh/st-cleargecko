@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v10.3 Final Release Lock`  
-> **Remediation Progress:** `v10.2` (`db85343`) -> `v10.3` closes Round #7 (`[MAJOR #1]` `quote_token_price_usd` paired price fix preventing `$59.65` SOL price leak onto `USDC`, `[MINOR #1]` exclusion of `+2660435847%` & young `< 48h` `pumpswap` anomalies from `Deep Liquidity` + accurate `EMPTY_WALLET` messaging, `[MINOR #2]` unified `>= 44px` tap targets across Wallet/Chart/Footer links & `<= 24` Shield `<main button>`s even with active Watchlist).
+> **Document Status:** `ClearGecko v11.0 Production Release Lock`  
+> **Remediation Progress:** `v10.3` (`4770721`) -> `v11.0` closes all 16 Blitz & Torture-Test items (`INV-26..INV-28`: Verified Protocol/Staking pools `INF`/`jupSOL`/`ORCA`/`$250K+` CoinGecko heuristics, compound `<CANONICAL>-SOL`/`_V2`/`-2`/`.REAL` spoof quarantine, 100%-normalized Portfolio Safety Allocation bar with `0px` zero-safe width, strict `<= 8s` multi-RPC timeout + `/api/simulate` & `/api/wallet/reclaim` `503` + V8 JSON error scrub, `1,600`-key orphan-free Redis `deleteByPrefix` + `500ms` timeout / `15s` circuit breaker + `1x` pre-hydration singleflight, `8`-decimal `cbBTC` Pay formatting + `JPY`/`SGD` currencies persisted to `localStorage`, `1024×768` & `320×568` `0px`-overflow square QR UI, live `document.title` sync, `>= 10%` divergence guard, `MintTo`/`AuthorizeNonceAccount` decoding, and crisp SSR `ThemeToggle`).
 
 ---
 

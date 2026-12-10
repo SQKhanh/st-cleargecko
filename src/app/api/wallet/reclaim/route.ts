@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SolanaRpcError } from "@/adapters/solana";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildRateLimitHeaders,
@@ -54,14 +55,29 @@ export async function POST(req: Request) {
       headers: { ...rateHeaders, "Cache-Control": "no-store" },
     });
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : "";
+    const isRpcUnavailable =
+      (err instanceof SolanaRpcError && (err.status === 503 || err.status === 502)) ||
+      (typeof err === "object" &&
+        err !== null &&
+        "status" in err &&
+        (err as { status?: number }).status === 503) ||
+      (err instanceof Error &&
+        (err.name === "SolanaRpcError" ||
+          err.name === "TimeoutError" ||
+          err.name === "AbortError")) ||
+      /Solana RPC|RPC mirrors|timeout|aborted|fetch failed|unavailable/i.test(rawMsg);
+    const status = isRpcUnavailable ? 503 : 400;
     const message = sanitizePublicError(
       err,
-      "Unable to build empty account rent reclaim transaction."
+      status === 503
+        ? "Solana RPC service temporarily unavailable — please retry."
+        : "Unable to build empty account rent reclaim transaction."
     );
-    trace.finish({ status: 400, error: message });
+    trace.finish({ status, error: message });
     return NextResponse.json(
       { error: message },
-      { status: 400, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
+      { status, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 }

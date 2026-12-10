@@ -228,7 +228,7 @@ describe("ClearGecko v9.0 Invariants (INV-13 .. INV-16)", () => {
         },
         coinProfile: null,
         equitySession: null,
-        fiatRates: { usd: 1, vnd: 25950, eur: 0.92, gbp: 0.77, cad: 1.43, aud: 1.52, php: 64.2 },
+        fiatRates: { usd: 1, vnd: 25950, eur: 0.92, gbp: 0.77, cad: 1.43, aud: 1.52, php: 64.2, jpy: 154, sgd: 1.34 },
         fetchedAt: new Date().toISOString(),
         cacheHit: false,
         provenance: [],

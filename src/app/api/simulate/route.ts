@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { simulateRoundTripTrade } from "@/adapters/jupiter";
+import { JupiterUpstreamError, simulateRoundTripTrade } from "@/adapters/jupiter";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 
@@ -52,10 +52,28 @@ export async function GET(req: Request) {
       headers: { ...rateHeaders, "Cache-Control": "no-store" },
     });
   } catch (err) {
-    const message = sanitizePublicError(err, "Round-trip simulation failed.");
+    const rawMsg = err instanceof Error ? err.message : "";
+    const isUpstream503 =
+      err instanceof JupiterUpstreamError ||
+      (typeof err === "object" &&
+        err !== null &&
+        "status" in err &&
+        Number((err as { status?: number }).status) >= 429) ||
+      (err instanceof Error &&
+        (err.name === "JupiterUpstreamError" ||
+          err.name === "TimeoutError" ||
+          err.name === "AbortError")) ||
+      /Jupiter|timeout|aborted|fetch failed|unreachable|unavailable|429/i.test(rawMsg);
+    const status = isUpstream503 ? 503 : 500;
+    const message = sanitizePublicError(
+      err,
+      status === 503
+        ? "Jupiter routing service temporarily unavailable — please retry."
+        : "Round-trip simulation failed."
+    );
     return NextResponse.json(
       { error: message },
-      { status: 500, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
+      { status, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
 }

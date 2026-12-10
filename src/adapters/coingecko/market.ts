@@ -49,7 +49,7 @@ export async function fetchCgFiatRates(): Promise<{
   const res = await cgGet<{
     solana?: Record<string, number>;
     tether?: Record<string, number>;
-  }>("/simple/price?ids=solana,tether&vs_currencies=usd,vnd,eur,gbp,cad,aud,php", 60_000);
+  }>("/simple/price?ids=solana,tether&vs_currencies=usd,vnd,eur,gbp,cad,aud,php,jpy,sgd", 60_000);
 
   const sol = res.data?.solana || {};
   const usdt = res.data?.tether || {};
@@ -62,6 +62,8 @@ export async function fetchCgFiatRates(): Promise<{
     cad: parseNum(usdt.cad, DEFAULT_FIAT_RATES.cad),
     aud: parseNum(usdt.aud, DEFAULT_FIAT_RATES.aud),
     php: parseNum(usdt.php, DEFAULT_FIAT_RATES.php),
+    jpy: parseNum(usdt.jpy, DEFAULT_FIAT_RATES.jpy),
+    sgd: parseNum(usdt.sgd, DEFAULT_FIAT_RATES.sgd),
   };
 
   return {

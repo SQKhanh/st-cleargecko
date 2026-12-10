@@ -336,4 +336,154 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
     expect(recovered.staleServed).toBe(true);
     expect(recovered.data).toEqual({ price: 42 });
   });
+
+  it("v11.0 INV-27: scrubs Node 20 V8 JSON syntax leaks, decodes MintTo & AuthorizeNonceAccount, and fails over fast on RPC timeouts", async () => {
+    for (const v8Err of [
+      "Expected property name or '}' in JSON at position 2",
+      "Unterminated string in JSON at position 15",
+      "Unexpected end of JSON input",
+      '"bad" is not valid JSON',
+    ]) {
+      expect(sanitizePublicError(new Error(v8Err), "Safe JSON msg")).toBe("Safe JSON msg");
+    }
+
+    const payer = (await Keypair.generate()).publicKey;
+    const mintPk = (await Keypair.generate()).publicKey;
+    const destPk = (await Keypair.generate()).publicKey;
+    const dummyBlockhash = "11111111111111111111111111111111" as Blockhash;
+    const txMintTo = new Transaction({ feePayer: payer, blockhash: dummyBlockhash, lastValidBlockHeight: 1 });
+    const mintToData = Buffer.alloc(9);
+    mintToData[0] = 7; // SPL MintTo
+    txMintTo.add(
+      new TransactionInstruction({
+        programId: new PublicKey(SPL_TOKEN_PROGRAM),
+        keys: [
+          { pubkey: mintPk, isSigner: false, isWritable: true },
+          { pubkey: destPk, isSigner: false, isWritable: true },
+          { pubkey: payer, isSigner: true, isWritable: false },
+        ],
+        data: mintToData,
+      })
+    );
+    const decodedMint = decodeSolanaTransactionIntent(
+      Buffer.from(await txMintTo.serialize({ requireAllSignatures: false, verifySignatures: false })).toString("base64")
+    );
+    expect(decodedMint?.hasDangerousAuthorityOp).toBe(true);
+    expect(decodedMint?.dangerousOps).toContain("SPL MintTo");
+
+    const txNonce = new Transaction({ feePayer: payer, blockhash: dummyBlockhash, lastValidBlockHeight: 1 });
+    const nonceData = Buffer.alloc(4);
+    nonceData.writeUInt32LE(7, 0); // System AuthorizeNonceAccount
+    txNonce.add(
+      new TransactionInstruction({
+        programId: SystemProgram.programId,
+        keys: [{ pubkey: destPk, isSigner: false, isWritable: true }],
+        data: nonceData,
+      })
+    );
+    const decodedNonce = decodeSolanaTransactionIntent(
+      Buffer.from(await txNonce.serialize({ requireAllSignatures: false, verifySignatures: false })).toString("base64")
+    );
+    expect(decodedNonce?.hasDangerousAuthorityOp).toBe(true);
+    expect(decodedNonce?.dangerousOps).toContain("System AuthorizeNonceAccount");
+
+    const prevUrls = process.env.SOLANA_RPC_URLS;
+    process.env.SOLANA_RPC_URLS = "https://rpc-slow-1.invalid,https://rpc-fast-2.invalid";
+    try {
+      const timeoutErr = new DOMException("Timed out", "TimeoutError");
+      const rpcSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValueOnce(timeoutErr)
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: 42 }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        );
+      const slot = await rpcCall<number>("getSlot", []);
+      expect(slot).toBe(42);
+      expect(rpcSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      if (prevUrls === undefined) delete process.env.SOLANA_RPC_URLS;
+      else process.env.SOLANA_RPC_URLS = prevUrls;
+    }
+  });
+
+  it("v11.0 CG-BLITZ-05/06: Redis deleteByPrefix leaves 0 orphans across 1,600 keys, opens 15s breaker, and singleflights 40 concurrent cold hits 1x", async () => {
+    const kv = new Map<string, string>();
+    let getCount = 0;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/pipeline")) {
+        const cmds = JSON.parse(String(init?.body || "[]")) as string[][];
+        const results = cmds.map((cmd) => {
+          if (cmd[0] === "SETEX") {
+            kv.set(cmd[1], cmd[3]);
+            return { result: "OK" };
+          }
+          if (cmd[0] === "DEL") {
+            const removed = kv.delete(cmd[1]) ? 1 : 0;
+            return { result: removed };
+          }
+          return { result: null };
+        });
+        return new Response(JSON.stringify(results), { status: 200 });
+      }
+      if (url.includes("/get/")) {
+        getCount += 1;
+        await new Promise((r) => setTimeout(r, 10));
+        return new Response(JSON.stringify({ result: null }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    });
+
+    const local = new BoundedMemoryCacheStore(2_500, 2_500);
+    const redis = new UpstashRedisCacheStore("https://redis.invalid", "tok", local);
+    const now = Date.now();
+    for (let i = 0; i < 1_600; i++) {
+      redis.set(`sweep:${i}`, {
+        value: i,
+        fetchedAt: now,
+        expiresAt: now + 60_000,
+        latencyMs: 1,
+      });
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    expect(kv.size).toBe(3_200);
+
+    redis.deleteByPrefix("sweep:");
+    await new Promise((r) => setTimeout(r, 30));
+    const remainingSweep = Array.from(kv.keys()).filter((k) => k.includes("sweep:"));
+    expect(remainingSweep).toEqual([]);
+
+    // Pre-hydration singleflight: 40 parallel cold calls trigger hydrateRemote 1x and upstream fetcher 1x
+    let fetcherCalls = 0;
+    const coldKey = `singleflight:${Date.now()}`;
+    const results = await Promise.all(
+      Array.from({ length: 40 }, () =>
+        cachedFetch(
+          coldKey,
+          60_000,
+          async () => {
+            fetcherCalls += 1;
+            await new Promise((r) => setTimeout(r, 15));
+            return { ok: true };
+          },
+          redis
+        )
+      )
+    );
+    expect(fetcherCalls).toBe(1);
+    expect(getCount).toBe(1);
+    expect(results.every((r) => r.data.ok)).toBe(true);
+
+    // Circuit breaker opens on Redis timeout/failure -> avoids repeated GET waits
+    fetchSpy.mockImplementation(async () => {
+      throw new DOMException("Timed out", "TimeoutError");
+    });
+    expect(await redis.hydrateRemote("breaker:1")).toBeNull();
+    const afterTripCalls = fetchSpy.mock.calls.length;
+    expect(await redis.hydrateRemote("breaker:2")).toBeNull();
+    expect(fetchSpy.mock.calls.length).toBe(afterTripCalls);
+  });
 });

@@ -34,7 +34,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     volume24hUsd: input.volume24hUsd,
   });
 
-  const creatorEval = scoreCreatorControl(input);
+  const creatorEval = scoreCreatorControl(input, spoofWarning);
   const liqPillar = scoreLiquidityDepth(input);
   const whalePillar = scoreWhaleConcentration(input, creatorEval.isRegulatedEntity);
   const tradePillar = scoreTradePressure(input, creatorEval.isRegulatedEntity);
@@ -226,11 +226,13 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
       ? `Regulated Stablecoin · ${creatorEval.regulatedAsset.issuer}`
       : creatorEval.regulatedAsset?.kind === "bluechip_wrapped"
         ? `Canonical Blue-Chip · ${creatorEval.regulatedAsset.issuer}`
-        : creatorEval.regulatedAsset?.kind === "liquid_staking"
+        : creatorEval.regulatedAsset?.kind === "liquid_staking" || creatorEval.regulatedAsset?.kind === "protocol_token"
           ? `Protocol Pool / LST · ${creatorEval.regulatedAsset.issuer}`
-          : creatorEval.hasRwaCategory
-            ? "Tokenized Stock · RWA"
-            : null;
+          : creatorEval.verifiedProtocolPool
+            ? "Verified Protocol / Staking Pool"
+            : creatorEval.hasRwaCategory
+              ? "Tokenized Stock · RWA"
+              : null;
 
   const criticalWarnings: string[] = [];
   if (spoofWarning) criticalWarnings.push(spoofWarning);

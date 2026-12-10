@@ -16,8 +16,12 @@ export function ThemeToggle({ alwaysLarge = false }: ThemeToggleProps) {
     return (
       <span
         aria-hidden="true"
+        data-testid="theme-toggle"
         className={`inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white ${sizeCls}`}
-      />
+      >
+        <Moon className="h-4 w-4 text-slate-600 dark:hidden" />
+        <Sun className="hidden h-4 w-4 text-amber-400 dark:inline-block" />
+      </span>
     );
   }
 

@@ -1,5 +1,20 @@
-# ClearGecko v10.3 — Final Round #8 Lock (`06-EXECUTION-PLAN.md`)
+# ClearGecko v11.0 — Blitz & Torture-Test Remediation Plan (`06-EXECUTION-PLAN.md`)
 
+> **Document Status:** `Completed — ClearGecko v11.0 (Built on Verified v10.3 4770721)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `133` modules, `459` deps, `0` violations, `0` tsc errors, `10/10` suites / `73/73` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `37/37` checks incl. `INF`/`jupSOL`/`ORCA` `>= 75 SAFE_TO_SWAP`, `JPY`/`SGD`, tiny `cbBTC`), Playwright Chromium Multi-Viewport Audit (`1440×900` `header <= 68px` & `<= 24` main buttons & live `document.title` & `INF` `"Active Mint Authority (Verified Protocol / Staking Pool)"`, `1024×768` `8/8` tabs Light/Dark `Connect Wallet right <= 1024`, `320×568` iPhone SE `0px` horizontal overflow + `224×224` `1:1` square QR + `0.00000013 cbBTC` + `< $0.01 USD` + `cleargecko_currency` persistence, `Vote111...` `0px` green & `0.99998` normalized allocation bar, `0` console/page/CSP errors).
+
+### Active `v11.0` Scope (16 Items Across `INV-26..INV-28`)
+1. Verified Protocol / Staking Tokens (`INF`, `jupSOL`, `ORCA`, `bSOL`, `RAY`, `DRIFT`, `PYTH` + live `$250K+` CoinGecko heuristic).
+2. Compound `<CANONICAL>-SOL` / `_V2` / `-2` / `.REAL` spoof quarantine (`13/13` cases `<= 20` & Pay blocked).
+3. Normalized `Portfolio Safety Allocation` bar (`0px` on `0%`, `100.0%` total with `uninspectedPct`).
+4. `<= 8,000ms` total RPC deadline (`2,800ms`/attempt), `/api/wallet/reclaim` & `/api/simulate` `503` parity, V8 JSON error scrub.
+5. `tx-decoder.ts` `SPL MintTo` (`7, 14`) & `System AuthorizeNonceAccount` (`7`), `detectPriceDivergence` `>= 10%` (`< 1.1`).
+6. Redis `0`-orphan `deleteByPrefix` (`50K` FIFO prefix index + chunked pipelined `DEL` + `500ms`/`15s` breaker) & `1x` pre-hydration singleflight.
+7. `8`-decimal `cbBTC` Pay display + `< $0.01 USD`, `JPY`/`SGD` + `cleargecko_currency` `localStorage`, `1024×768` & `320×568` square QR responsiveness, live `document.title` + tab URL/highlight, crisp `ThemeToggle` SSR SVG, and `v11.0` doc sync.
+
+---
+
+## Previous Milestone (`v10.3` `4770721` — Archived Evidence)
 > **Document Status:** `Completed — ClearGecko v10.3 (Built on Verified v10.2 db85343)`  
 > **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `67/67` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` checks incl. `USDC ~$1.00`, `safest >= $100K`, `|change| <= 5000%`, `s-maxage=60`), Playwright Chromium E2E (`Desktop 1440×900` `53.0px` 1-row header, `21` cold / `23` watchlist-active `<main button>`s `<= 24`, `USDC $0.9991`, `0` anomalies, clean `EMPTY_WALLET` copy; `Mobile 390×844` Dark Mode `115.0px` header, `44.0px` tap targets, `0` console/page/CSP errors).
 > **Atomic `v10.3` Scope:** `parseIncludedTokens` paired `quote_token_price_usd` fix (never attach SOL `$59+` price onto `USDC`), exclude `> 5000%` spike / young `< 48h` `pumpswap` anomalies from `Deep Liquidity`, clean `EMPTY_WALLET` copy without false liquidity claim, unified `>= 44px` tap targets on Wallet/Chart/Footer links, and `<= 24` `<main button>` ceiling including active Watchlist.

@@ -54,7 +54,7 @@ export function formatCompactFiat(
     return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}K`;
   }
   if (abs >= 1) {
-    return `${sign}${cfg.symbol}${abs.toFixed(2)}`;
+    return `${sign}${cfg.symbol}${abs.toFixed(cfg.decimals)}`;
   }
   return `${sign}${cfg.symbol}${abs.toFixed(4)}`;
 }
@@ -144,8 +144,11 @@ export function formatFiatValue(
 
 export function formatTokenAmount(amount: number, symbol?: string): string {
   if (!Number.isFinite(amount)) return symbol ? `0 ${symbol}` : "0";
+  const abs = Math.abs(amount);
+  const maximumFractionDigits =
+    abs >= 100 ? 0 : abs >= 1 ? 2 : abs >= 0.01 ? 4 : 8;
   const formatted = new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: amount >= 100 ? 0 : amount >= 1 ? 2 : 4,
+    maximumFractionDigits,
   }).format(amount);
   return symbol ? `${formatted} ${symbol}` : formatted;
 }

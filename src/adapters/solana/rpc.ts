@@ -22,21 +22,37 @@ export class SolanaRpcError extends Error {
   }
 }
 
-const MAX_ATTEMPTS_PER_ENDPOINT = 3;
+const MAX_ATTEMPTS_PER_ENDPOINT = 2;
+const PER_ATTEMPT_TIMEOUT_MS = 2_800;
+const TOTAL_RPC_DEADLINE_MS = 8_000;
+
+function isTimeoutError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === "TimeoutError" ||
+    err.name === "AbortError" ||
+    /timeout|aborted/i.test(err.message)
+  );
+}
 
 export async function rpcCall<T>(method: string, params: unknown[]): Promise<T | null> {
   const endpoints = getRpcEndpoints();
+  const deadlineAt = Date.now() + TOTAL_RPC_DEADLINE_MS;
   let lastErr: unknown = null;
 
   for (const endpoint of endpoints) {
     for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_ENDPOINT; attempt++) {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs <= 100) break;
+      const attemptTimeoutMs = Math.max(250, Math.min(PER_ATTEMPT_TIMEOUT_MS, remainingMs));
+
       try {
         const res = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
           cache: "no-store",
-          signal: AbortSignal.timeout(4500),
+          signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         if (!res.ok) {
           lastErr = new SolanaRpcError(
@@ -45,9 +61,10 @@ export async function rpcCall<T>(method: string, params: unknown[]): Promise<T |
           );
           if (
             (res.status === 429 || res.status >= 500) &&
-            attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT
+            attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT &&
+            deadlineAt - Date.now() > 400
           ) {
-            const delayMs = process.env.VITEST ? 5 : 400 * (attempt + 1);
+            const delayMs = process.env.VITEST ? 5 : 250;
             await new Promise((r) => setTimeout(r, delayMs));
             continue;
           }
@@ -67,12 +84,17 @@ export async function rpcCall<T>(method: string, params: unknown[]): Promise<T |
         return json.result ?? null;
       } catch (err) {
         lastErr = err;
-        if (attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT) {
-          const delayMs = process.env.VITEST ? 5 : 140 * (attempt + 1);
+        // INV-27: Immediately fail over to the next mirror on timeout instead of multiplying waits.
+        if (isTimeoutError(err)) {
+          break;
+        }
+        if (attempt + 1 < MAX_ATTEMPTS_PER_ENDPOINT && deadlineAt - Date.now() > 300) {
+          const delayMs = process.env.VITEST ? 5 : 100;
           await new Promise((r) => setTimeout(r, delayMs));
         }
       }
     }
+    if (deadlineAt - Date.now() <= 100) break;
   }
 
   if (lastErr) {

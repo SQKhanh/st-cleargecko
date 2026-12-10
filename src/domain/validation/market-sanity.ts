@@ -52,7 +52,7 @@ export interface PriceDivergenceCheck {
 }
 
 /**
- * Detects large (>25%) gaps between CoinGecko token index price and live Jupiter execution price.
+ * Detects meaningful (>=10%) gaps between CoinGecko token index price and live Jupiter execution price.
  */
 export function detectPriceDivergence(params: {
   cgPriceUsd: number;
@@ -71,7 +71,7 @@ export function detectPriceDivergence(params: {
 
   const ratio = Math.max(dexPriceUsd / cgPriceUsd, cgPriceUsd / dexPriceUsd);
   const signedPct = ((dexPriceUsd - cgPriceUsd) / cgPriceUsd) * 100;
-  if (ratio < 1.25) {
+  if (ratio < 1.1) {
     return { divergent: false, divergencePct: signedPct, warning: null };
   }
 

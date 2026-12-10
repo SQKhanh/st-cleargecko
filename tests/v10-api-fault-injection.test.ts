@@ -38,6 +38,15 @@ const { mockCg, mockJup, MockSolanaRpcError, mockSolana } = vi.hoisted(() => {
       },
     },
     mockJup: {
+      JupiterUpstreamError: class extends Error {
+        constructor(
+          public readonly status: number,
+          message: string
+        ) {
+          super(message);
+          this.name = "JupiterUpstreamError";
+        }
+      },
       fetchRawSlippageQuotes: vi.fn(),
       mapQuotesToSlippageTiers: vi.fn(),
       simulateRoundTripTrade: vi.fn(),
@@ -69,8 +78,10 @@ import { GET as healthGet } from "@/app/api/health/route";
 import { POST as payPost } from "@/app/api/pay/quote/route";
 import { POST as preflightPost } from "@/app/api/preflight/route";
 import { GET as shieldActionGet } from "@/app/api/actions/shield/[mint]/route";
+import { GET as simulateGet } from "@/app/api/simulate/route";
 import { GET as shieldGet } from "@/app/api/shield/[mint]/route";
 import { GET as walletGet } from "@/app/api/wallet/[address]/route";
+import { POST as reclaimPost } from "@/app/api/wallet/reclaim/route";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 import { buildWalletSafetyReport } from "@/services/wallet-audit.service";
 
@@ -126,7 +137,7 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
       recentTrades: [],
     });
     mockCg.fetchCgFiatRates.mockResolvedValue({
-      rates: { usd: 1, vnd: 25950, eur: 0.92, gbp: 0.77, cad: 1.43, aud: 1.52, php: 64.2 },
+      rates: { usd: 1, vnd: 25950, eur: 0.92, gbp: 0.77, cad: 1.43, aud: 1.52, php: 64.2, jpy: 154, sgd: 1.34 },
       solPriceUsd: 160,
     });
     mockCg.fetchCgHoldersChart.mockResolvedValue({ points: [], delta: null, changePct: null });
@@ -320,6 +331,28 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
 
     const healthRes = await healthGet(new Request("http://localhost:3001/api/health"));
     const healthJson = await healthRes.json();
-    expect(healthJson.version).toBe("10.3.0");
+    expect(healthJson.version).toBe("11.0.0");
+  });
+
+  it("v11.0 CG-BLITZ-02/04: /api/simulate and /api/wallet/reclaim map upstream failures & timeouts strictly to HTTP 503", async () => {
+    mockJup.simulateRoundTripTrade.mockRejectedValueOnce(
+      new mockJup.JupiterUpstreamError(429, "Jupiter rate limit")
+    );
+    const sim429 = await simulateGet(
+      new Request(`http://localhost:3001/api/simulate?mint=${SOL_MINT}&usd=250`)
+    );
+    expect(sim429.status).toBe(503);
+
+    mockSolana.fetchSolanaWalletHoldings.mockRejectedValueOnce(
+      new MockSolanaRpcError(503, "Solana RPC mirrors unavailable.")
+    );
+    const reclaim503 = await reclaimPost(
+      new Request("http://localhost:3001/api/wallet/reclaim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ walletAddress: DEFAULT_SAMPLE_WALLET }),
+      })
+    );
+    expect(reclaim503.status).toBe(503);
   });
 });

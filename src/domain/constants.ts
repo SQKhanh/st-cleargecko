@@ -18,6 +18,13 @@ export const SPYX_MINT = "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W";
 export const LIBRA_MINT = "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU";
 export const BERN_MINT = "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo";
 export const CBBTC_MINT = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij";
+export const INF_MINT = "5oVNBeEEQvYi1cX3ir8Dx5n1P7pdxydbGF2X4TxVusJm";
+export const JUPSOL_MINT = "jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v";
+export const BSOL_MINT = "bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1";
+export const ORCA_MINT = "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE";
+export const RAY_MINT = "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R";
+export const DRIFT_MINT = "DriFtupJYLTosbwoN8koMbEYSx54aFAVLddWsbksjwg7";
+export const PYTH_MINT = "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3";
 export const WORMHOLE_ETH_MINT = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
 export const WORMHOLE_BTC_MINT = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
 export const SPOOF_ETH_DEMO_WALLET = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
@@ -29,11 +36,12 @@ export const SIMD437_ATA_RENT_LAMPORTS = 1_488_440;
 export interface RegulatedAssetMetadata {
   symbol: string;
   issuer: string;
-  kind: "stablecoin" | "tokenized_stock" | "bluechip_wrapped" | "liquid_staking";
+  kind: "stablecoin" | "tokenized_stock" | "bluechip_wrapped" | "liquid_staking" | "protocol_token";
+  displayMode?: "regulated" | "protocol_pool";
 }
 
 /**
- * Cryptographic mint-address allowlist for institutional & canonical bridge/pool exemption (INV-03, INV-21).
+ * Cryptographic mint-address allowlist for institutional & canonical bridge/pool exemption (INV-03, INV-21, INV-26).
  * Never grant Freeze/Mint/Permanent-Delegate immunity from unverified category labels alone.
  */
 export const REGULATED_ASSETS_BY_MINT: Record<string, RegulatedAssetMetadata> = {
@@ -50,7 +58,14 @@ export const REGULATED_ASSETS_BY_MINT: Record<string, RegulatedAssetMetadata> = 
   [WORMHOLE_BTC_MINT]: { symbol: "wBTC", issuer: "Wormhole Portal Bridge", kind: "bluechip_wrapped" },
   [JITOSOL_MINT]: { symbol: "JitoSOL", issuer: "Jito Stake Pool", kind: "liquid_staking" },
   [MSOL_MINT]: { symbol: "mSOL", issuer: "Marinade Stake Pool", kind: "liquid_staking" },
+  [INF_MINT]: { symbol: "INF", issuer: "Sanctum Infinity Stake Pool", kind: "liquid_staking", displayMode: "protocol_pool" },
+  [JUPSOL_MINT]: { symbol: "jupSOL", issuer: "Jupiter Staked SOL Pool", kind: "liquid_staking", displayMode: "protocol_pool" },
+  [BSOL_MINT]: { symbol: "bSOL", issuer: "BlazeStake Stake Pool", kind: "liquid_staking", displayMode: "protocol_pool" },
   [JLP_MINT]: { symbol: "JLP", issuer: "Jupiter Perps Pool", kind: "liquid_staking" },
+  [ORCA_MINT]: { symbol: "ORCA", issuer: "Orca Protocol", kind: "protocol_token", displayMode: "protocol_pool" },
+  [RAY_MINT]: { symbol: "RAY", issuer: "Raydium Protocol", kind: "protocol_token", displayMode: "protocol_pool" },
+  [DRIFT_MINT]: { symbol: "DRIFT", issuer: "Drift Protocol", kind: "protocol_token", displayMode: "protocol_pool" },
+  [PYTH_MINT]: { symbol: "PYTH", issuer: "Pyth Network", kind: "protocol_token", displayMode: "protocol_pool" },
 };
 
 export const REGULATED_STABLECOINS: Record<string, { symbol: string; issuer: string }> = {
@@ -79,6 +94,13 @@ export const CANONICAL_PROTECTED_SYMBOLS: Record<string, string> = {
   WIF: WIF_MINT,
   JITOSOL: JITOSOL_MINT,
   MSOL: MSOL_MINT,
+  INF: INF_MINT,
+  JUPSOL: JUPSOL_MINT,
+  BSOL: BSOL_MINT,
+  ORCA: ORCA_MINT,
+  RAY: RAY_MINT,
+  DRIFT: DRIFT_MINT,
+  PYTH: PYTH_MINT,
   ETH: WORMHOLE_ETH_MINT,
   WETH: WORMHOLE_ETH_MINT,
   BTC: WORMHOLE_BTC_MINT,
@@ -115,6 +137,8 @@ export const FIAT_CONFIG: Record<
   cad: { code: "CAD", symbol: "C$", name: "Canadian Dollar", decimals: 2 },
   aud: { code: "AUD", symbol: "A$", name: "Australian Dollar", decimals: 2 },
   php: { code: "PHP", symbol: "₱", name: "Philippine Peso", decimals: 2 },
+  jpy: { code: "JPY", symbol: "¥", name: "Japanese Yen", decimals: 0 },
+  sgd: { code: "SGD", symbol: "S$", name: "Singapore Dollar", decimals: 2 },
 };
 
 export const DEFAULT_FIAT_RATES: Record<FiatCurrency, number> = {
@@ -125,6 +149,8 @@ export const DEFAULT_FIAT_RATES: Record<FiatCurrency, number> = {
   cad: 1.43,
   aud: 1.52,
   php: 64.2,
+  jpy: 154.0,
+  sgd: 1.34,
 };
 
 export const PAY_TOKEN_OPTIONS = [

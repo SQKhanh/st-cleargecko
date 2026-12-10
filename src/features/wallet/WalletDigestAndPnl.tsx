@@ -13,7 +13,7 @@ interface WalletDigestAndPnlProps {
   report: WalletSafetyReport;
   currency: FiatCurrency;
   localizedDigestLines: string[];
-  allocation: { safePct: number; cautionPct: number; unverifiedPct: number };
+  allocation: { safePct: number; cautionPct: number; unverifiedPct: number; uninspectedPct?: number };
   onSelectWalletPreset: (address: string) => void;
   onInspectToken: (mint: string) => void;
 }
@@ -97,18 +97,45 @@ export function WalletDigestAndPnl({
                 {allocation.safePct.toFixed(1)}% in Verified Safe Assets
               </span>
             </div>
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="bg-emerald-500 transition-all"
-                style={{ width: `${Math.max(2, allocation.safePct)}%` }}
-              />
+            <div
+              data-testid="allocation-bar"
+              className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+            >
+              {allocation.safePct > 0 && (
+                <div
+                  data-segment="safe"
+                  className="flex-none shrink-0 bg-emerald-500 transition-all"
+                  style={{ width: `${allocation.safePct}%` }}
+                />
+              )}
               {allocation.cautionPct > 0 && (
-                <div className="bg-amber-400" style={{ width: `${allocation.cautionPct}%` }} />
+                <div
+                  data-segment="caution"
+                  className="flex-none shrink-0 bg-amber-400 transition-all"
+                  style={{ width: `${allocation.cautionPct}%` }}
+                />
               )}
               {allocation.unverifiedPct > 0 && (
-                <div className="bg-rose-500" style={{ width: `${allocation.unverifiedPct}%` }} />
+                <div
+                  data-segment="risk"
+                  className="flex-none shrink-0 bg-rose-500 transition-all"
+                  style={{ width: `${allocation.unverifiedPct}%` }}
+                />
+              )}
+              {(allocation.uninspectedPct ?? 0) > 0 && (
+                <div
+                  data-segment="uninspected"
+                  className="flex-none shrink-0 bg-slate-300 transition-all"
+                  style={{ width: `${allocation.uninspectedPct}%` }}
+                />
               )}
             </div>
+            {(allocation.uninspectedPct ?? 0) > 0.2 && (
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                <span>Top-25 inspected assets</span>
+                <span>Long tail (&gt;25): {(allocation.uninspectedPct ?? 0).toFixed(1)}%</span>
+              </div>
+            )}
           </div>
         </div>
 
