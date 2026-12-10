@@ -43,7 +43,7 @@ export function WatchlistBar({
   return (
     <div
       data-testid="watchlist-bar"
-      className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 sm:gap-2"
+      className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-1.5 sm:gap-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
@@ -112,26 +112,44 @@ export function WatchlistBar({
               )}
               {(hasChecked || drift.hasSignificantDrift) &&
                 (drift.hasSignificantDrift ? (
-                  <span
-                    data-testid="watchlist-drift-badge"
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                      drift.scoreDelta < 0 || (drift.liquidityDeltaPct ?? 0) <= -10
-                        ? "cg-tone-risk"
-                        : "cg-tone-caution"
-                    }`}
-                  >
-                    Δ {drift.scoreDelta !== 0 ? `${drift.scoreDelta >= 0 ? "+" : ""}${drift.scoreDelta}pt` : "0pt"}
-                    {drift.liquidityDeltaPct !== null && Math.abs(drift.liquidityDeltaPct) >= 1
-                      ? ` · Liq ${formatPctSigned(drift.liquidityDeltaPct)}`
-                      : ""}
-                    {drift.priceDeltaPct !== null && Math.abs(drift.priceDeltaPct) >= 0.5
-                      ? ` · Px ${formatPctSigned(drift.priceDeltaPct)}`
-                      : ""}
-                  </span>
+                  (() => {
+                    const parts: string[] = [];
+                    if (drift.scoreDelta !== 0) {
+                      parts.push(`Score Δ ${drift.scoreDelta >= 0 ? "+" : ""}${drift.scoreDelta} pts`);
+                    }
+                    if (drift.liquidityDeltaPct !== null && Math.abs(drift.liquidityDeltaPct) >= 1) {
+                      parts.push(`${parts.length === 0 ? "Liq Δ " : "Liq "}${formatPctSigned(drift.liquidityDeltaPct)}`);
+                    }
+                    if (drift.priceDeltaPct !== null && Math.abs(drift.priceDeltaPct) >= 0.5) {
+                      parts.push(`${parts.length === 0 ? "Price Δ " : "Price "}${formatPctSigned(drift.priceDeltaPct)}`);
+                    }
+                    const tipParts = [
+                      `Compared to when you saved ${item.symbol}:`,
+                      `Safety Score ${drift.scoreDelta >= 0 ? "+" : ""}${drift.scoreDelta} points`,
+                      drift.liquidityDeltaPct !== null ? `Pool Liquidity ${formatPctSigned(drift.liquidityDeltaPct)}` : null,
+                      drift.priceDeltaPct !== null ? `Spot Price ${formatPctSigned(drift.priceDeltaPct)}` : null,
+                    ].filter(Boolean);
+                    const driftTooltip = tipParts.join(" · ");
+                    return (
+                      <span
+                        data-testid="watchlist-drift-badge"
+                        title={driftTooltip}
+                        aria-label={driftTooltip}
+                        className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                          drift.scoreDelta < 0 || (drift.liquidityDeltaPct ?? 0) <= -10
+                            ? "cg-tone-risk"
+                            : "cg-tone-caution"
+                        }`}
+                      >
+                        {parts.join(" · ") || "Score Δ 0 pts"}
+                      </span>
+                    );
+                  })()
                 ) : (
                   <span
                     data-testid="watchlist-no-drift"
-                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+                    title="No significant Safety Score, liquidity, or price drift since your saved snapshot."
+                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500"
                   >
                     Steady
                   </span>

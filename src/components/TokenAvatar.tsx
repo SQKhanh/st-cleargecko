@@ -49,12 +49,13 @@ export function TokenAvatar({ imageUrl, symbol, size = "md" }: TokenAvatarProps)
     <div
       className={`relative ${dims} flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 font-semibold text-slate-700`}
     >
-      <span aria-hidden={isValidImg && loaded && !failed}>{label}</span>
+      <span aria-hidden={isValidImg && !failed}>{label}</span>
       {isValidImg && !failed && (
         <img
           ref={imgRef}
           src={imageUrl as string}
           alt={symbol}
+          decoding="async"
           onLoad={(e) => {
             if (e.currentTarget.naturalWidth > 1) {
               setLoaded(true);
@@ -66,9 +67,7 @@ export function TokenAvatar({ imageUrl, symbol, size = "md" }: TokenAvatarProps)
             setFailed(true);
             setLoaded(false);
           }}
-          className={`absolute inset-0 h-full w-full bg-white object-cover transition-opacity duration-150 ${
-            loaded ? "opacity-100" : "opacity-0"
-          }`}
+          className={`absolute inset-0 h-full w-full bg-white object-cover ${loaded ? "opacity-100" : "opacity-95"}`}
         />
       )}
     </div>

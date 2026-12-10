@@ -133,7 +133,7 @@ describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
     expect(insights.riskyInteractions).toHaveLength(6);
 
     const csv = buildWalletTaxCsv(traderReport, "vnd");
-    expect(csv).toContain('"13.1.0"');
+    expect(csv).toContain('"13.2.0"');
     expect(csv).toContain("\"'=EVIL_SYM\"");
     expect(csv).toContain("\"'@RUG\"");
     expect(csv).not.toContain('"=EVIL_SYM"');

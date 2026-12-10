@@ -1,16 +1,16 @@
-# ClearGecko v13.1 — Know Before You Swap on Solana
+# ClearGecko v13.2 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Flagship Editorial Solana Consumer App (`4` clean tabs): Zero-AI-Slop (`0` tells on `kill_ai_slop_scan`) `DM Sans` editorial UI, Above-the-Fold 8/4 Command Stage (`1440×900` fit) w/ TradingView `lightweight-charts` `<canvas>` Candlesticks & Volume Histogram, 8-column `Market Radar` screener (`MarketRadarTable.tsx`), Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`POST /api/swap/two-sided`, `<= 7.5s` budget), Watchlist Safety Drift Monitor (`/api/watchlist/drift` + `Check Drift` & `Auto 30s`), Global `Ctrl+K`/`/` Quick-Jump & Verified JSON Audit Receipt Export (`13.1.0`), Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, `÷1..÷20` Split-Bill across `9` fiat currencies), Weekly Wallet Digest w/ Formula-Safe CSV, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow & Header-Rect Light/Obsidian-Dark Parity.*
+> *Flagship Editorial Solana Consumer App (`4` clean tabs): Zero-AI-Slop (`0` tells on `kill_ai_slop_scan`) `DM Sans` editorial UI, Above-the-Fold 8/4 Command Stage (`1440×900` fit w/ `Powered by CoinGecko API` + `CoinGecko OHLCV` + `CoinGecko Rank`), TradingView `lightweight-charts` `<canvas>` Candlesticks & Volume Histogram, 8-column `Market Radar` screener (`MarketRadarTable.tsx`), Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`POST /api/swap/two-sided`, `<= 7.5s` budget), Watchlist Safety Drift Monitor (`/api/watchlist/drift` + plain-English `Score Δ +X pts` tooltips), Global `Ctrl+K`/`/` Quick-Jump & Verified JSON Audit Receipt Export (`13.2.0`), Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, `÷1..÷20` Split-Bill across `9` fiat currencies), Weekly Wallet Digest w/ Formula-Safe CSV, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow & Header-Rect Light/Obsidian-Dark Parity.*
 
-![ClearGecko v13.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v13.2 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v13.1`)
+## Architecture & Engineering Spec Docs (`ClearGecko v13.2`)
 
 | Spec Document | Purpose |
 |---|---|
@@ -18,7 +18,7 @@
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
 | [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-34` |
 | [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Above-the-Fold Editorial FinTech Visual System, `lightweight-charts` Canvas HUD, 8-Column Market Radar Table, Two-Sided Swap Preview, POS Split-Bill UX & `48/48` Zero-Overflow Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 13.1.0`) |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 13.2.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
@@ -53,12 +53,12 @@ Switch across **4 live Solana wallet presets** — **Clean Retail Wallet** (`vin
 - **Reclaim Idle SOL Rent (0% Fee · Empty Accounts Only):** Scans strictly zero-balance SPL / Token-2022 ATAs and builds an RPC-simulated `CloseAccount`-only unsigned transaction (`POST /api/wallet/reclaim`, zero `Burn` instructions) so users recover locked `~0.00204 SOL` / account safely.
 - **Anti-Spoof Phantom Airdrop Quarantine (`classifyPhantomSpoofAirdrop` + Canonical Spoof Wash-Pool Defense):** Automatically catches unsellable canonical ticker spoofs and fake phantom airdrops (such as the `$171.06M` fake un-sellable `ETH` token inflating `JUP6LkbZ...` despite fake wash-LP reserve), quarantining `$171.06M` of phantom valuation into an expandable drawer so active net worth (`~$3.90K` real cash-out) and Wallet Hygiene Score stay uncorrupted while real listed rugs (`LIBRA`) retain full `-83%+` liquidity haircuts.
 - Syncs native SOL to live CoinGecko `/simple/price` spot so **True Jupiter Cash-Out never exceeds Paper Value**, separating live quote feed variance from real DEX liquidity haircuts.
-- Surfaces CoinGecko **Historical Realized & Unrealized DEX PnL**, Top Realized Movers, and per-holding liquidity/risk warnings formatted **100% consistently in selected fiat currency (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`)**, with inline historical scope explanation and spoof-dust detection.
+- Surfaces CoinGecko **Historical Realized & Unrealized DEX PnL**, Top Realized Movers, and per-holding liquidity/risk warnings formatted **100% consistently in selected fiat currency (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`, `JPY`, `SGD`)**, with inline historical scope explanation and spoof-dust detection.
 
 ![My Wallet Safety Digest in VND with Realized PnL and Liquidity Haircut](docs/screenshots/03-wallet-safety-digest.png)
 
 ### 3. Guarded Multi-Currency Solana Pay QR (`Pay With Any Token`)
-Price invoices in **7 local currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`) with custom notes and pay in `USDC`, `SOL`, `BONK`, `JUP`, `NVDAx`, or any custom mint:
+Price invoices in **9 fiat currencies** (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`, `JPY`, `SGD`) with custom notes and pay in `USDC`, `SOL`, `BONK`, `JUP`, `NVDAx`, or any custom mint:
 - **Zero Silent Redirects & Program/Poisoning Block (`INV-06` + `INV-12` + `v9.1`):** Validates Base58 recipient addresses cleanly (`400` on invalid input), hard-blocks Solana Program / System (`1111...1111`), Sysvar, Burn (`1nc1nerator...`), Token Mint & live RPC `executable === true` accounts (`"Address Safety Block"`), AND warns on lookalike prefix+suffix vanity poisoning with middle-character highlighting before payment.
 - **Hard Rug & Settlement Block (`INV-07` + `INV-11`):** Refuses QR emission (`safetyBlocked: true`) for un-settleable, frozen, `pausable`, `permanentDelegate`, `transferHook`, spoofed, or `>90%`-concentrated tokens, showing a calm 3-step Stripe recovery box + white QR quiet zone in Dark Mode.
 
@@ -84,7 +84,7 @@ All CoinGecko Analyst API requests execute **exclusively on the server** (`src/a
 | **Multi-Timeframe OHLCV** | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{minute\|hour\|day}` | Interactive `24H (15m)`, `48H (1H)`, and `30D (1D)` price & volume charts |
 | **Analyst Megafilter Radar** | `GET /onchain/pools/megafilter?networks=solana&min_reserve_in_usd=250000...` | Exclusive Analyst endpoint powering the *Deep Liquidity* discovery tab |
 | **Trending, New & RWA Search** | `GET /onchain/networks/solana/trending_pools`, `/new_pools`, `/onchain/search/pools` | Live discovery & search across pools and Tokenized Stocks (`xStocks`) |
-| **Spot Sync & Multi-Fiat FX** | `GET /simple/price`, `/onchain/simple/networks/solana/token_price/{mints}` | Live SOL reference sync & 7-currency FX (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`) |
+| **Spot Sync & Multi-Fiat FX** | `GET /simple/price`, `/onchain/simple/networks/solana/token_price/{mints}` | Live SOL reference sync & 9-currency FX (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`, `JPY`, `SGD`) |
 
 ---
 
@@ -177,7 +177,7 @@ src/
 ├── adapters/                       # External data gateways (CoinGecko Analyst, Solana RPC, Jupiter v1)
 ├── services/                       # Use-case orchestration (Shield, Wallet Audit, Pay Quote, Preflight, Rent Reclaim)
 ├── app/                            # Next.js App Router SSR pages, metadata, OpenGraph & /api/* routes
-│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes (v13.1.0)
+│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes (v13.2.0)
 │   ├── api/swap/two-sided/route.ts # Two-sided pre-swap cost, safety gate & read-only tx decoder
 │   ├── api/watchlist/drift/route.ts # Batch Watchlist safety/price/liquidity drift endpoint
 │   ├── api/pay/verify/route.ts     # Live Solana Pay on-chain reference confirmation

@@ -253,6 +253,13 @@ export function SafeExecutionPanel({
           </div>
         )}
       </div>
+
+      <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+        <span>
+          Powered by <strong className="font-semibold text-slate-800">CoinGecko API</strong>
+        </span>
+        <span>Solana RPC · Jupiter v1</span>
+      </div>
     </div>
   );
 }

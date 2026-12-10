@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v13.1 Complete Flagship Production Release Lock (0 AI-Slop Tells + Above-the-Fold Canvas Architecture + Wave 2)`  
-> **Evolution:** `v12.2` (`50d7eb9`) -> `v13.0` (`efc3f3f`) -> `v13.1` delivers a full architectural redesign via `ANTI_SLOP_DESIGN.md` (`0 groups, 0 hits` on `kill_ai_slop_scan.mjs`): `DM Sans` typography, Alabaster Light / Obsidian Dark `--cg-*` surface & semantic tokens, `56px` horizontal Search+Samples toolbar + asymmetric `8/4` Above-the-Fold Command Stage fitting Verdict + live TradingView `lightweight-charts` `<canvas>` Candlesticks/Volume + Action Rail inside `1440×900`, 8-column `Market Radar` screener table, honest revoked-memecoin badge gate (`BONK` -> `assetBadge: null`), consistent order-count vs USD-volume copy, localized Simulator copy, vivid Dark allocation bar (`rgb(16, 185, 129)`), and `INV-01..INV-34`.
+> **Document Status:** `ClearGecko v13.2 Complete Flagship Production Release Lock (Jury Round #16 Pixel Polish + 0 AI-Slop Tells + Above-the-Fold Canvas)`  
+> **Evolution:** `v12.2` (`50d7eb9`) -> `v13.1` (`aad8f13`) -> `v13.2` locks final pixel polish (`390px` non-overlapping mobile hero, clean Y-axis without Volume last-value overlap, `0px`-centered Header currency chip, `Powered by CoinGecko API` / `CoinGecko OHLCV` visibility above `y = 900px`, plain-English Watchlist Drift tooltips, accurate `Top Holders (8)` count, instant cached avatar render, and `9` fiat currencies across docs) while keeping `0` AI-slop tells and `INV-01..INV-34`.
 
 ---
 
@@ -16,7 +16,7 @@ Everyday Solana consumers rarely lose money because raw chain data is unavailabl
 2. **Wallet Hygiene, Poisoning Defense & Rent Recovery ("What is my wallet truly worth cleanly?"):**  
    *"Inspect any wallet address in read-only mode, strip out fake `$171M` wash-LP phantom airdrops and flag vanity address-poisoning dust, show true Jupiter exit cash-out vs historical PnL in my currency, and let me reclaim locked SOL rent from strictly zero-balance ATAs (`CloseAccount` only, `0%` fee)."*
 3. **Fail-Closed Cross-Border Solana Pay & Daylight/Night Comfort ("Can I get paid safely day or night?"):**  
-   *"Let merchants price invoices in 7 fiat currencies, block rogue/frozen/hooked tokens before a QR ever renders, catch vanity-poisoned recipient typos immediately, and operate comfortably in Light Mode (daytime retail POS) or Obsidian Dark Mode (night ergonomics) with 100% camera-scannable white QR quiet zones."*
+   *"Let merchants price invoices in 9 fiat currencies (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`, `JPY`, `SGD`), block rogue/frozen/hooked tokens before a QR ever renders, catch vanity-poisoned recipient typos immediately, and operate comfortably in Light Mode (daytime retail POS) or Obsidian Dark Mode (night ergonomics) with 100% camera-scannable white QR quiet zones."*
 
 ---
 

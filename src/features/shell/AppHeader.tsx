@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Compass, LogOut, QrCode, Search, Shield, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { ChevronDown, Compass, LogOut, QrCode, Search, Shield, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import { ThemeToggle } from "@/components/shared/ThemeToggle";
 import { FIAT_CONFIG } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
@@ -100,18 +100,27 @@ export function AppHeader({
             <span className="hidden md:inline">Guide</span>
           </button>
 
-          <select
-            aria-label="Display currency"
-            value={currency}
-            onChange={(e) => onCurrencyChange(e.target.value as FiatCurrency)}
-            className="h-11 w-[68px] rounded-md border border-slate-200 bg-white px-1.5 py-0 text-[11px] leading-tight font-semibold text-slate-700 outline-none hover:border-slate-300 sm:h-8 sm:w-auto sm:px-2 sm:text-xs"
-          >
-            {Object.entries(FIAT_CONFIG).map(([code, cfg]) => (
-              <option key={code} value={code}>
-                {cfg.code} ({cfg.symbol})
-              </option>
-            ))}
-          </select>
+          <div className="relative inline-flex min-h-[44px] items-center rounded-md border border-slate-200 bg-white transition-colors hover:border-slate-300 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-600 sm:min-h-0">
+            <span className="pointer-events-none flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 sm:px-2.5 sm:text-xs">
+              <span className="min-[375px]:hidden">{FIAT_CONFIG[currency].code}</span>
+              <span className="hidden min-[375px]:inline">
+                {FIAT_CONFIG[currency].code} ({FIAT_CONFIG[currency].symbol})
+              </span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
+            </span>
+            <select
+              aria-label="Display currency"
+              value={currency}
+              onChange={(e) => onCurrencyChange(e.target.value as FiatCurrency)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            >
+              {Object.entries(FIAT_CONFIG).map(([code, cfg]) => (
+                <option key={code} value={code} className="bg-white text-slate-900">
+                  {cfg.code} ({cfg.symbol}) — {cfg.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex items-center gap-1">
             <button

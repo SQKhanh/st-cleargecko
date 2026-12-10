@@ -136,6 +136,8 @@ export function PriceChart({
     const volSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
       priceScaleId: "vol",
+      lastValueVisible: false,
+      priceLineVisible: false,
     });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
     volSeries.setData(seriesData.volume);
@@ -234,6 +236,9 @@ export function PriceChart({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <span className="cg-inset hidden px-2 py-0.5 text-[11px] font-medium text-slate-500 sm:inline-block">
+            CoinGecko OHLCV
+          </span>
           <select
             aria-label="Chart style"
             value={chartMode}

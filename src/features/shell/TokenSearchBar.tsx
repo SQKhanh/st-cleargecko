@@ -154,7 +154,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
   const activeRates = report?.fiatRates ?? DEFAULT_FIAT_RATES;
 
   return (
-    <section data-tour="search-presets" className="cg-surface px-3 py-2.5 sm:px-4">
+    <section data-tour="search-presets" className="cg-surface px-3 py-2 sm:px-4">
       <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div ref={searchWrapRef} className="relative flex-1 xl:max-w-[500px]">
           <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-1.5 sm:flex-row">

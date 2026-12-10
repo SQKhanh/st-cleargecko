@@ -56,7 +56,7 @@ export function DeepMarketExplorer({
           {(
             [
               ["radar", "Live Market Radar"],
-              ["holders", `Top Holders (${topHolders.slice(0, 5).length})`],
+              ["holders", `Top Holders (${topHolders.slice(0, 8).length})`],
               ["trades", `DEX Trade Pulse (${sampleCount})`],
             ] as const
           ).map(([id, label]) => (

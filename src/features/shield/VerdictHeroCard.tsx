@@ -60,8 +60,8 @@ export function VerdictHeroCard({
 
   return (
     <section data-tour="verdict-card" className={embedded ? "space-y-3.5" : "cg-surface p-4 sm:p-5 space-y-3.5"}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex w-full items-start gap-3 sm:w-auto sm:min-w-0 sm:flex-1">
           <TokenAvatar imageUrl={report.imageUrl} symbol={report.symbol} size="md" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -71,12 +71,12 @@ export function VerdictHeroCard({
               {showDistinctSymbol && (
                 <span className="text-sm font-semibold text-slate-500">{report.symbol}</span>
               )}
-              <span className={`rounded border px-2 py-0.5 text-xs font-bold tracking-tight ${theme.tone}`}>
+              <span className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-xs font-bold tracking-tight ${theme.tone}`}>
                 {report.verdictLabel}
               </span>
               {report.assetBadge && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
                     report.spoofWarning
                       ? "cg-tone-risk"
                       : isTokenizedStock
@@ -210,7 +210,7 @@ export function VerdictHeroCard({
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-500 tabular-nums">
             {report.coinProfile.marketCapRank && (
               <span>
-                Rank <strong className="text-slate-900">#{report.coinProfile.marketCapRank}</strong>
+                CoinGecko Rank <strong className="text-slate-900">#{report.coinProfile.marketCapRank}</strong>
               </span>
             )}
             {report.coinProfile.athUsd && (
