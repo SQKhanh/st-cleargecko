@@ -1,13 +1,18 @@
 import type { CacheEntry, CacheStore } from "./cache-types";
 
 const REDIS_TIMEOUT_MS = 500;
+const REDIS_DELETE_TIMEOUT_MS = 2_000;
 const REDIS_CIRCUIT_OPEN_MS = 15_000;
-const PIPELINE_DEL_BATCH_SIZE = 250;
+const DEL_CHUNK_KEYS = 100;
+const WRITE_CIRCUIT_THRESHOLD = 5;
 
 export class UpstashRedisCacheStore implements CacheStore {
   readonly backendName = "upstash-redis" as const;
   private trackedKeys = new Set<string>();
+  private pendingDeleteKeys = new Set<string>();
+  private flushingDeletes: Promise<number> | null = null;
   private circuitOpenUntil = 0;
+  private writeFailureStreak = 0;
 
   constructor(
     private readonly restUrl: string,
@@ -29,6 +34,16 @@ export class UpstashRedisCacheStore implements CacheStore {
     return this.restUrl.replace(/\/+$/, "");
   }
 
+  private schedulePendingFlush(): void {
+    if (this.pendingDeleteKeys.size > 0 && !this.isCircuitOpen()) {
+      void this.flushPendingDeletes();
+    }
+  }
+
+  pendingDeleteCount(): number {
+    return this.pendingDeleteKeys.size;
+  }
+
   getFresh<T>(key: string, now: number): CacheEntry<T> | null {
     return this.localFallback.getFresh(key, now);
   }
@@ -39,6 +54,7 @@ export class UpstashRedisCacheStore implements CacheStore {
 
   set<T>(key: string, entry: CacheEntry<T>): void {
     this.localFallback.set(key, entry);
+    this.pendingDeleteKeys.delete(key);
     this.trackedKeys.delete(key);
     while (this.trackedKeys.size >= this.maxTrackedKeys) {
       const oldest = this.trackedKeys.values().next().value;
@@ -48,6 +64,7 @@ export class UpstashRedisCacheStore implements CacheStore {
     this.trackedKeys.add(key);
 
     if (this.isCircuitOpen()) return;
+    this.schedulePendingFlush();
 
     const ttlSec = Math.max(5, Math.ceil((entry.expiresAt - entry.fetchedAt) / 1000));
     const staleTtlSec = Math.max(60, Math.ceil(this.staleWindowMs / 1000));
@@ -65,15 +82,22 @@ export class UpstashRedisCacheStore implements CacheStore {
       signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
     })
       .then((res) => {
-        if (!res.ok && res.status >= 500) this.tripCircuit();
+        if (res.ok) {
+          this.writeFailureStreak = 0;
+        } else if (res.status >= 500) {
+          this.writeFailureStreak += 1;
+          if (this.writeFailureStreak >= WRITE_CIRCUIT_THRESHOLD) this.tripCircuit();
+        }
       })
       .catch(() => {
-        this.tripCircuit();
+        this.writeFailureStreak += 1;
+        if (this.writeFailureStreak >= WRITE_CIRCUIT_THRESHOLD) this.tripCircuit();
       });
   }
 
   async hydrateRemote<T>(key: string): Promise<CacheEntry<T> | null> {
     if (this.isCircuitOpen()) return null;
+    this.schedulePendingFlush();
     try {
       const url = `${this.baseUrl()}/get/${encodeURIComponent(key)}`;
       const res = await fetch(url, {
@@ -101,6 +125,7 @@ export class UpstashRedisCacheStore implements CacheStore {
 
   async hydrateStale<T>(key: string, maxStaleMs = this.staleWindowMs): Promise<CacheEntry<T> | null> {
     if (this.isCircuitOpen()) return null;
+    this.schedulePendingFlush();
     try {
       const staleKey = `stale:${key}`;
       const url = `${this.baseUrl()}/get/${encodeURIComponent(staleKey)}`;
@@ -129,34 +154,62 @@ export class UpstashRedisCacheStore implements CacheStore {
   deleteByPrefix(prefix?: string): void {
     this.localFallback.deleteByPrefix(prefix);
     const matches = Array.from(this.trackedKeys).filter((k) => !prefix || k.startsWith(prefix));
-    if (matches.length === 0) return;
-
-    const cmds: string[][] = [];
     for (const k of matches) {
       this.trackedKeys.delete(k);
-      cmds.push(["DEL", k]);
-      cmds.push(["DEL", `stale:${k}`]);
+      // Queue BEFORE checking circuit so keys survive circuit-open / burst failures without orphans
+      this.pendingDeleteKeys.add(k);
     }
+    this.schedulePendingFlush();
+  }
 
-    if (this.isCircuitOpen()) return;
-    const pipelineUrl = `${this.baseUrl()}/pipeline`;
-    for (let i = 0; i < cmds.length; i += PIPELINE_DEL_BATCH_SIZE) {
-      const chunk = cmds.slice(i, i + PIPELINE_DEL_BATCH_SIZE);
-      void fetch(pipelineUrl, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${this.restToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(chunk),
-        signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
-      })
-        .then((res) => {
-          if (!res.ok && res.status >= 500) this.tripCircuit();
-        })
-        .catch(() => {
+  async flushPendingDeletes(): Promise<number> {
+    if (this.flushingDeletes) return this.flushingDeletes;
+    if (this.pendingDeleteKeys.size === 0 || this.isCircuitOpen()) return 0;
+
+    const run = (async (): Promise<number> => {
+      let cleared = 0;
+      const pipelineUrl = `${this.baseUrl()}/pipeline`;
+      while (this.pendingDeleteKeys.size > 0 && !this.isCircuitOpen()) {
+        const batch = Array.from(this.pendingDeleteKeys).slice(0, DEL_CHUNK_KEYS);
+        if (batch.length === 0) break;
+        const cmds: string[][] = [];
+        for (const k of batch) {
+          cmds.push(["DEL", k], ["DEL", `stale:${k}`]);
+        }
+        try {
+          const res = await fetch(pipelineUrl, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${this.restToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(cmds),
+            signal: AbortSignal.timeout(REDIS_DELETE_TIMEOUT_MS),
+          });
+          if (!res.ok) {
+            if (res.status >= 500) this.tripCircuit();
+            break;
+          }
+          for (const k of batch) this.pendingDeleteKeys.delete(k);
+          cleared += batch.length;
+        } catch {
           this.tripCircuit();
-        });
+          break;
+        }
+      }
+      return cleared;
+    })();
+
+    this.flushingDeletes = run;
+    try {
+      const total = await run;
+      if (this.pendingDeleteKeys.size > 0 && !this.isCircuitOpen()) {
+        this.flushingDeletes = null;
+        return total + (await this.flushPendingDeletes());
+      }
+      return total;
+    } finally {
+      this.flushingDeletes = null;
     }
   }
 

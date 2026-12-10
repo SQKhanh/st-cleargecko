@@ -486,4 +486,56 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
     expect(await redis.hydrateRemote("breaker:2")).toBeNull();
     expect(fetchSpy.mock.calls.length).toBe(afterTripCalls);
   });
+
+  it("v11.1 CG-V11-01: deleteByPrefix queues keys safely during circuit-open burst and flushes 0 orphans upon recovery", async () => {
+    vi.useFakeTimers();
+    try {
+      const kv = new Map<string, string>();
+      const local = new BoundedMemoryCacheStore(3_000, 3_000);
+      const redis = new UpstashRedisCacheStore("https://redis.invalid", "tok", local);
+
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url.endsWith("/pipeline")) {
+          const cmds = JSON.parse(String(init?.body || "[]")) as string[][];
+          const results = cmds.map((cmd) => {
+            if (cmd[0] === "SETEX") {
+              kv.set(cmd[1], cmd[3]);
+              return { result: "OK" };
+            }
+            if (cmd[0] === "DEL") {
+              return { result: kv.delete(cmd[1]) ? 1 : 0 };
+            }
+            return { result: null };
+          });
+          return new Response(JSON.stringify(results), { status: 200 });
+        }
+        throw new DOMException("Timed out", "TimeoutError");
+      });
+
+      const now = Date.now();
+      for (let i = 0; i < 1_600; i++) {
+        redis.set(`burst:${i}`, { value: i, fetchedAt: now, expiresAt: now + 60_000, latencyMs: 1 });
+      }
+      await vi.advanceTimersByTimeAsync(10);
+      expect(kv.size).toBe(3_200);
+
+      // Trip the 15s circuit breaker right before deleteByPrefix runs
+      expect(await redis.hydrateRemote("burst:probe")).toBeNull();
+
+      redis.deleteByPrefix("burst:");
+      expect(redis.pendingDeleteCount()).toBe(1_600);
+      expect(kv.size).toBe(3_200);
+
+      // Advance past 15s circuit recovery cooldown -> flush deletes all 1,600 keys cleanly (0 orphans)
+      await vi.advanceTimersByTimeAsync(15_100);
+      const flushed = await redis.flushPendingDeletes();
+      expect(flushed).toBe(1_600);
+      expect(redis.pendingDeleteCount()).toBe(0);
+      const orphanKeys = Array.from(kv.keys()).filter((k) => k.includes("burst:"));
+      expect(orphanKeys).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

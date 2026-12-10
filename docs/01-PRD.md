@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v11.0 Production Release Lock`  
-> **Remediation Progress:** `v10.3` (`4770721`) -> `v11.0` closes all 16 Blitz & Torture-Test items (`INV-26..INV-28`: Verified Protocol/Staking pools `INF`/`jupSOL`/`ORCA`/`$250K+` CoinGecko heuristics, compound `<CANONICAL>-SOL`/`_V2`/`-2`/`.REAL` spoof quarantine, 100%-normalized Portfolio Safety Allocation bar with `0px` zero-safe width, strict `<= 8s` multi-RPC timeout + `/api/simulate` & `/api/wallet/reclaim` `503` + V8 JSON error scrub, `1,600`-key orphan-free Redis `deleteByPrefix` + `500ms` timeout / `15s` circuit breaker + `1x` pre-hydration singleflight, `8`-decimal `cbBTC` Pay formatting + `JPY`/`SGD` currencies persisted to `localStorage`, `1024×768` & `320×568` `0px`-overflow square QR UI, live `document.title` sync, `>= 10%` divergence guard, `MintTo`/`AuthorizeNonceAccount` decoding, and crisp SSR `ThemeToggle`).
+> **Document Status:** `ClearGecko v11.1 Zero-Defect Production Release Lock`  
+> **Remediation Progress:** `v11.0` (`9410917`) -> `v11.1` closes all `[LOW]`/`[MINOR]` final polish items (`CG-V11-01` `UpstashRedisCacheStore.pendingDeleteKeys` orphan-free flush queue across circuit recovery, `CG-V11-02` SSR `generateMetadata` dynamic `<title>` on cold `/?mint=...` + JSON `400` on missing-segment API routes `/api/{shield,wallet,actions/shield,actions/quote}`, and multi-viewport `768×1024` / `320×568` `0px` horizontal overflow polish).
 
 ---
 

@@ -1,7 +1,7 @@
 # Architecture Constitution, Invariants & Refactor Blueprint (`03-ARCHITECTURE.md`)
 
-> **Document Status:** `ClearGecko v11.0 Production-Hardened Clean Architecture`  
-> **Baseline (`4770721`):** `v10.3` (`131` modules `<= 300` LOC, `0` `depcruise` violations, `67/67` Vitest tests) -> `v11.0` adds `INV-26..INV-28` hardening across Domain, Infra/Redis/RPC, API `503` resilience, and Multi-Viewport UI parity.
+> **Document Status:** `ClearGecko v11.1 Production-Hardened Clean Architecture`  
+> **Baseline (`9410917`):** `v11.0` (`133` modules `<= 300` LOC, `0` `depcruise` violations, `73/73` Vitest tests) -> `v11.1` adds `CG-V11-01` (`pendingDeleteKeys` chunked `DEL` queue surviving circuit opens) and `CG-V11-02` (SSR `/?mint=` metadata + JSON `400` parent API handlers).
 
 ### `ClearGecko v11.0` Hardening Invariants (`INV-26` .. `INV-28`)
 - **`INV-26` (`Protcol Pools`, `Compound -SOL Spoofs` & `>= 10% Divergence`):** Verified institutional/liquid-staking protocols (`INF`, `jupSOL`, `ORCA`, `bSOL`, `RAY`, `DRIFT`, `PYTH`) plus live verified CoinGecko protocol pools (`isVerifiedProtocolMintSafe`: `coingeckoCoinId != null`, `reserve >= $250K`, `vol24h >= $100K`, `roundTrip < 2%`, `freezeAuthority === null`, zero dangerous Token-2022 extensions) exempt active `mintAuthority` cleanly from `55/100` score caps and Pay blocks while labeling `"Active Mint Authority (Verified Protocol / Staking Pool)"`. Compound tickers (`USDT-SOL`, `WIF-SOL`, `cbBTC-SOL`, `PYUSD-SOL`, `USDC_V2`, `BONK-2`, `SOL.REAL`) split by `/[-_/.:\s]+/` prior to punctuation stripping trigger unconditional spoof quarantine (`<= 20 HIGH_RUG_RISK`) and Pay block when `!coingeckoCoinId && canonicalMint !== mint`. `detectPriceDivergence` triggers at `>= 10%` (`ratio < 1.1`).

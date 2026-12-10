@@ -1,5 +1,16 @@
-# ClearGecko v11.0 — Blitz & Torture-Test Remediation Plan (`06-EXECUTION-PLAN.md`)
+# ClearGecko v11.1 — Zero-Defect Final Polish (`06-EXECUTION-PLAN.md`)
 
+> **Document Status:** `Completed — ClearGecko v11.1 (Zero-Defect Polish on Verified v11.0 9410917)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `137` modules, `467` deps, `0` violations, `0` tsc errors, `10/10` suites / `75/75` Vitest), `npm run build` (`exit 0`, `25` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `38/38` checks incl. `CG-V11-02` JSON `400` parent APIs & cold `/?mint=JUP` `<title>`), Playwright Multi-Viewport Audit (`48/48` checks `0px` overflow across `320×568`, `390×844`, `768×1024`, `1024×768`, `1280×800`, `1440×900` Light/Dark + `768×1024` `bodyW===768` + cold `JUP: 86/100 · ClearGecko` title + `Vote111...` `0px` green & `0.99998` bar, `0` console/page/CSP errors).
+
+### Active `v11.1` Zero-Defect Polish (`CG-V11-01..02` + Viewport Parity)
+1. **`[LOW] CG-V11-01` (`src/infra/cache-redis.ts`):** `deleteByPrefix` queues matching keys in `pendingDeleteKeys` BEFORE checking circuit breaker and deletes from queue ONLY after chunked (`100` keys/batch, `2,000ms` timeout) `POST /pipeline` `DEL` succeeds (`flushPendingDeletes()` + auto-flush on recovery; `writeFailureStreak >= 5` threshold prevents transient burst writes tripping 15s circuit prematurely). Proven `0` orphan keys across `1,600` burst keys + circuit-open recovery.
+2. **`[LOW] CG-V11-02` (`src/app/page.tsx` + `/api/{shield,wallet,actions/shield,actions/quote}/route.ts`):** Export dynamic `generateMetadata` on `/` so cold `/?mint=...` and `/?tab=...` emit dynamic `<title>` on initial SSR HTML without interaction; add JSON `400` (`no-store`) handlers on missing-segment API paths via shared `jsonMissingApiParam()` in `src/infra/security.ts`.
+3. **`[MINOR]` Multi-Viewport Polish (`AppFooter.tsx` + version `11.1.0`):** `sm:flex-wrap` footer alignment + `48/48` `0px` horizontal overflow across `320/390/768/1024/1280/1440`.
+
+---
+
+## Previous Milestone (`v11.0` `9410917` — Archived Evidence)
 > **Document Status:** `Completed — ClearGecko v11.0 (Built on Verified v10.3 4770721)`  
 > **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `133` modules, `459` deps, `0` violations, `0` tsc errors, `10/10` suites / `73/73` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `37/37` checks incl. `INF`/`jupSOL`/`ORCA` `>= 75 SAFE_TO_SWAP`, `JPY`/`SGD`, tiny `cbBTC`), Playwright Chromium Multi-Viewport Audit (`1440×900` `header <= 68px` & `<= 24` main buttons & live `document.title` & `INF` `"Active Mint Authority (Verified Protocol / Staking Pool)"`, `1024×768` `8/8` tabs Light/Dark `Connect Wallet right <= 1024`, `320×568` iPhone SE `0px` horizontal overflow + `224×224` `1:1` square QR + `0.00000013 cbBTC` + `< $0.01 USD` + `cleargecko_currency` persistence, `Vote111...` `0px` green & `0.99998` normalized allocation bar, `0` console/page/CSP errors).
 

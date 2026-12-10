@@ -156,3 +156,22 @@ export async function readJsonBodyWithLimit(
     return { ok: false, status: 400, error: "Invalid JSON request body." };
   }
 }
+
+export function jsonMissingApiParam(
+  message = "Missing required mint or wallet address parameter.",
+  actionCors = false
+): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  };
+  if (actionCors) {
+    headers["Access-Control-Allow-Origin"] = "*";
+    headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,OPTIONS";
+    headers["Access-Control-Allow-Headers"] =
+      "Content-Type, Authorization, Content-Encoding, Accept-Encoding";
+    headers["X-Action-Version"] = "2.1.3";
+    headers["X-Blockchain-Ids"] = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+  }
+  return new Response(JSON.stringify({ error: message }), { status: 400, headers });
+}

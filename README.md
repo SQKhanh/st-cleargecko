@@ -1,4 +1,4 @@
-# ClearGecko v11.0 — Know Before You Swap on Solana
+# ClearGecko v11.1 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
@@ -6,11 +6,11 @@
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
 > *Wise/Stripe-Grade Production-Hardened Solana Protection Layer: Multi-Viewport Responsive Parity (`320×568` square `1:1` Solana Pay QR & `0px` overflow · `390×844` `>= 44px` tap targets · `1024×768` wrapped header · `1440×900` `<= 68px` single-row desktop header), Verified Protocol & Staking Pool Exemptions (`INF`, `jupSOL`, `ORCA`, `bSOL`, `RAY`, `DRIFT`, `PYTH` + `$250K+` CoinGecko heuristics), Compound `<CANONICAL>-SOL` Spoof Quarantine (`13/13`), 100%-Normalized Portfolio Safety Allocation Bar (`0px` green when `0%`), `<= 8s` Multi-RPC Failover & Strict `503` `/api/simulate` + `/api/wallet/reclaim` Resilience, V8 JSON Error Scrubbing, `MintTo`/`AuthorizeNonceAccount` Decoding, `1,600+`-Key Orphan-Free Redis Prefix Cleanup + `500ms`/`15s` Circuit Breaker + `1x` Pre-Hydration Singleflight, `9` Fiat Currencies (`JPY`/`SGD` + `localStorage` persistence + `8`-decimal `cbBTC` precision), `>= 10%` Divergence Guard, Crisp SSR `ThemeToggle`, and Live `document.title` Sync.*
 
-![ClearGecko v11.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v11.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v11.0`)
+## Architecture & Engineering Spec Docs (`ClearGecko v11.1`)
 
 | Spec Document | Purpose |
 |---|---|
@@ -18,7 +18,7 @@
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
 | [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-28` |
 | [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Single-Row `<= 68px` Desktop Header, `1024×768` & `320×568` Multi-Viewport Parity, `100%` Normalized Allocation Bar, Live `document.title` Sync, Crisp SSR `ThemeToggle` & `>= 44px` Mobile Touch Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `500ms`/`15s` Redis Breaker + `1x` Singleflight, Edge CDN (`s-maxage=60`) & Deep Health (`/api/health?mode=deep`, `version: 11.0.0`) |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `500ms`/`15s` Redis Breaker w/ `pendingDeleteKeys` Queue + `1x` Singleflight, Edge CDN (`s-maxage=60`) & Deep Health (`/api/health?mode=deep`, `version: 11.1.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---

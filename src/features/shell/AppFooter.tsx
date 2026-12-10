@@ -10,7 +10,7 @@ export function AppFooter({ activeMint }: AppFooterProps) {
   return (
     <footer className="border-t border-slate-200/80 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-xs text-slate-500 sm:px-6">
-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <CoinGeckoAttribution compact />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>Solana Mainnet RPC</span>
@@ -26,7 +26,7 @@ export function AppFooter({ activeMint }: AppFooterProps) {
           </div>
         </div>
         <div className="border-t border-slate-100 pt-2.5 text-[11px] text-slate-400">
-          ClearGecko v11.0 · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+          ClearGecko v11.1 · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
         </div>
       </div>
     </footer>

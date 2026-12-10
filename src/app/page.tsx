@@ -1,14 +1,47 @@
 import React from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { fetchCgDiscovery } from "@/adapters/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { ClearGeckoShell } from "@/features/shell/ClearGeckoShell";
 import type { PresetItem } from "@/features/shell/TokenSearchBar";
 import { resolveTrustedOrigin } from "@/infra/security";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ mint?: string; tab?: string }>;
+}): Promise<Metadata> {
+  const sp = await searchParams;
+  const tab = sp.tab?.trim().toLowerCase();
+  if (tab === "radar") return { title: "Market Radar · ClearGecko" };
+  if (tab === "pay") return { title: "Pay With Token · ClearGecko" };
+  if (tab === "wallet") return { title: "My Wallet · ClearGecko" };
+
+  const mint = sp.mint?.trim();
+  if (!mint || !isValidSolanaAddress(mint)) {
+    return { title: "ClearGecko — Know Before You Swap on Solana" };
+  }
+  try {
+    const report = await Promise.race([
+      buildTokenShieldReport(mint),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+    ]);
+    if (!report) {
+      return { title: `ClearGecko Safety Check — ${mint.slice(0, 6)}...` };
+    }
+    return {
+      title: `${report.symbol}: ${report.score}/100 · ClearGecko`,
+    };
+  } catch {
+    return { title: "ClearGecko — Know Before You Swap on Solana" };
+  }
+}
 
 const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pussy|boob)/i;
 

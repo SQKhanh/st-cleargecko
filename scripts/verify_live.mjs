@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v11.0.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v11.1.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "11.0.0");
+    assert.equal(j.version, "11.1.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -573,6 +573,20 @@ async function main() {
     assert.equal(paySgd.status, 200);
     const ps = await paySgd.json();
     assert.equal(ps.fiatCurrency, "sgd");
+  });
+
+  await check("v11.1 CG-V11-02: missing-segment API routes return strict JSON 400 & cold /?mint= SSR emits dynamic title", async () => {
+    for (const p of ["/api/shield", "/api/wallet", "/api/actions/shield", "/api/actions/quote"]) {
+      const res = await fetch(`${base}${p}`);
+      assert.equal(res.status, 400, `Expected JSON 400 on ${p}, got ${res.status}`);
+      assert.ok((res.headers.get("content-type") || "").includes("application/json"), `Expected application/json on ${p}`);
+      const errJson = await res.json();
+      assert.ok(typeof errJson.error === "string" && errJson.error.length > 0);
+    }
+    const coldJupRes = await fetch(`${base}/?mint=JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN`);
+    assert.equal(coldJupRes.status, 200);
+    const coldHtml = await coldJupRes.text();
+    assert.ok(/<title>JUP:\s*\d+\/100\s*·\s*ClearGecko<\/title>/.test(coldHtml), "Expected dynamic SSR <title> on cold /?mint=JUP...");
   });
 
   await check("GET /manifest.webmanifest (PWA Manifest)", async () => {

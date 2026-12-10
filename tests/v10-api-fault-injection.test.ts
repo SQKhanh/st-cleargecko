@@ -77,9 +77,13 @@ vi.mock("@/adapters/solana", () => mockSolana);
 import { GET as healthGet } from "@/app/api/health/route";
 import { POST as payPost } from "@/app/api/pay/quote/route";
 import { POST as preflightPost } from "@/app/api/preflight/route";
+import { GET as actionsQuoteGet, POST as actionsQuotePost } from "@/app/api/actions/quote/route";
+import { GET as actionsShieldRootGet } from "@/app/api/actions/shield/route";
 import { GET as shieldActionGet } from "@/app/api/actions/shield/[mint]/route";
 import { GET as simulateGet } from "@/app/api/simulate/route";
+import { GET as shieldRootGet } from "@/app/api/shield/route";
 import { GET as shieldGet } from "@/app/api/shield/[mint]/route";
+import { GET as walletRootGet } from "@/app/api/wallet/route";
 import { GET as walletGet } from "@/app/api/wallet/[address]/route";
 import { POST as reclaimPost } from "@/app/api/wallet/reclaim/route";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
@@ -331,7 +335,19 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
 
     const healthRes = await healthGet(new Request("http://localhost:3001/api/health"));
     const healthJson = await healthRes.json();
-    expect(healthJson.version).toBe("11.0.0");
+    expect(healthJson.version).toBe("11.1.0");
+  });
+
+  it("v11.1 CG-V11-02: parent API routes missing path segments return JSON 400 with no-store headers", async () => {
+    for (const handler of [shieldRootGet, walletRootGet, actionsShieldRootGet, actionsQuoteGet, actionsQuotePost]) {
+      const res = handler();
+      expect(res.status).toBe(400);
+      expect(res.headers.get("content-type")).toContain("application/json");
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const body = await res.json();
+      expect(typeof body.error).toBe("string");
+    }
+    expect(actionsShieldRootGet().headers.get("access-control-allow-origin")).toBe("*");
   });
 
   it("v11.0 CG-BLITZ-02/04: /api/simulate and /api/wallet/reclaim map upstream failures & timeouts strictly to HTTP 503", async () => {
