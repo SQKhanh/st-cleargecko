@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
 import { UpstreamHttpError } from "@/adapters/coingecko";
 import {
-  buildJupiterSwapTransaction,
   fetchJupiterQuote,
   JupiterUpstreamError,
   summarizeRoute,
   uiAmountToAtomicString,
 } from "@/adapters/jupiter";
-import { decodeSolanaTransactionIntent, SolanaRpcError } from "@/adapters/solana";
-import {
-  DEFAULT_FIAT_RATES,
-  DEFAULT_SAMPLE_WALLET,
-  FIAT_CONFIG,
-} from "@/domain/constants";
-import {
-  computeTwoSidedFiatCost,
-  evaluateSideRisk,
-} from "@/domain/pay/two-sided-quote";
-import type { DecodedTxIntent, FiatCurrency } from "@/domain/types";
+import { SolanaRpcError } from "@/adapters/solana";
+import { DEFAULT_FIAT_RATES, DEFAULT_SAMPLE_WALLET, FIAT_CONFIG } from "@/domain/constants";
+import { computeTwoSidedFiatCost, evaluateSideRisk } from "@/domain/pay/two-sided-quote";
+import type { FiatCurrency } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   buildRateLimitHeaders,
@@ -26,59 +18,10 @@ import {
   sanitizePublicError,
 } from "@/infra/security";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
+import { decodeSwapTxBounded, raceWithDeadline } from "@/services/two-sided-swap.helper";
 
-const INTENT_BUILD_TIMEOUT_MS = 5500;
-
-async function decodeSwapTxBounded(params: {
-  userPublicKey: string;
-  inputMint: string;
-  outputMint: string;
-  inputDecimals: number;
-  inputAmountUi: number;
-  slippageBps: number;
-  includeRawTx: boolean;
-}): Promise<{
-  decodedIntent: DecodedTxIntent | null;
-  swapTransaction: string | null;
-  intentNote: string;
-}> {
-  let timerId: ReturnType<typeof setTimeout> | null = null;
-  try {
-    const built = await Promise.race([
-      buildJupiterSwapTransaction({
-        userPublicKey: params.userPublicKey,
-        inputMint: params.inputMint,
-        outputMint: params.outputMint,
-        inputDecimals: params.inputDecimals,
-        inputAmountUi: params.inputAmountUi,
-        slippageBps: params.slippageBps,
-      }),
-      new Promise<never>((_, reject) => {
-        timerId = setTimeout(
-          () => reject(new Error("Pre-sign transaction decode timed out.")),
-          INTENT_BUILD_TIMEOUT_MS
-        );
-      }),
-    ]);
-    const decoded = decodeSolanaTransactionIntent(built.swapTransaction);
-    return {
-      decodedIntent: decoded,
-      swapTransaction: params.includeRawTx ? built.swapTransaction : null,
-      intentNote: decoded
-        ? "Decoded live Jupiter swap instructions cleanly offline."
-        : "Jupiter built tx, but offline instruction layout could not be parsed.",
-    };
-  } catch {
-    return {
-      decodedIntent: null,
-      swapTransaction: null,
-      intentNote:
-        "Quote verified. Pre-sign tx decode requires a funded signer ATA or responsive swap builder.",
-    };
-  } finally {
-    if (timerId !== null) clearTimeout(timerId);
-  }
-}
+const TOTAL_ROUTE_BUDGET_MS = 7500;
+const JUPITER_CLUSTER_CAP_MS = 2500;
 
 export async function POST(req: Request) {
   const limit = await checkRateLimitAsync(req, "api:swap-two-sided", 60);
@@ -97,6 +40,11 @@ export async function POST(req: Request) {
       { status: bodyRes.status, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
   }
+
+  const routeAbort = new AbortController();
+  const routeDeadlineAt = Date.now() + TOTAL_ROUTE_BUDGET_MS;
+  const routeTimer = setTimeout(() => routeAbort.abort(), TOTAL_ROUTE_BUDGET_MS);
+  const remainingBudget = () => Math.max(0, routeDeadlineAt - Date.now());
 
   try {
     const body = bodyRes.data;
@@ -147,10 +95,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const [inputReport, outputReport] = await Promise.all([
-      buildTokenShieldReport(inputMint),
-      buildTokenShieldReport(outputMint),
-    ]);
+    const [inputReport, outputReport] = await raceWithDeadline(
+      Promise.all([
+        buildTokenShieldReport(inputMint, {
+          signal: routeAbort.signal,
+          jupiterTimeoutMs: Math.min(1800, JUPITER_CLUSTER_CAP_MS),
+        }),
+        buildTokenShieldReport(outputMint, {
+          signal: routeAbort.signal,
+          jupiterTimeoutMs: Math.min(1800, JUPITER_CLUSTER_CAP_MS),
+        }),
+      ]),
+      Math.max(1000, remainingBudget() - 1500),
+      () => new UpstreamHttpError(503, "Security scan exceeded latency budget; please retry.")
+    );
 
     const inputSide = evaluateSideRisk(inputReport, "input");
     const outputSide = evaluateSideRisk(outputReport, "output");
@@ -161,15 +119,14 @@ export async function POST(req: Request) {
       inputReport.fiatRates[fiatCurrency] ||
       DEFAULT_FIAT_RATES[fiatCurrency] ||
       1;
-
     const paidUsd = fxRate > 0 ? fiatAmount / fxRate : fiatAmount;
     const paidTokensUi = inputReport.priceUsd > 0 ? paidUsd / inputReport.priceUsd : 0;
     const atomicIn = uiAmountToAtomicString(paidTokensUi, inputReport.decimals);
 
-    if (blocked) {
+    if (blocked || !paidTokensUi || atomicIn === "0") {
       return NextResponse.json(
         {
-          blocked: true,
+          blocked,
           quoteAvailable: false,
           routeSummary: null,
           inputSide,
@@ -177,7 +134,9 @@ export async function POST(req: Request) {
           costSummary: null,
           decodedIntent: null,
           swapTransaction: null,
-          intentNote: "Swap construction blocked because at least one token triggered ClearGecko hard safety rules.",
+          intentNote: blocked
+            ? "Swap construction blocked because at least one token triggered ClearGecko hard safety rules."
+            : `Live spot price unavailable for ${inputReport.symbol}; cannot size swap input.`,
           fiatRates: outputReport.fiatRates,
           fetchedAt: new Date().toISOString(),
         },
@@ -185,32 +144,21 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!paidTokensUi || atomicIn === "0") {
-      return NextResponse.json(
-        {
-          blocked: false,
-          quoteAvailable: false,
-          routeSummary: null,
-          inputSide,
-          outputSide,
-          costSummary: null,
-          decodedIntent: null,
-          swapTransaction: null,
-          intentNote: `Live spot price unavailable for ${inputReport.symbol}; cannot size swap input.`,
-          fiatRates: outputReport.fiatRates,
-          fetchedAt: new Date().toISOString(),
-        },
-        { status: 200, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
-      );
-    }
-
+    const quoteBudget = Math.min(JUPITER_CLUSTER_CAP_MS, Math.max(300, remainingBudget() - 250));
     let quote = null;
     try {
-      quote = await fetchJupiterQuote(inputMint, outputMint, atomicIn, slippageBps);
+      quote = await raceWithDeadline(
+        fetchJupiterQuote(inputMint, outputMint, atomicIn, slippageBps, {
+          signal: routeAbort.signal,
+          timeoutMs: quoteBudget,
+        }),
+        quoteBudget,
+        () => new JupiterUpstreamError(503, "Jupiter quote timed out under latency budget.")
+      );
     } catch (qErr) {
-      if (qErr instanceof JupiterUpstreamError) {
+      if (qErr instanceof JupiterUpstreamError || routeAbort.signal.aborted) {
         return NextResponse.json(
-          { error: "Jupiter quote service is temporarily unavailable or rate-limited. Please retry shortly." },
+          { error: "Jupiter quote service is temporarily slow or rate-limited. Please retry shortly." },
           { status: 503, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
         );
       }
@@ -256,6 +204,8 @@ export async function POST(req: Request) {
       inputAmountUi: paidTokensUi,
       slippageBps,
       includeRawTx: Boolean(explicitWallet),
+      signal: routeAbort.signal,
+      timeoutMs: Math.min(JUPITER_CLUSTER_CAP_MS, Math.max(0, remainingBudget() - 100)),
     });
 
     return NextResponse.json(
@@ -279,7 +229,8 @@ export async function POST(req: Request) {
     const status =
       (err instanceof UpstreamHttpError && (err.status === 502 || err.status === 503)) ||
       (err instanceof SolanaRpcError && err.status === 503) ||
-      err instanceof JupiterUpstreamError
+      err instanceof JupiterUpstreamError ||
+      routeAbort.signal.aborted
         ? 503
         : 400;
     return NextResponse.json(
@@ -293,5 +244,7 @@ export async function POST(req: Request) {
       },
       { status, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
     );
+  } finally {
+    clearTimeout(routeTimer);
   }
 }

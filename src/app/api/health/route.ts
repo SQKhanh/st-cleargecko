@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { fetchCgFiatRates } from "@/adapters/coingecko";
 import { fetchJupiterQuote } from "@/adapters/jupiter";
 import { rpcCall } from "@/adapters/solana";
-import { BONK_MINT, USDC_MINT } from "@/domain/constants";
+import { APP_VERSION, BONK_MINT, USDC_MINT } from "@/domain/constants";
 import { getCacheStats } from "@/infra/cache";
 import {
   buildRateLimitHeaders,
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
 
   const basePayload = {
     service: "ClearGecko",
-    version: "12.1.0",
+    version: APP_VERSION,
     commitSha: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 12),
     coingeckoConfigured: Boolean(process.env.COINGECKO_API_KEY?.trim()),
     coingeckoTier: (process.env.COINGECKO_API_TIER || "pro").toLowerCase(),

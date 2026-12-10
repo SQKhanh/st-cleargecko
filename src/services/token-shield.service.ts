@@ -12,9 +12,12 @@ import {
 } from "@/domain/validation/market-sanity";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildShieldProvenance } from "./provenance";
-import { fetchShieldInputsSafe } from "./token-shield.helper";
+import { fetchShieldInputsSafe, type ShieldFetchOptions } from "./token-shield.helper";
 
-export async function buildTokenShieldReport(mintInput: string): Promise<TokenShieldReport> {
+export async function buildTokenShieldReport(
+  mintInput: string,
+  options?: ShieldFetchOptions
+): Promise<TokenShieldReport> {
   const mint = mintInput.trim();
   if (!isValidSolanaAddress(mint)) {
     throw new Error("Please enter a valid Solana token mint address.");
@@ -31,7 +34,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
     fiatRes,
     rawQuotes,
     holdersChart,
-  } = await fetchShieldInputsSafe(mint);
+  } = await fetchShieldInputsSafe(mint, options);
 
   const overview = overviewRes.overview;
   if (!overview && !onchain.rpcVerified) {
@@ -67,6 +70,37 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
   const tokenSide = pickedPool.isQuoteToken ? "quote" : "base";
   const slippageTiers = mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
+  const skipRoundTripOnJupOutage =
+    Boolean(options?.jupiterTimeoutMs) && degradedSources.includes("Jupiter Swap Quotes");
+
+  const roundTripPromise = skipRoundTripOnJupOutage
+    ? Promise.reject(new Error("Jupiter quote timed out during slippage ladder"))
+    : simulateRoundTripTrade({
+        mint,
+        symbol,
+        decimals,
+        usdAmount: 250,
+        totalReserveUsd,
+        existingBuyQuote: rawQuotes.q250,
+        signal: options?.signal,
+        timeoutMs: options?.jupiterTimeoutMs,
+      });
+
+  const boundedRoundTrip =
+    !skipRoundTripOnJupOutage && options?.jupiterTimeoutMs
+      ? (() => {
+          let t: ReturnType<typeof setTimeout> | null = null;
+          return Promise.race([
+            roundTripPromise,
+            new Promise<never>((_, rej) => {
+              t = setTimeout(() => rej(new Error("Jupiter round-trip timed out")), options.jupiterTimeoutMs);
+            }),
+          ]).finally(() => {
+            if (t !== null) clearTimeout(t);
+          });
+        })()
+      : roundTripPromise;
+
   const [ohlcvSettled, profileSettled, roundTripSettled] = await Promise.allSettled([
     primaryPoolAddress
       ? fetchCgPoolOhlcv(primaryPoolAddress, "48h", {
@@ -76,14 +110,7 @@ export async function buildTokenShieldReport(mintInput: string): Promise<TokenSh
         })
       : Promise.resolve([]),
     fetchCgCoinProfile(coingeckoCoinId),
-    simulateRoundTripTrade({
-      mint,
-      symbol,
-      decimals,
-      usdAmount: 250,
-      totalReserveUsd,
-      existingBuyQuote: rawQuotes.q250,
-    }),
+    boundedRoundTrip,
   ]);
 
   if (ohlcvSettled.status === "rejected") degradedSources.push("CoinGecko 48H OHLCV");

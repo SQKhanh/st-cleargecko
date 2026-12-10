@@ -1,6 +1,7 @@
 import { SOL_MINT, USDC_MINT } from "@/domain/constants";
 import type { RoundTripSimulation } from "@/domain/types";
 import {
+  createBoundedFetchSignal,
   fetchJupiterQuote,
   summarizeRoute,
   uiAmountToAtomicString,
@@ -20,6 +21,8 @@ export async function buildJupiterSwapTransaction(params: {
   inputDecimals?: number;
   inputAmountUi?: number;
   slippageBps?: number;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<{
   swapTransaction: string;
   outAmount: string;
@@ -38,19 +41,26 @@ export async function buildJupiterSwapTransaction(params: {
         ? uiAmountToAtomicString(Math.max(0.1, usdcAmt), 6)
         : uiAmountToAtomicString(Math.max(0.001, usdcAmt / 60), 9);
 
+  const clusterBudgetMs = Math.max(400, params.timeoutMs ?? 2500);
+  const clusterDeadline = Date.now() + clusterBudgetMs;
   const quote = await fetchJupiterQuote(
     inputMint,
     params.outputMint,
     atomicIn,
-    params.slippageBps ?? 150
+    params.slippageBps ?? 150,
+    { signal: params.signal, timeoutMs: clusterBudgetMs }
   );
   if (!quote) {
     throw new Error("No executable Jupiter route available for this token right now.");
   }
 
-  for (const endpoint of JUP_SWAP_ENDPOINTS) {
+  for (let i = 0; i < JUP_SWAP_ENDPOINTS.length; i++) {
+    if (params.signal?.aborted) break;
+    const remaining = Math.max(0, clusterDeadline - Date.now());
+    const attemptMs = remaining > 200 ? remaining : 1200;
+    const scoped = createBoundedFetchSignal(attemptMs, params.signal);
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(JUP_SWAP_ENDPOINTS[i], {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -59,7 +69,7 @@ export async function buildJupiterSwapTransaction(params: {
           wrapAndUnwrapSol: true,
           dynamicComputeUnitLimit: true,
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: scoped.signal,
       });
       if (res.ok) {
         const json = (await res.json()) as { swapTransaction?: string };
@@ -76,8 +86,11 @@ export async function buildJupiterSwapTransaction(params: {
         }
       }
     } catch {
-      // try fallback mirror
+      // try fallback mirror within remaining budget
+    } finally {
+      scoped.cleanup();
     }
+    if (Date.now() >= clusterDeadline - 200) break;
   }
 
   throw new Error("Jupiter swap builder is temporarily unavailable.");
@@ -90,6 +103,8 @@ export async function simulateRoundTripTrade(params: {
   usdAmount: number;
   totalReserveUsd: number;
   existingBuyQuote?: RawJupiterQuote | null;
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<RoundTripSimulation> {
   const usdAmount = Math.max(10, Math.min(25_000, params.usdAmount));
   const poolSharePct =
@@ -115,10 +130,11 @@ export async function simulateRoundTripTrade(params: {
   }
 
   const atomicUsdcIn = uiAmountToAtomicString(usdAmount, 6);
+  const jupOpts = { signal: params.signal, timeoutMs: params.timeoutMs };
   const buyQuote =
     params.existingBuyQuote !== undefined
       ? params.existingBuyQuote
-      : await fetchJupiterQuote(USDC_MINT, params.mint, atomicUsdcIn, 150);
+      : await fetchJupiterQuote(USDC_MINT, params.mint, atomicUsdcIn, 150, jupOpts);
 
   if (!buyQuote || !buyQuote.outAmount || buyQuote.outAmount === "0") {
     return {
@@ -141,7 +157,7 @@ export async function simulateRoundTripTrade(params: {
 
   const buyTokensUi = Number(buyQuote.outAmount) / Math.pow(10, params.decimals);
   const buyImpactPct = Math.abs(Number(buyQuote.priceImpactPct ?? 0)) * 100;
-  const sellQuote = await fetchJupiterQuote(params.mint, USDC_MINT, buyQuote.outAmount, 200);
+  const sellQuote = await fetchJupiterQuote(params.mint, USDC_MINT, buyQuote.outAmount, 200, jupOpts);
 
   if (!sellQuote || !sellQuote.outAmount || sellQuote.outAmount === "0") {
     return {

@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v12.1 Complete Production Wave 2 Release Lock`  
-> **Remediation Progress:** `v12.0` (`ef9ac73`) -> `v12.1` completes **4/4** Production features without adding any 5th tab: **1)** Two-Sided Pre-Swap Route Cost (`From -> To` in local fiat `USD/VND/EUR/JPY/SGD...`, dual-side rug check, live CoinGecko + Jupiter v1 + read-only `tx-decoder.ts` Pre-Sign Intent verification); **2)** Watchlist Safety Drift Monitor (`savedScore/savedPriceUsd/savedLiquidityUsd` snapshots + `Check Drift` / `Auto 30s` + delta badges); **3)** Global Quick-Jump (`Ctrl+K` / `/`) keyboard palette + 1-click **Export `JSON Audit Receipt`**.
+> **Document Status:** `ClearGecko v12.2 Complete Production Release Lock (Wave 2 + Bug Bounty #8 Surgical Polish)`  
+> **Remediation Progress:** `v12.0` (`ef9ac73`) -> `v12.1` (`00f638b`) -> `v12.2` completes **4/4** Production features + all Bug Bounty #8 fixes (`<= 7.5s` shared Jupiter deadline, `48/48` Header-Rect zero-clip across `320..1440px`, ticker-aware Compare deep-links, strict zero-QR invalid Pay deep-links, verdict-dynamic `SwapPreviewModal`, exact `totalRiskyCount` + numeric CSV safety, and `APP_VERSION` SSOT) without adding any 5th tab.
 
 ---
 

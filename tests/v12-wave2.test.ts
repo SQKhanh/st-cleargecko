@@ -1,6 +1,7 @@
 import { Keypair } from "@solana/web3.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  APP_VERSION,
   BONK_MINT,
   JUP_MINT,
   SOL_MINT,
@@ -127,7 +128,7 @@ function makeSideReport(overrides: Partial<SideRiskReportInput> = {}): SideRiskR
   };
 }
 
-describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
+describe("ClearGecko v12.2 Wave 2 Pure Logic & API Routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -144,7 +145,12 @@ describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
         volume24hUsd: 1_200_000,
         topPoolAddress: "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
         imageUrl: null,
-        coingeckoCoinId: mint === SOL_MINT ? "solana" : mint === JUP_MINT ? "jupiter-exchange-solana" : "bonk",
+        coingeckoCoinId:
+          mint === SOL_MINT
+            ? "solana"
+            : mint === JUP_MINT
+              ? "jupiter-exchange-solana"
+              : "bonk",
       },
       cacheHit: false,
     }));
@@ -179,7 +185,17 @@ describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
       recentTrades: [],
     });
     mockCg.fetchCgFiatRates.mockResolvedValue({
-      rates: { usd: 1, vnd: 25950, eur: 0.92, gbp: 0.77, cad: 1.43, aud: 1.52, php: 64.2, jpy: 154, sgd: 1.34 },
+      rates: {
+        usd: 1,
+        vnd: 25950,
+        eur: 0.92,
+        gbp: 0.77,
+        cad: 1.43,
+        aud: 1.52,
+        php: 64.2,
+        jpy: 154,
+        sgd: 1.34,
+      },
       solPriceUsd: 160,
     });
     mockCg.fetchCgHoldersChart.mockResolvedValue({ points: [], delta: null, changePct: null });
@@ -279,7 +295,7 @@ describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
     expect(costJpy.effectiveCostPct).toBeCloseTo(1, 2);
   });
 
-  it("INV-32 API: POST /api/swap/two-sided quotes + decodes tx safely and maps Jupiter errors to 503", async () => {
+  it("INV-32 API: POST /api/swap/two-sided quotes + decodes tx safely and stays < 8.5s when Jupiter hangs 6s", async () => {
     mockJup.fetchJupiterQuote.mockResolvedValueOnce({
       inputMint: SOL_MINT,
       outputMint: BONK_MINT,
@@ -353,7 +369,34 @@ describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
       })
     );
     expect(sameMintRes.status).toBe(400);
-  });
+
+    // CG-V121-02: Even if Jupiter stalls 6s inside both shield reports AND swap quote, total latency < 8.5s & status 503
+    const t0 = Date.now();
+    mockJup.fetchRawSlippageQuotes.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ q50: null, q250: null, q1000: null }), 6000)
+        )
+    );
+    mockJup.fetchJupiterQuote.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(null), 6000))
+    );
+    const stalledRes = await twoSidedPost(
+      new Request("http://localhost:3001/api/swap/two-sided", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          inputMint: SOL_MINT,
+          outputMint: BONK_MINT,
+          fiatCurrency: "usd",
+          fiatAmount: 25,
+        }),
+      })
+    );
+    const elapsedMs = Date.now() - t0;
+    expect(stalledRes.status).toBe(503);
+    expect(elapsedMs).toBeLessThan(8500);
+  }, 15_000);
 
   it("INV-33 Watchlist Drift: tracks delta without mutating saved baseline & serves /api/watchlist/drift", async () => {
     const entry = buildWatchlistEntryFromReport({
@@ -451,11 +494,11 @@ describe("ClearGecko v12.1 Wave 2 Pure Logic & API Routes", () => {
         onchain: makeSideReport().onchain,
         fetchedAt: "2026-12-10T14:00:00.000Z",
       },
-      "12.1.0",
+      APP_VERSION,
       { commitSha: "abc123def456" }
     );
     expect(receipt.schema).toBe("cleargecko.audit.receipt.v1");
-    expect(receipt.version).toBe("12.1.0");
+    expect(receipt.version).toBe("12.2.0");
     expect(receipt.solanaSlot).toBe(311_222_333);
     expect(receipt.commitSha).toBe("abc123def456");
     expect(receipt.dataSources).toHaveLength(1);

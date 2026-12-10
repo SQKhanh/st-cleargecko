@@ -23,7 +23,9 @@ export function usePayQuoteState(params: {
   const { currency, connectedWallet, initialPayMint, initialPayConfig, onPayMintChange } = params;
 
   const [fiatAmount, setFiatAmount] = useState<string>(
-    initialPayConfig?.amount || DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]
+    initialPayConfig?.invalidReason && initialPayConfig.hasInvalidAmount
+      ? ""
+      : initialPayConfig?.amount || DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]
   );
   const [splitCount, setSplitCount] = useState<number>(initialPayConfig?.splitCount ?? 1);
   const [payTokenMint, setPayTokenMint] = useState<string>(
@@ -35,8 +37,13 @@ export function usePayQuoteState(params: {
   const [memoNote, setMemoNote] = useState<string>(initialPayConfig?.memo ?? "Coffee & Matcha");
   const [quote, setQuote] = useState<PayQuoteResult | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorKind, setErrorKind] = useState<"amount" | "address" | "token" | null>(null);
+  const [deepLinkLockReason, setDeepLinkLockReason] = useState<string | null>(
+    initialPayConfig?.invalidReason ?? null
+  );
+  const [error, setError] = useState<string | null>(initialPayConfig?.invalidReason ?? null);
+  const [errorKind, setErrorKind] = useState<"amount" | "address" | "token" | null>(
+    initialPayConfig?.invalidReason ? "amount" : null
+  );
   const [showCustomMint, setShowCustomMint] = useState<boolean>(() =>
     Boolean(
       (initialPayConfig?.tokenMint || initialPayMint) &&
@@ -56,11 +63,22 @@ export function usePayQuoteState(params: {
   );
 
   useEffect(() => {
-    setFiatAmount((prev) => (ALL_DEFAULTS.has(prev) ? DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency] : prev));
-  }, [currency]);
+    setFiatAmount((prev) =>
+      !deepLinkLockReason && ALL_DEFAULTS.has(prev) ? DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency] : prev
+    );
+  }, [currency, deepLinkLockReason]);
 
   useEffect(() => {
     if (!initialPayConfig) return;
+    if (initialPayConfig.invalidReason) {
+      setDeepLinkLockReason(initialPayConfig.invalidReason);
+      setQuote(null);
+      setError(initialPayConfig.invalidReason);
+      setErrorKind(initialPayConfig.hasInvalidAmount ? "amount" : "token");
+      if (initialPayConfig.hasInvalidAmount) setFiatAmount("");
+      return;
+    }
+    setDeepLinkLockReason(null);
     if (initialPayConfig.amount) setFiatAmount(initialPayConfig.amount);
     if (initialPayConfig.splitCount) setSplitCount(initialPayConfig.splitCount);
     if (initialPayConfig.recipient) setRecipient(initialPayConfig.recipient);
@@ -90,7 +108,27 @@ export function usePayQuoteState(params: {
     }
   }, [connectedWallet, recipient, initialPayConfig?.recipient]);
 
+  const resetFromDeepLinkError = useCallback(() => {
+    setDeepLinkLockReason(null);
+    setFiatAmount(DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency]);
+    setSplitCount(1);
+    updatePayTokenMint(PAY_TOKEN_OPTIONS[0].mint);
+    setRecipient(connectedWallet || DEFAULT_DEMO_MERCHANT);
+    setMemoNote("Coffee & Matcha");
+    setError(null);
+    setErrorKind(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState({ mode: "pay" }, "", "/?tab=pay");
+    }
+  }, [connectedWallet, currency, updatePayTokenMint]);
+
   const fetchQuote = useCallback(async () => {
+    if (deepLinkLockReason) {
+      setQuote(null);
+      setErrorKind("amount");
+      setError(deepLinkLockReason);
+      return;
+    }
     const num = Number(fiatAmount);
     if (!fiatAmount.trim() || !Number.isFinite(num) || num < 0.01) {
       setQuote(null);
@@ -153,7 +191,7 @@ export function usePayQuoteState(params: {
     } finally {
       if (reqId === latestQuoteReqRef.current) setLoading(false);
     }
-  }, [currency, fiatAmount, payTokenMint, recipient, memoNote, splitCount]);
+  }, [currency, deepLinkLockReason, fiatAmount, payTokenMint, recipient, memoNote, splitCount]);
 
   useEffect(() => {
     const t = setTimeout(() => void fetchQuote(), 250);
@@ -177,6 +215,8 @@ export function usePayQuoteState(params: {
     errorKind,
     showCustomMint,
     setShowCustomMint,
+    deepLinkLockReason,
+    resetFromDeepLinkError,
     fetchQuote,
   };
 }

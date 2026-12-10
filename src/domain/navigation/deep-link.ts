@@ -1,4 +1,4 @@
-import { FIAT_CONFIG } from "../constants";
+import { CANONICAL_PROTECTED_SYMBOLS, FIAT_CONFIG } from "../constants";
 import { sanitizeSplitCount } from "../pay/pay-policy";
 import type { FiatCurrency } from "../types";
 import { isValidSolanaAddress } from "../validation/solana-address";
@@ -10,33 +10,86 @@ export interface PayDeepLinkConfig {
   tokenMint?: string;
   splitCount?: number;
   memo?: string;
+  invalidReason?: string;
+  hasInvalidAmount?: boolean;
+}
+
+/**
+ * Resolves a Solana Base58 mint address OR canonical protected ticker (case-insensitive) to a mint address.
+ */
+export function resolveMintOrCanonicalTicker(raw: string | null | undefined): string | null {
+  const clean = (raw || "").trim();
+  if (!clean) return null;
+  if (isValidSolanaAddress(clean)) return clean;
+  const canonical = CANONICAL_PROTECTED_SYMBOLS[clean.toUpperCase()];
+  return canonical ?? null;
 }
 
 export function parsePayDeepLink(sp: URLSearchParams): PayDeepLinkConfig {
   const out: PayDeepLinkConfig = {};
-  const to = sp.get("to")?.trim();
-  if (to && isValidSolanaAddress(to)) out.recipient = to;
+  const invalidErrors: string[] = [];
 
-  const amtRaw = sp.get("amt")?.trim();
-  const amtNum = amtRaw ? Number(amtRaw) : Number.NaN;
-  if (amtRaw && Number.isFinite(amtNum) && amtNum >= 0.01 && amtNum <= 1_000_000_000) {
-    out.amount = amtRaw;
+  if (sp.has("to")) {
+    const to = sp.get("to")?.trim() ?? "";
+    if (to && isValidSolanaAddress(to)) {
+      out.recipient = to;
+    } else {
+      invalidErrors.push("Invalid Solana recipient address in payment link (?to=).");
+    }
   }
 
-  const curRaw = sp.get("cur")?.trim().toLowerCase();
-  if (curRaw && curRaw in FIAT_CONFIG) out.currency = curRaw as FiatCurrency;
+  if (sp.has("amt")) {
+    const amtRaw = sp.get("amt")?.trim() ?? "";
+    const amtNum = amtRaw ? Number(amtRaw) : Number.NaN;
+    if (amtRaw && Number.isFinite(amtNum) && amtNum >= 0.01 && amtNum <= 1_000_000_000) {
+      out.amount = amtRaw;
+    } else {
+      out.hasInvalidAmount = true;
+      invalidErrors.push("Invalid payment amount in URL (?amt=). Amount must be between 0.01 and 1,000,000,000.");
+    }
+  }
 
-  const tokenRaw = sp.get("token")?.trim();
-  if (tokenRaw && isValidSolanaAddress(tokenRaw)) out.tokenMint = tokenRaw;
+  if (sp.has("cur")) {
+    const curRaw = sp.get("cur")?.trim().toLowerCase() ?? "";
+    if (curRaw && curRaw in FIAT_CONFIG) {
+      out.currency = curRaw as FiatCurrency;
+    } else {
+      invalidErrors.push(`Unsupported currency code in payment link (?cur=${curRaw.slice(0, 12)}).`);
+    }
+  }
 
-  const splitRaw = sp.get("split")?.trim();
-  if (splitRaw) {
-    const split = sanitizeSplitCount(splitRaw);
-    if (split > 1) out.splitCount = split;
+  const rawTokenParam = sp.has("token")
+    ? sp.get("token")?.trim() ?? ""
+    : sp.has("mint")
+      ? sp.get("mint")?.trim() ?? ""
+      : null;
+  if (rawTokenParam !== null) {
+    const resolvedMint = resolveMintOrCanonicalTicker(rawTokenParam);
+    if (resolvedMint) {
+      out.tokenMint = resolvedMint;
+    } else {
+      invalidErrors.push(
+        `Unsupported or unrecognized payment token (${rawTokenParam.slice(0, 16) || "empty"}) in payment link.`
+      );
+    }
+  }
+
+  if (sp.has("split")) {
+    const splitRaw = sp.get("split")?.trim() ?? "";
+    const splitNum = splitRaw ? Number(splitRaw) : Number.NaN;
+    if (Number.isInteger(splitNum) && splitNum >= 1 && splitNum <= 20) {
+      if (splitNum > 1) out.splitCount = splitNum;
+    } else {
+      invalidErrors.push("Invalid split count in payment link (?split=). Must be an integer from 1 to 20.");
+    }
   }
 
   const memoRaw = sp.get("memo")?.trim();
   if (memoRaw) out.memo = memoRaw.slice(0, 80);
+
+  if (invalidErrors.length > 0) {
+    out.invalidReason = `${invalidErrors[0]} No QR was generated — edit parameters cleanly or click Reset.`;
+  }
 
   return out;
 }
@@ -84,9 +137,10 @@ export function parseCompareDeepLink(
   if (!raw) return null;
   const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
   if (parts.length < 2) return null;
-  if (!isValidSolanaAddress(parts[0]) || !isValidSolanaAddress(parts[1])) return null;
-  if (parts[0] === parts[1]) return null;
-  return { primaryMint: parts[0], secondaryMint: parts[1] };
+  const primaryMint = resolveMintOrCanonicalTicker(parts[0]);
+  const secondaryMint = resolveMintOrCanonicalTicker(parts[1]);
+  if (!primaryMint || !secondaryMint || primaryMint === secondaryMint) return null;
+  return { primaryMint, secondaryMint };
 }
 
 export function buildCompareDeepLink(

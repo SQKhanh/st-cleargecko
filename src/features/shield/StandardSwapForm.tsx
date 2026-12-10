@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, ArrowUpRight, Wallet, Zap } from "lucide-react";
-import { DEFAULT_SAMPLE_WALLET } from "@/domain/constants";
+import { DEFAULT_SAMPLE_WALLET, FIAT_CONFIG } from "@/domain/constants";
+import { formatCompactFiat } from "@/domain/format/fiat";
 import type {
   FiatCurrency,
   RoundTripSimulation,
@@ -149,7 +150,7 @@ export function StandardSwapForm({
     <>
       <div className="mt-4">
         <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          <span>Select USDC Amount</span>
+          <span>Select Trade Size ({FIAT_CONFIG[currency].code})</span>
           {!connectedWallet && (
             <button
               type="button"
@@ -172,7 +173,7 @@ export function StandardSwapForm({
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               }`}
             >
-              ${amt}
+              {currency === "usd" ? `$${amt}` : formatCompactFiat(amt, currency, report.fiatRates)}
             </button>
           ))}
         </div>

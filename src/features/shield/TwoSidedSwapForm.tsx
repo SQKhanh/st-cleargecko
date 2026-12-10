@@ -8,7 +8,7 @@ import {
   QUICK_PAY_AMOUNTS_BY_CURRENCY,
 } from "@/domain/pay/pay-policy";
 import { PRESET_SWAP_INPUT_TOKENS } from "@/domain/pay/two-sided-quote";
-import type { FiatCurrency } from "@/domain/types";
+import type { FiatCurrency, RiskVerdict } from "@/domain/types";
 import { safeFetchJson } from "@/shared/fetch-json";
 import { TwoSidedCustomMints } from "./TwoSidedCustomMints";
 import {
@@ -24,6 +24,7 @@ interface TwoSidedSwapFormProps {
   connectedWallet: string | null;
   onConnectWallet: () => Promise<string | null>;
   onSignAndSendTx?: (base64Tx: string) => Promise<string>;
+  onOutputSideChange?: (side: { symbol: string; score: number; verdict: RiskVerdict }) => void;
 }
 
 const SLIPPAGE_OPTIONS = [
@@ -39,6 +40,7 @@ export function TwoSidedSwapForm({
   connectedWallet,
   onConnectWallet,
   onSignAndSendTx,
+  onOutputSideChange,
 }: TwoSidedSwapFormProps) {
   const [fromMint, setFromMint] = useState<string>(
     outputMint === USDC_MINT ? SOL_MINT : USDC_MINT
@@ -96,7 +98,14 @@ export function TwoSidedSwapForm({
         signal: controller.signal,
       })
         .then((res) => {
-          if (!controller.signal.aborted) setData(res);
+          if (!controller.signal.aborted) {
+            setData(res);
+            onOutputSideChange?.({
+              symbol: res.outputSide.symbol,
+              score: res.outputSide.score,
+              verdict: res.outputSide.verdict,
+            });
+          }
         })
         .catch((e) => {
           if (!controller.signal.aborted) {
@@ -113,7 +122,7 @@ export function TwoSidedSwapForm({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [fromMint, toMint, currency, fiatAmountText, slippageBps, connectedWallet, nonce]);
+  }, [fromMint, toMint, currency, fiatAmountText, slippageBps, connectedWallet, nonce, onOutputSideChange]);
 
   const cfg = FIAT_CONFIG[currency] || FIAT_CONFIG.usd;
 

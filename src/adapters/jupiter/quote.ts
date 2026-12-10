@@ -49,38 +49,79 @@ export function summarizeRoute(quote: RawJupiterQuote | null): string | null {
   return labels.length > 0 ? labels.join(" → ") : "Jupiter Direct";
 }
 
+export interface JupiterRequestOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export function createBoundedFetchSignal(
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), Math.max(50, timeoutMs));
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
+
 export async function fetchJupiterQuote(
   inputMint: string,
   outputMint: string,
   rawAmount: number | string | bigint,
-  slippageBps = 50
+  slippageBps = 50,
+  options?: JupiterRequestOptions
 ): Promise<RawJupiterQuote | null> {
   const amtStr =
     typeof rawAmount === "number" ? String(Math.round(rawAmount)) : String(rawAmount);
   if (inputMint === outputMint || !/^\d+$/.test(amtStr) || amtStr === "0") return null;
+  if (options?.signal?.aborted) {
+    throw new JupiterUpstreamError(503, "Jupiter quote aborted by deadline.");
+  }
 
+  const totalBudgetMs = Math.max(400, options?.timeoutMs ?? 2500);
   const key = `jup:q:${inputMint}:${outputMint}:${amtStr}:${slippageBps}`;
   const { data } = await cachedFetch<RawJupiterQuote | null>(key, 30_000, async () => {
+    const deadlineAt = Date.now() + totalBudgetMs;
     let transientErr: unknown = null;
-    for (const base of JUP_QUOTE_ENDPOINTS) {
+    for (let i = 0; i < JUP_QUOTE_ENDPOINTS.length; i++) {
+      if (options?.signal?.aborted) {
+        throw new JupiterUpstreamError(503, "Jupiter quote aborted by deadline.");
+      }
+      const remaining = deadlineAt - Date.now();
+      if (remaining <= 200) break;
+
+      const attemptMs = i === 0 ? Math.min(1800, remaining) : remaining;
+      const scoped = createBoundedFetchSignal(attemptMs, options?.signal);
       try {
-        const url = `${base}?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amtStr}&slippageBps=${slippageBps}`;
+        const url = `${JUP_QUOTE_ENDPOINTS[i]}?inputMint=${encodeURIComponent(inputMint)}&outputMint=${encodeURIComponent(outputMint)}&amount=${amtStr}&slippageBps=${slippageBps}`;
         const res = await fetch(url, {
           headers: { Accept: "application/json" },
           cache: "no-store",
-          signal: AbortSignal.timeout(4000),
+          signal: scoped.signal,
         });
         if (res.ok) return (await res.json()) as RawJupiterQuote;
         if (res.status === 400 || res.status === 404) return null;
         transientErr = new JupiterUpstreamError(res.status, `Jupiter quote error (${res.status})`);
       } catch (err) {
         transientErr = err;
+      } finally {
+        scoped.cleanup();
       }
     }
     if (transientErr) {
-      throw transientErr instanceof Error
+      throw transientErr instanceof JupiterUpstreamError
         ? transientErr
-        : new JupiterUpstreamError(503, "Jupiter quote mirrors unreachable.");
+        : new JupiterUpstreamError(503, "Jupiter quote mirrors unreachable or timed out.");
     }
     return null;
   });
@@ -88,7 +129,10 @@ export async function fetchJupiterQuote(
   return data;
 }
 
-export async function fetchRawSlippageQuotes(targetMint: string): Promise<{
+export async function fetchRawSlippageQuotes(
+  targetMint: string,
+  options?: JupiterRequestOptions
+): Promise<{
   q50: RawJupiterQuote | null;
   q250: RawJupiterQuote | null;
   q1000: RawJupiterQuote | null;
@@ -97,9 +141,9 @@ export async function fetchRawSlippageQuotes(targetMint: string): Promise<{
     return { q50: null, q250: null, q1000: null };
   }
   const [q50, q250, q1000] = await Promise.all([
-    fetchJupiterQuote(USDC_MINT, targetMint, 50_000_000, 100),
-    fetchJupiterQuote(USDC_MINT, targetMint, 250_000_000, 100),
-    fetchJupiterQuote(USDC_MINT, targetMint, 1_000_000_000, 100),
+    fetchJupiterQuote(USDC_MINT, targetMint, 50_000_000, 100, options),
+    fetchJupiterQuote(USDC_MINT, targetMint, 250_000_000, 100, options),
+    fetchJupiterQuote(USDC_MINT, targetMint, 1_000_000_000, 100, options),
   ]);
   return { q50, q250, q1000 };
 }

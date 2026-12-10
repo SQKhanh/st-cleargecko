@@ -42,7 +42,7 @@ export function AppHeader({
             <span className="hidden text-[13px] font-bold tracking-tight text-slate-900 min-[360px]:inline sm:text-base">
               ClearGecko
             </span>
-            <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 xl:inline-block">
+            <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 min-[1400px]:inline-block">
               Solana Mainnet · Live
             </span>
           </div>
@@ -130,7 +130,7 @@ export function AppHeader({
             aria-label="Display currency"
             value={currency}
             onChange={(e) => onCurrencyChange(e.target.value as FiatCurrency)}
-            className="min-h-[44px] w-[72px] rounded-xl border border-slate-200 bg-white px-1.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none hover:border-slate-300 sm:min-h-0 sm:w-auto sm:px-2.5 sm:text-xs"
+            className="min-h-[44px] w-[68px] rounded-xl border border-slate-200 bg-white px-1.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none hover:border-slate-300 sm:min-h-0 sm:w-auto sm:px-2.5 sm:text-xs"
           >
             {Object.entries(FIAT_CONFIG).map(([code, cfg]) => (
               <option key={code} value={code}>
@@ -142,6 +142,11 @@ export function AppHeader({
           <div className="flex items-center gap-1">
             <button
               type="button"
+              aria-label={
+                connectedWallet
+                  ? `Connected wallet ${connectedWallet.slice(0, 4)}..${connectedWallet.slice(-4)}`
+                  : "Connect Wallet"
+              }
               onClick={onConnectWallet}
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-2 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:min-h-0 sm:min-w-0 sm:px-3"
             >

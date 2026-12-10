@@ -58,6 +58,8 @@ export function PayView({
     errorKind,
     showCustomMint,
     setShowCustomMint,
+    deepLinkLockReason,
+    resetFromDeepLinkError,
     fetchQuote,
   } = usePayQuoteState({
     currency,
@@ -221,9 +223,25 @@ export function PayView({
           </button>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div
+              data-testid={deepLinkLockReason ? "pay-deeplink-error" : "pay-error-banner"}
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {deepLinkLockReason && (
+                <button
+                  type="button"
+                  data-testid="pay-reset-link-btn"
+                  onClick={resetFromDeepLinkError}
+                  className="shrink-0 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+                >
+                  Reset Form
+                </button>
+              )}
             </div>
           )}
         </div>

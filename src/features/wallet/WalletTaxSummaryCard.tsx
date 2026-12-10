@@ -164,7 +164,12 @@ export function WalletTaxSummaryCard({
           <div className="flex items-center gap-1.5 font-bold">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
-              Risky Assets Detected in Wallet ({insights.riskyInteractions.length})
+              Risky Assets Detected in Wallet ({insights.totalRiskyCount})
+              {insights.totalRiskyCount > insights.riskyInteractions.length && (
+                <span className="ml-1 font-normal text-amber-800">
+                  (Showing top {insights.riskyInteractions.length})
+                </span>
+              )}
             </span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-2">

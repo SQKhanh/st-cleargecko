@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Code2, Copy, Download, ExternalLink, FileJson, Lock, Share2, Zap } from "lucide-react";
 import { TokenAvatar } from "@/components/TokenAvatar";
+import { APP_VERSION } from "@/domain/constants";
 import {
   buildAuditReceiptPayload,
   formatAuditReceiptFilename,
@@ -46,7 +47,7 @@ export function SafeExecutionPanel({
   }, [report.mint]);
 
   const handleExportJsonReceipt = () => {
-    const payload = buildAuditReceiptPayload(report, "12.1.0");
+    const payload = buildAuditReceiptPayload(report, APP_VERSION);
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8",
     });

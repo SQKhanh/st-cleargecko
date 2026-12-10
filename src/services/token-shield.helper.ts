@@ -37,8 +37,34 @@ const EMPTY_ONCHAIN_SEC: OnchainMintSecurity = {
  * Fetches all 9 Shield primary/secondary feeds via `Promise.allSettled` so transient upstream
  * partial failures never cascade into a 500 crash and always record `degradedSources[]` (`INV-20`).
  */
-export async function fetchShieldInputsSafe(mint: string) {
+export interface ShieldFetchOptions {
+  signal?: AbortSignal;
+  jupiterTimeoutMs?: number;
+}
+
+async function withTimeoutOrReject<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+export async function fetchShieldInputsSafe(mint: string, options?: ShieldFetchOptions) {
   const degradedSources: string[] = [];
+  const jupQuotesPromise = fetchRawSlippageQuotes(mint, {
+    signal: options?.signal,
+    timeoutMs: options?.jupiterTimeoutMs,
+  });
+  const boundedQuotesPromise = options?.jupiterTimeoutMs
+    ? withTimeoutOrReject(jupQuotesPromise, options.jupiterTimeoutMs + 100, "Jupiter Swap Quotes")
+    : jupQuotesPromise;
 
   const [
     overviewSettled,
@@ -58,7 +84,7 @@ export async function fetchShieldInputsSafe(mint: string) {
     fetchCgTokenTrades(mint),
     fetchSolanaMintSecurity(mint),
     fetchCgFiatRates(),
-    fetchRawSlippageQuotes(mint),
+    boundedQuotesPromise,
     fetchCgHoldersChart(mint),
   ]);
 

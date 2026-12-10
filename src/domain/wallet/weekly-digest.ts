@@ -1,14 +1,18 @@
-import { FIAT_CONFIG } from "../constants";
+import { APP_VERSION, FIAT_CONFIG } from "../constants";
 import type { FiatCurrency, WalletSafetyReport, WalletTokenPnlStat } from "../types";
 
 const CSV_FORMULA_PREFIX_RE = /^\s*[=+\-@]|^[\t\r]/;
+const PURE_SIGNED_DECIMAL_RE = /^-?\d+(?:\.\d+)?$/;
 
 /**
- * Neutralizes CSV/Excel/Sheets formula injection (`=CMD|...`, `+1`, `-1`, `@SUM`, `\t`, `\r`) (`INV-29`).
+ * Neutralizes CSV/Excel/Sheets formula injection while leaving pure signed numeric values intact (`INV-29`).
  */
 export function escapeCsvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '""';
   const raw = String(value);
+  if (typeof value === "number" || PURE_SIGNED_DECIMAL_RE.test(raw)) {
+    return `"${raw.replace(/"/g, '""')}"`;
+  }
   const safe = CSV_FORMULA_PREFIX_RE.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
@@ -29,6 +33,7 @@ export interface WeeklyWalletInsights {
   tokensTraded: number;
   topGainer: WalletTokenPnlStat | null;
   topLoser: WalletTokenPnlStat | null;
+  totalRiskyCount: number;
   riskyInteractions: RiskyWalletInteractionItem[];
 }
 
@@ -83,6 +88,7 @@ export function buildWeeklyWalletInsights(report: WalletSafetyReport): WeeklyWal
     tokensTraded: hasRealizedHistory ? (pnl?.totalTokensTraded ?? 0) : 0,
     topGainer,
     topLoser,
+    totalRiskyCount: riskyMap.length,
     riskyInteractions: riskyMap.slice(0, 6),
   };
 }
@@ -99,7 +105,7 @@ export function buildWalletTaxCsv(
   const row = (cells: (string | number | null | undefined)[]) =>
     cells.map(escapeCsvCell).join(",");
 
-  lines.push(row(["ClearGecko Tax & Weekly Wallet Report", "Version", "12.0.0", "Generated", report.fetchedAt]));
+  lines.push(row(["ClearGecko Tax & Weekly Wallet Report", "Version", APP_VERSION, "Generated", report.fetchedAt]));
   lines.push(row(["Wallet Address", report.walletAddress, "Display Currency", cfg.code, "FX Rate vs USD", rate]));
   lines.push(row(["Clean Cash-Out (USD)", report.realCashOutUsd.toFixed(2), `Clean Cash-Out (${cfg.code})`, (report.realCashOutUsd * rate).toFixed(cfg.decimals)]));
   lines.push(row(["Realized PnL (USD)", insights.realizedPnlUsd.toFixed(2), "Unrealized PnL (USD)", insights.unrealizedPnlUsd.toFixed(2), "Historical Tokens Traded", insights.tokensTraded]));

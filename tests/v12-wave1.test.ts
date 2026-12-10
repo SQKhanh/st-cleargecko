@@ -57,11 +57,13 @@ function makeWalletReport(overrides: Partial<WalletSafetyReport> = {}): WalletSa
 }
 
 describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
-  it("INV-29: escapeCsvCell blocks formula injection and Weekly Digest stays truthful on zero-history vs trader wallets", () => {
-    for (const malicious of ["=CMD|' /C calc'!A0", "+SUM(1,2)", "-2+3", "@SUM(1,2)", "\t=1+1", "\r+2"]) {
+  it("INV-29: escapeCsvCell blocks formula injection and Weekly Digest stays truthful on zero-history vs trader wallets", async () => {
+    for (const malicious of ["=CMD|' /C calc'!A0", "+SUM(1,2)", "-2+3", "-SUM(1,2)", "@SUM(1,2)", "\t=1+1", "\t-2+3", " =1+1", "\r+2"]) {
       const safe = escapeCsvCell(malicious);
       expect(safe.startsWith('"\'')).toBe(true);
     }
+    expect(escapeCsvCell("-3520000.00")).toBe('"-3520000.00"');
+    expect(escapeCsvCell(-42.5)).toBe('"-42.5"');
 
     const emptyHist = buildWeeklyWalletInsights(makeWalletReport());
     expect(emptyHist.hasRealizedHistory).toBe(false);
@@ -69,6 +71,27 @@ describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
     expect(emptyHist.topLoser).toBeNull();
     expect(buildWalletTaxCsv(makeWalletReport(), "usd")).toContain("No Realized Trading History");
 
+    const sevenHoldings = await Promise.all(
+      Array.from({ length: 7 }, async (_, idx) => ({
+        mint: (await Keypair.generate()).publicKey.toBase58(),
+        symbol: idx === 0 ? "@RUG" : `RUG${idx}`,
+        name: `Rug Coin ${idx}`,
+        imageUrl: null,
+        balanceUi: 100,
+        priceUsd: 0.2,
+        valueUsd: 20,
+        cashOutUsd: 0,
+        exitImpactPct: 100,
+        quoteFeedDeltaUsd: 0,
+        sellable: false,
+        priceChange24hPct: null,
+        riskTag: "UNVERIFIED" as const,
+        riskNote: "Illiquid",
+        mintAuthorityActive: true,
+        freezeAuthorityActive: false,
+        program: "SPL Token" as const,
+      }))
+    );
     const traderReport = makeWalletReport({
       pnl: {
         totalRealizedPnlUsd: 1200,
@@ -99,36 +122,18 @@ describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
           },
         ],
       },
-      holdings: [
-        {
-          mint: "Fake1111111111111111111111111111111111111111",
-          symbol: "@RUG",
-          name: "Rug Coin",
-          imageUrl: null,
-          balanceUi: 100,
-          priceUsd: 0.2,
-          valueUsd: 20,
-          cashOutUsd: 0,
-          exitImpactPct: 100,
-          quoteFeedDeltaUsd: 0,
-          sellable: false,
-          priceChange24hPct: null,
-          riskTag: "UNVERIFIED",
-          riskNote: "Illiquid",
-          mintAuthorityActive: true,
-          freezeAuthorityActive: false,
-          program: "SPL Token",
-        },
-      ],
+      holdings: sevenHoldings,
     });
 
     const insights = buildWeeklyWalletInsights(traderReport);
     expect(insights.hasRealizedHistory).toBe(true);
     expect(insights.topGainer?.realizedPnlUsd).toBe(1800);
     expect(insights.topLoser?.symbol).toBe("JUP");
-    expect(insights.riskyInteractions).toHaveLength(1);
+    expect(insights.totalRiskyCount).toBe(7);
+    expect(insights.riskyInteractions).toHaveLength(6);
 
     const csv = buildWalletTaxCsv(traderReport, "vnd");
+    expect(csv).toContain('"12.2.0"');
     expect(csv).toContain("\"'=EVIL_SYM\"");
     expect(csv).toContain("\"'@RUG\"");
     expect(csv).not.toContain('"=EVIL_SYM"');
@@ -192,6 +197,31 @@ describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
       primaryMint: BONK_MINT,
       secondaryMint: JUP_MINT,
     });
+    expect(parseCompareDeepLink(new URLSearchParams({ compare: "BONK,JUP" }))).toEqual({
+      primaryMint: BONK_MINT,
+      secondaryMint: JUP_MINT,
+    });
+    expect(parseCompareDeepLink(new URLSearchParams({ compare: "sol,usdc" }))).toEqual({
+      primaryMint: SOL_MINT,
+      secondaryMint: USDC_MINT,
+    });
     expect(parseCompareDeepLink(new URLSearchParams({ compare: `${BONK_MINT},${BONK_MINT}` }))).toBeNull();
+
+    const mintAliasParsed = parsePayDeepLink(
+      new URLSearchParams({ tab: "pay", mint: "BONK", amt: "10", split: "2" })
+    );
+    expect(mintAliasParsed.tokenMint).toBe(BONK_MINT);
+    expect(mintAliasParsed.splitCount).toBe(2);
+    expect(mintAliasParsed.invalidReason).toBeUndefined();
+
+    const badPayAmt = parsePayDeepLink(new URLSearchParams({ amt: "-100", split: "0", mint: "FLUXB" }));
+    expect(badPayAmt.hasInvalidAmount).toBe(true);
+    expect(badPayAmt.invalidReason).toContain("No QR was generated");
+
+    const badPaySplit = parsePayDeepLink(new URLSearchParams({ amt: "25", split: "0" }));
+    expect(badPaySplit.invalidReason).toContain("split");
+
+    const badPayToken = parsePayDeepLink(new URLSearchParams({ amt: "25", mint: "FLUXB" }));
+    expect(badPayToken.invalidReason).toContain("FLUXB");
   });
 });

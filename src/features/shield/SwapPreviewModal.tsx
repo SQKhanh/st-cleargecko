@@ -1,10 +1,17 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ShieldCheck, X } from "lucide-react";
-import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
+import { ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { formatFiatValue } from "@/domain/format/fiat";
+import type { FiatCurrency, RiskVerdict, TokenShieldReport } from "@/domain/types";
 import { StandardSwapForm } from "./StandardSwapForm";
 import { TwoSidedSwapForm } from "./TwoSidedSwapForm";
+
+interface ActiveOutputHeader {
+  symbol: string;
+  score: number;
+  verdict: RiskVerdict;
+}
 
 interface SwapPreviewModalProps {
   open: boolean;
@@ -28,7 +35,20 @@ export function SwapPreviewModal({
   onSignAndSendTx,
 }: SwapPreviewModalProps) {
   const [swapMode, setSwapMode] = useState<"two_sided" | "standard">("two_sided");
+  const [twoSidedOutput, setTwoSidedOutput] = useState<ActiveOutputHeader>({
+    symbol: report.symbol,
+    score: report.score,
+    verdict: report.verdict,
+  });
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setTwoSidedOutput({
+      symbol: report.symbol,
+      score: report.score,
+      verdict: report.verdict,
+    });
+  }, [report.mint, report.symbol, report.score, report.verdict]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,6 +66,20 @@ export function SwapPreviewModal({
 
   if (!open) return null;
 
+  const displayedOutput: ActiveOutputHeader =
+    swapMode === "two_sided"
+      ? twoSidedOutput
+      : { symbol: report.symbol, score: report.score, verdict: report.verdict };
+
+  const badgeClass =
+    displayedOutput.verdict === "HIGH_RUG_RISK"
+      ? "bg-rose-50 text-rose-700"
+      : displayedOutput.verdict === "PROCEED_WITH_CAUTION"
+        ? "bg-amber-50 text-amber-800"
+        : "bg-emerald-50 text-emerald-700";
+  const BadgeIcon = displayedOutput.verdict === "HIGH_RUG_RISK" ? ShieldAlert : ShieldCheck;
+  const zeroFeeLabel = formatFiatValue(0, currency, report.fiatRates);
+
   return (
     <div
       role="dialog"
@@ -61,15 +95,21 @@ export function SwapPreviewModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Pre-Sign Protection · {report.score}/100
+            <span
+              data-testid="swap-modal-verdict-badge"
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}`}
+            >
+              <BadgeIcon className="h-3.5 w-3.5" />
+              {displayedOutput.verdict === "HIGH_RUG_RISK"
+                ? "Risk Warning"
+                : "Pre-Sign Protection"}{" "}
+              · {displayedOutput.score}/100
             </span>
             <h3 id="swap-modal-title" className="mt-2 text-lg font-bold text-slate-900">
-              Swap Safely into {report.symbol}
+              Swap Safely into {displayedOutput.symbol}
             </h3>
             <p className="text-xs text-slate-500">
-              Read-only execution receipt ($0.00 ClearGecko fee) before signing.
+              Read-only execution receipt ({zeroFeeLabel} ClearGecko fee) before signing.
             </p>
           </div>
           <button
@@ -119,6 +159,7 @@ export function SwapPreviewModal({
             connectedWallet={connectedWallet}
             onConnectWallet={onConnectWallet}
             onSignAndSendTx={onSignAndSendTx}
+            onOutputSideChange={setTwoSidedOutput}
           />
         ) : (
           <StandardSwapForm

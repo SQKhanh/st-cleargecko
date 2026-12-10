@@ -3,9 +3,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { fetchCgDiscovery } from "@/adapters/coingecko";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
-import { parseCompareDeepLink } from "@/domain/navigation/deep-link";
+import { parseCompareDeepLink, resolveMintOrCanonicalTicker } from "@/domain/navigation/deep-link";
 import type { DiscoveryPoolItem, TokenShieldReport } from "@/domain/types";
-import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { ClearGeckoShell } from "@/features/shell/ClearGeckoShell";
 import type { PresetItem } from "@/features/shell/TokenSearchBar";
 import { resolveTrustedOrigin } from "@/infra/security";
@@ -25,8 +24,8 @@ export async function generateMetadata({
   if (tab === "wallet") return { title: "My Wallet · ClearGecko" };
 
   const compare = sp.compare ? parseCompareDeepLink(new URLSearchParams({ compare: sp.compare })) : null;
-  const mint = sp.mint?.trim() || compare?.primaryMint;
-  if (!mint || !isValidSolanaAddress(mint)) {
+  const mint = resolveMintOrCanonicalTicker(sp.mint) || compare?.primaryMint;
+  if (!mint) {
     return { title: "ClearGecko — Know Before You Swap on Solana" };
   }
   try {
@@ -56,7 +55,7 @@ export default async function HomePage({
   const compare = sp.compare
     ? parseCompareDeepLink(new URLSearchParams({ compare: sp.compare }))
     : null;
-  const targetMint = sp.mint?.trim() || compare?.primaryMint || BONK_MINT;
+  const targetMint = resolveMintOrCanonicalTicker(sp.mint) || compare?.primaryMint || BONK_MINT;
   const reqHeaders = await headers();
   const trustedOrigin = resolveTrustedOrigin({
     forwardedHost: reqHeaders.get("x-forwarded-host"),

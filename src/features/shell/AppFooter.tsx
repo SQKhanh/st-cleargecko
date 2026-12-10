@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { CoinGeckoAttribution } from "@/components/shared/CoinGeckoAttribution";
+import { APP_VERSION } from "@/domain/constants";
 
 interface AppFooterProps {
   activeMint: string | null;
@@ -26,7 +27,7 @@ export function AppFooter({ activeMint }: AppFooterProps) {
           </div>
         </div>
         <div className="border-t border-slate-100 pt-2.5 text-[11px] text-slate-400">
-          ClearGecko v12.1 · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+          ClearGecko v{APP_VERSION.replace(/\.0$/, "")} · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
         </div>
       </div>
     </footer>
