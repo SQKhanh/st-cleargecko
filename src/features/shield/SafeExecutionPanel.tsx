@@ -4,10 +4,7 @@ import React, { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Code2, Copy, Download, ExternalLink, FileJson, Lock, Share2, Zap } from "lucide-react";
 import { TokenAvatar } from "@/components/TokenAvatar";
 import { APP_VERSION } from "@/domain/constants";
-import {
-  buildAuditReceiptPayload,
-  formatAuditReceiptFilename,
-} from "@/domain/format/audit-receipt";
+import { buildAuditReceiptPayload, formatAuditReceiptFilename } from "@/domain/format/audit-receipt";
 import { formatCompactFiat } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
@@ -23,6 +20,7 @@ interface SafeExecutionPanelProps {
   onUnlockHighRiskChange: (checked: boolean) => void;
   onOpenSwapModal: (presetUsd?: number) => void;
   onUseForPay: (mint: string) => void;
+  embedded?: boolean;
 }
 
 export function SafeExecutionPanel({
@@ -33,11 +31,12 @@ export function SafeExecutionPanel({
   onUnlockHighRiskChange,
   onOpenSwapModal,
   onUseForPay,
+  embedded = false,
 }: SafeExecutionPanelProps) {
   const [blinkPayloadPreview, setBlinkPayloadPreview] = useState<string | null>(null);
-  const [testingBlink, setTestingBlink] = useState<boolean>(false);
-  const [blinkOpen, setBlinkOpen] = useState<boolean>(false);
-  const [jsonExported, setJsonExported] = useState<boolean>(false);
+  const [testingBlink, setTestingBlink] = useState(false);
+  const [blinkOpen, setBlinkOpen] = useState(false);
+  const [jsonExported, setJsonExported] = useState(false);
   const { copy, isCopied } = useClipboardFeedback();
   const { theme } = useThemePreference();
 
@@ -48,9 +47,7 @@ export function SafeExecutionPanel({
 
   const handleExportJsonReceipt = () => {
     const payload = buildAuditReceiptPayload(report, APP_VERSION);
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json;charset=utf-8",
-    });
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -65,9 +62,7 @@ export function SafeExecutionPanel({
 
   const isHighRisk = report.verdict === "HIGH_RUG_RISK";
   const canSwap = !isHighRisk || unlockHighRiskSwap;
-  const baseOrigin =
-    appOrigin ||
-    (typeof window !== "undefined" ? window.location.origin : "https://st-cleargecko.vercel.app");
+  const baseOrigin = appOrigin || (typeof window !== "undefined" ? window.location.origin : "https://st-cleargecko.vercel.app");
   const blinkApiUrl = `${baseOrigin}/api/actions/shield/${report.mint}`;
   const dialToUrl = `https://dial.to/?action=${encodeURIComponent(`solana-action:${blinkApiUrl}`)}`;
 
@@ -76,9 +71,7 @@ export function SafeExecutionPanel({
       `ClearGecko Safety Check: ${report.name} (${report.symbol}) — ${report.score}/100 [${report.verdictLabel}]`,
       `Mint: ${report.mint}`,
       `Liquidity: ${formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)} | Mint/Freeze: ${
-        report.onchain.mintAuthority === null && report.onchain.freezeAuthority === null
-          ? "Revoked"
-          : "Active / Regulated"
+        report.onchain.mintAuthority === null && report.onchain.freezeAuthority === null ? "Revoked" : "Active / Regulated"
       }`,
       ...report.plainEnglishBullets.map((b) => `- ${b}`),
     ].join("\n");
@@ -95,42 +88,37 @@ export function SafeExecutionPanel({
       const json = await safeFetchJson<Record<string, unknown>>(`/api/actions/shield/${report.mint}`);
       setBlinkPayloadPreview(JSON.stringify(json, null, 2));
     } catch (e) {
-      setBlinkPayloadPreview(
-        e instanceof Error ? e.message : "Unable to reach Blink endpoint."
-      );
+      setBlinkPayloadPreview(e instanceof Error ? e.message : "Unable to reach Blink endpoint.");
     } finally {
       setTestingBlink(false);
     }
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <h3 className="text-sm font-semibold text-slate-900">Safe Action, Share Card &amp; Solana Blink</h3>
+    <div className={embedded ? "border-t border-slate-100 pt-3.5" : "cg-surface p-4 sm:p-5"}>
+      <h3 className="text-sm font-semibold text-slate-900">Safe Action, Receipt &amp; Blink</h3>
       <p className="mt-0.5 text-xs text-slate-500">
-        Trade safely on Jupiter with RPC pre-flight verification, download a receipt, or trigger a live Blink.
+        Trade via Jupiter with RPC pre-flight check, export proof, or trigger a live Blink.
       </p>
 
       {isHighRisk && (
-        <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900">
+        <label className="cg-tone-risk mt-2.5 flex cursor-pointer items-start gap-2 rounded-md border p-2.5 text-xs">
           <input
             type="checkbox"
             checked={unlockHighRiskSwap}
             onChange={(e) => onUnlockHighRiskChange(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-rose-300 text-rose-600"
+            className="mt-0.5 h-4 w-4 rounded border-slate-400 text-rose-600"
           />
-          <span>
-            ClearGecko flagged this token as <strong>HIGH RUG RISK</strong>. Check this box if you explicitly
-            understand you could lose funds.
-          </span>
+          <span>ClearGecko flagged <strong>HIGH RUG RISK</strong>. Check to explicitly override guard.</span>
         </label>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="mt-3 space-y-2">
         {canSwap ? (
           <button
             type="button"
             onClick={() => onOpenSwapModal(50)}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
           >
             <Zap className="h-4 w-4 text-emerald-400" />
             Swap Safely
@@ -139,165 +127,126 @@ export function SafeExecutionPanel({
           <button
             type="button"
             disabled
-            className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-500"
+            className="inline-flex min-h-[42px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-md bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500"
           >
             <Lock className="h-4 w-4" />
             Swap Guarded
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => onUseForPay(report.mint)}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-        >
-          Use in Solana Pay
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onUseForPay(report.mint)}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            Use in Solana Pay
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadShieldCardPng(report, currency, theme)}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-600" />
+            Save Receipt PNG
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCopySummary()}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+          >
+            {isCopied("summary") ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Share2 className="h-3.5 w-3.5" />}
+            {isCopied("summary") ? "Copied Note" : "Copy TG/X Note"}
+          </button>
+          <button
+            type="button"
+            data-testid="export-json-receipt-btn"
+            onClick={handleExportJsonReceipt}
+            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            {jsonExported ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <FileJson className="h-3.5 w-3.5 text-emerald-600" />}
+            {jsonExported ? "Exported JSON" : "Export JSON"}
+          </button>
+        </div>
       </div>
 
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => downloadShieldCardPng(report, currency, theme)}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
-        >
-          <Download className="h-3.5 w-3.5 text-emerald-600" />
-          Save Receipt PNG
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleCopySummary()}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
-        >
-          {isCopied("summary") ? (
-            <>
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Copied Summary
-            </>
-          ) : (
-            <>
-              <Share2 className="h-3.5 w-3.5" />
-              Copy TG/X Note
-            </>
-          )}
-        </button>
-      </div>
-
-      <button
-        type="button"
-        data-testid="export-json-receipt-btn"
-        onClick={handleExportJsonReceipt}
-        className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:min-h-0"
-      >
-        {jsonExported ? (
-          <>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-            Exported JSON Audit Receipt
-          </>
-        ) : (
-          <>
-            <FileJson className="h-3.5 w-3.5 text-emerald-600" />
-            Export JSON Audit Receipt
-          </>
-        )}
-      </button>
-
-      <div className="mt-4 border-t border-slate-100 pt-3">
+      <div className="mt-3 border-t border-slate-100 pt-2.5">
         <button
           type="button"
           data-testid="blink-dev-toggle"
           aria-expanded={blinkOpen}
           onClick={() => setBlinkOpen((v) => !v)}
-          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900 sm:min-h-0"
+          className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
         >
-          <span>Developer Blink Tools (Actions v2 &amp; dial.to)</span>
+          <span>Developer Blink Tools</span>
           <span className="inline-flex shrink-0 items-center gap-1.5">
-            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">Live Endpoint</span>
+            <span className="cg-tone-safe rounded border px-1.5 py-0.5 text-[10px]">Actions v2</span>
             {blinkOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </span>
         </button>
 
         {blinkOpen && (
-          <div className="mt-2 rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-3">
-            <div className="flex items-start gap-3">
+          <div className="cg-inset mt-2 space-y-2.5 p-3">
+            <div className="flex items-start gap-2.5">
               <TokenAvatar imageUrl={report.imageUrl} symbol={report.symbol} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-bold text-slate-900">
-                  ClearGecko: {report.symbol} — {report.score}/100 ({report.verdictLabel})
+                  {report.symbol} — {report.score}/100 ({report.verdictLabel})
                 </div>
-                <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">{report.plainEnglishBullets[0]}</p>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {isHighRisk ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isHighRisk && !unlockHighRiskSwap}
+                    onClick={() => onOpenSwapModal(25)}
+                    className="rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {isHighRisk ? "High-Risk $25 Test" : "Swap $25 USDC"}
+                  </button>
+                  {!isHighRisk && (
                     <button
                       type="button"
-                      disabled={!unlockHighRiskSwap}
-                      onClick={() => onOpenSwapModal(25)}
-                      className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => onOpenSwapModal(100)}
+                      className="rounded bg-slate-200 px-2 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-300"
                     >
-                      Confirm High-Risk $25 Test
+                      Swap $100
                     </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onOpenSwapModal(25)}
-                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-slate-800"
-                      >
-                        Swap $25 USDC
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenSwapModal(100)}
-                        className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-200"
-                      >
-                        Swap $100 USDC
-                      </button>
-                    </>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => void copy(blinkApiUrl, "blink")}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
               >
-                {isCopied("blink") ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    Copied Blink URL
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 shrink-0" />
-                    Copy Blink URL
-                  </>
-                )}
+                {isCopied("blink") ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                {isCopied("blink") ? "Copied" : "Copy Blink"}
               </button>
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                <button
-                  type="button"
-                  onClick={() => void handleTestLiveBlink()}
-                  className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                >
-                  <Code2 className="h-3.5 w-3.5 shrink-0" />
-                  {testingBlink ? "Testing..." : blinkPayloadPreview ? "Hide JSON" : "Test Blink"}
-                </button>
-                <a
-                  href={dialToUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                >
-                  dial.to <ExternalLink className="h-3 w-3 shrink-0" />
-                </a>
-              </div>
+              <button
+                type="button"
+                onClick={() => void handleTestLiveBlink()}
+                className="inline-flex items-center justify-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+              >
+                <Code2 className="h-3 w-3" />
+                {testingBlink ? "..." : blinkPayloadPreview ? "Hide" : "Test"}
+              </button>
+              <a
+                href={dialToUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+              >
+                dial.to <ExternalLink className="h-3 w-3" />
+              </a>
             </div>
 
             {blinkPayloadPreview && (
-              <pre className="mt-3 max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-emerald-300">
+              <pre className="cg-code max-h-40 overflow-auto rounded bg-slate-900 p-2.5 text-[10px] leading-relaxed text-emerald-300">
                 {blinkPayloadPreview}
               </pre>
             )}

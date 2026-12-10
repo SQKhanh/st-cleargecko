@@ -77,96 +77,83 @@ export default async function MethodologyPage({
         </div>
       </header>
 
-      <main className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-        <section className="max-w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+      <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-7 sm:px-6">
+        <section className="cg-surface p-5 sm:p-6">
+          <span className="cg-tone-safe inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-semibold">
             <Database className="h-3.5 w-3.5" />
             Zero Mock Data · 100% Verifiable Scoring
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-[-0.025em] sm:text-3xl">
+          <h1 className="mt-2.5 text-2xl font-bold tracking-[-0.025em] sm:text-3xl">
             How ClearGecko Scores Solana Tokens (0–100)
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Every score in ClearGecko is calculated deterministically from live
-            onchain Solana RPC state, real-time CoinGecko Analyst API market data,
-            and executable Jupiter v1 swap quotes. No scores or balances are ever
-            fabricated.
+            Every score in ClearGecko is calculated deterministically from live onchain Solana RPC state, real-time CoinGecko Analyst API market data, and executable Jupiter v1 swap quotes.
           </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+          <div className="mt-5 flex flex-wrap divide-y divide-slate-100 rounded-md border border-slate-200 md:flex-nowrap md:divide-x md:divide-y-0">
+            <div className="flex-1 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">SAFE TO SWAP</span>
+                <span className="cg-tone-safe rounded border px-2 py-0.5 text-xs font-bold">SAFE TO SWAP</span>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">75 – 100</span>
               </div>
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
                 Controls locked (or verified issuer), healthy pool liquidity, and low swap impact.
               </p>
             </div>
-            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+            <div className="flex-1 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">CAUTION</span>
+                <span className="cg-tone-caution rounded border px-2 py-0.5 text-xs font-bold">CAUTION</span>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">45 – 74</span>
               </div>
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
                 Moderate liquidity, concentrated holders, or elevated slippage — size small.
               </p>
             </div>
-            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+            <div className="flex-1 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">HIGH RUG RISK</span>
+                <span className="cg-tone-risk rounded border px-2 py-0.5 text-xs font-bold">HIGH RUG RISK</span>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">0 – 44</span>
               </div>
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">
                 Active freeze/mint authority, lookalike spoof ticker, or ultra-thin exit liquidity.
               </p>
             </div>
           </div>
         </section>
 
-        <section className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <section className="cg-surface divide-y divide-slate-100">
           {pillars.map((p) => (
             <div key={p.name} className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-slate-900">{p.name}</h2>
-                <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
+                <h2 className="text-xl font-bold text-slate-900">{p.name}</h2>
+                <span className="cg-inset px-2 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
                   Max {p.weight}
                 </span>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                {p.details}
-              </p>
-              <div className="mt-2 text-[11px] font-semibold text-emerald-700">
-                Live Source: {p.source}
-              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{p.details}</p>
+              <div className="mt-2 text-[11px] font-semibold text-emerald-700">Live Source: {p.source}</div>
             </div>
           ))}
         </section>
 
-        <section className="max-w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <h2 className="text-sm font-bold text-slate-900">
+        <section className="cg-surface p-5">
+          <h2 className="text-xl font-bold text-slate-900">
             Wallet Paper Value vs Instant Cash-Out &amp; Historical DEX PnL
           </h2>
           <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">
             ClearGecko&apos;s Wallet Digest combines CoinGecko&apos;s exclusive Wallet Balances (
-            <code className="font-mono text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/balances</code>) and
-            Wallet PnL (<code className="font-mono text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/pnl</code>)
-            with Solana Mainnet RPC account verification and live Jupiter v1 sell quotes across
-            your top holdings. Paper valuations that lack DEX exit liquidity are flagged with an
-            explicit liquidity haircut.
+            <code className="cg-code text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/balances</code>) and
+            Wallet PnL (<code className="cg-code text-[11px] break-all sm:break-normal">/onchain/wallets/&#123;address&#125;/pnl</code>)
+            with Solana Mainnet RPC account verification and live Jupiter v1 sell quotes across your top holdings.
           </p>
-          <p className="mt-2.5 text-[11px] font-medium text-slate-500">
-            Attribution &amp; Independence Notice: CoinGecko provides live market, holder, pool,
-            and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and verdicts are
-            computed independently by ClearGecko.
+          <p className="mt-2 text-[11px] font-medium text-slate-500">
+            Attribution &amp; Independence Notice: CoinGecko provides live market, holder, pool, and wallet data; all 0–100 Shield Scores, wallet hygiene ratings, and verdicts are computed independently by ClearGecko.
           </p>
         </section>
 
-        <section className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5">
-          <h2 className="text-sm font-bold text-rose-950">
-            Hard Safety Caps, Fund Protection &amp; Spoof Defense
-          </h2>
-          <ul className="mt-2 space-y-1.5 text-xs text-rose-900">
+        <section className="cg-tone-risk rounded-lg border p-5">
+          <h2 className="text-xl font-bold">Hard Safety Caps, Fund Protection &amp; Spoof Defense</h2>
+          <ul className="mt-2 space-y-1.5 text-xs opacity-90">
             <li>• Honeypot flag detected → capped at ≤ 15/100 (HIGH RUG RISK).</li>
             <li>• Unicode homoglyph / lookalike spoof ticker → capped at ≤ 20/100.</li>
             <li>• No executable $250 exit route or &gt;25% round-trip slippage collapse → capped at ≤ 28/100 (HIGH RUG RISK).</li>

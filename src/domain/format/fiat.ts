@@ -56,7 +56,13 @@ export function formatCompactFiat(
   if (abs >= 1) {
     return `${sign}${cfg.symbol}${abs.toFixed(cfg.decimals)}`;
   }
-  return `${sign}${cfg.symbol}${abs.toFixed(4)}`;
+  if (cfg.decimals === 0) {
+    return abs >= 1 ? `${sign}${cfg.symbol}${Math.round(abs).toLocaleString("en-US")}` : `${sign}<${cfg.symbol}1`;
+  }
+  if (abs >= 0.01) {
+    return `${sign}${cfg.symbol}${abs.toFixed(cfg.decimals)}`;
+  }
+  return `${sign}<${cfg.symbol}0.01`;
 }
 
 export function formatSignedCompactFiat(

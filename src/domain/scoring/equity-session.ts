@@ -2,7 +2,7 @@ import type { EquitySessionNotice } from "../types";
 
 /**
  * Evaluates US equity regular/extended/weekend hours (Eastern Time) so tokenized
- * stock holders know when TradFi underlying markets are closed while Solana DEXs stay 24/7.
+ * stock holders know when TradFi underlying markets are closed while Solana DEXs trade continuously.
  */
 export function checkUsEquitySession(now: Date = new Date()): EquitySessionNotice {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -25,7 +25,7 @@ export function checkUsEquitySession(now: Date = new Date()): EquitySessionNotic
       label: "US Stock Market Closed (Weekend)",
       etClock,
       guidance:
-        "NYSE & Nasdaq are closed for the weekend. Onchain xStock DEX pools continue trading 24/7, but prices can drift from Friday's stock close.",
+        "NYSE & Nasdaq are closed for the weekend. Onchain xStock DEX pools continue trading continuously, but prices can drift from Friday's stock close.",
     };
   }
 
@@ -57,6 +57,6 @@ export function checkUsEquitySession(now: Date = new Date()): EquitySessionNotic
     label: "US Equities Overnight Closed",
     etClock,
     guidance:
-      "NYSE & Nasdaq reopen at 09:30 ET. Onchain pools trade 24/7 — verify $250 round-trip spread before swapping large sizes.",
+      "NYSE & Nasdaq reopen at 09:30 ET. Onchain pools trade continuously — verify $250 round-trip spread before swapping large sizes.",
   };
 }

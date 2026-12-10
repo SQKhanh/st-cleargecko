@@ -190,7 +190,7 @@ export function ExplainTip({ term }: { term: GlossaryTerm }) {
         {...getReferenceProps({
           onClick: (e) => e.stopPropagation(),
         })}
-        className="ml-1 inline-flex h-6 w-6 -my-1 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200/75 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600"
+        className="ml-1 inline-flex h-6 w-6 -my-1 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600"
       >
         <HelpCircle className="h-3.5 w-3.5" />
       </button>
@@ -202,7 +202,7 @@ export function ExplainTip({ term }: { term: GlossaryTerm }) {
             id={tooltipId}
             style={floatingStyles}
             {...getFloatingProps()}
-            className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-slate-700/80 bg-slate-900 p-3.5 text-left text-xs leading-relaxed font-normal normal-case tracking-normal text-slate-100 shadow-2xl dark:border-slate-600 dark:bg-slate-800"
+            className="z-50 w-72 max-w-[calc(100vw-24px)] rounded-lg border border-slate-700 bg-slate-900 p-3.5 text-left text-xs leading-relaxed font-normal normal-case tracking-normal text-slate-100 shadow-lg dark:border-slate-600 dark:bg-slate-800"
           >
             <FloatingArrow
               ref={arrowRef}

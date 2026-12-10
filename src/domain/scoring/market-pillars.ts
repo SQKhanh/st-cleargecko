@@ -129,9 +129,9 @@ export function scoreTradePressure(
   }
   const plainSummary =
     isRegulatedEntity && input.trades.sampleCount > 0
-      ? `Balanced institutional liquidity flow across ${input.trades.sampleCount} DEX swaps (${input.trades.buyRatioPct}% buys · ${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
+      ? `Balanced institutional liquidity flow across ${input.trades.sampleCount} DEX trade orders (${input.trades.buyRatioPct}% buy count · ${formatCompactUsd(input.trades.buyVolumeUsd)} buy vol vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sell vol).`
       : input.trades.sampleCount > 0
-        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trades were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
+        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trade orders were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} buy vol vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sell vol).`
         : "No recent swap trades detected on Solana DEX pools.";
   return {
     id: "trade_pressure",

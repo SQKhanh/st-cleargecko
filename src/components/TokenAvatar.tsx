@@ -47,7 +47,7 @@ export function TokenAvatar({ imageUrl, symbol, size = "md" }: TokenAvatarProps)
 
   return (
     <div
-      className={`relative ${dims} flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-100 to-slate-200/80 font-semibold text-slate-700 shadow-xs`}
+      className={`relative ${dims} flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100 font-semibold text-slate-700`}
     >
       <span aria-hidden={isValidImg && loaded && !failed}>{label}</span>
       {isValidImg && !failed && (

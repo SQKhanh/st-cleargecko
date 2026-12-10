@@ -1,11 +1,22 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AreaSeries,
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  HistogramSeries,
+  LineStyle,
+  createChart,
+  type IChartApi,
+} from "lightweight-charts";
 import { Loader2 } from "lucide-react";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
+import { useThemePreference } from "@/hooks/useThemePreference";
 import { safeFetchJson } from "@/shared/fetch-json";
-import { buildPriceChartGeometry } from "./price-chart.math";
+import { buildLightweightSeries } from "./price-chart.math";
 
 interface PriceChartProps {
   poolAddress: string | null;
@@ -16,9 +27,11 @@ interface PriceChartProps {
   currency: FiatCurrency;
   fiatRates: Record<FiatCurrency, number>;
   symbol: string;
+  embedded?: boolean;
 }
 
 type Timeframe = "24h" | "48h" | "30d";
+type ChartMode = "candles" | "area";
 
 export function PriceChart({
   poolAddress,
@@ -29,20 +42,25 @@ export function PriceChart({
   currency,
   fiatRates,
   symbol,
+  embedded = false,
 }: PriceChartProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>("48h");
-  const [cacheByTf, setCacheByTf] = useState<Partial<Record<Timeframe, OhlcvCandle[]>>>({
-    "48h": candles,
-  });
+  const [chartMode, setChartMode] = useState<ChartMode>("candles");
+  const [cacheByTf, setCacheByTf] = useState<Partial<Record<Timeframe, OhlcvCandle[]>>>({ "48h": candles });
   const [loadingTf, setLoadingTf] = useState<boolean>(false);
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoveredCandle, setHoveredCandle] = useState<OhlcvCandle | null>(null);
+  const [kbdIdx, setKbdIdx] = useState<number | null>(null);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
   const tfAbortRef = useRef<AbortController | null>(null);
-  const gradId = useId();
+  const { theme } = useThemePreference();
 
   useEffect(() => {
     tfAbortRef.current?.abort();
     setTimeframe("48h");
-    setHoverIdx(null);
+    setHoveredCandle(null);
+    setKbdIdx(null);
     setCacheByTf({ "48h": candles });
     setLoadingTf(false);
     return () => tfAbortRef.current?.abort();
@@ -50,7 +68,8 @@ export function PriceChart({
 
   const selectTimeframe = async (tf: Timeframe) => {
     setTimeframe(tf);
-    setHoverIdx(null);
+    setHoveredCandle(null);
+    setKbdIdx(null);
     if (cacheByTf[tf] || !poolAddress) return;
     tfAbortRef.current?.abort();
     const controller = new AbortController();
@@ -59,8 +78,7 @@ export function PriceChart({
     try {
       const sideParam = isQuoteToken ? "&tokenSide=quote" : "";
       const mintParam = mint ? `&mint=${encodeURIComponent(mint)}` : "";
-      const expParam =
-        expectedPrice && expectedPrice > 0 ? `&expectedPrice=${expectedPrice}` : "";
+      const expParam = expectedPrice && expectedPrice > 0 ? `&expectedPrice=${expectedPrice}` : "";
       const json = await safeFetchJson<{ candles?: OhlcvCandle[] }>(
         `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}${mintParam}${sideParam}${expParam}`,
         { signal: controller.signal }
@@ -75,246 +93,186 @@ export function PriceChart({
     }
   };
 
+  const fxRate = fiatRates[currency] || 1;
   const activeCandles = cacheByTf[timeframe] || candles;
+  const seriesData = useMemo(() => buildLightweightSeries(activeCandles, fxRate), [activeCandles, fxRate]);
 
-  const chart = useMemo(() => buildPriceChartGeometry(activeCandles), [activeCandles]);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || !seriesData) return;
 
-  if (!chart) {
+    const isDark = theme === "dark";
+    const bg = isDark ? "#11161e" : "#ffffff";
+    const textColor = isDark ? "#94a3b8" : "#647182";
+    const gridColor = isDark ? "rgba(148, 163, 184, 0.08)" : "rgba(15, 23, 42, 0.05)";
+    const borderColor = isDark ? "rgba(148, 163, 184, 0.16)" : "rgba(15, 23, 42, 0.10)";
+    const pos = seriesData.pctChange >= 0;
+
+    const chart = createChart(el, {
+      width: Math.max(240, el.clientWidth),
+      height: 268,
+      layout: {
+        background: { type: ColorType.Solid, color: bg },
+        textColor,
+        fontSize: 11,
+        attributionLogo: false,
+      },
+      grid: {
+        vertLines: { color: gridColor, style: LineStyle.Dotted },
+        horzLines: { color: gridColor, style: LineStyle.Dotted },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: isDark ? "#475569" : "#94a3b8", labelBackgroundColor: isDark ? "#1e293b" : "#0d131a" },
+        horzLine: { color: isDark ? "#475569" : "#94a3b8", labelBackgroundColor: isDark ? "#1e293b" : "#0d131a" },
+      },
+      rightPriceScale: { borderColor, scaleMargins: { top: 0.08, bottom: 0.24 } },
+      timeScale: { borderColor, timeVisible: timeframe !== "30d", secondsVisible: false, rightOffset: 3 },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+    });
+    chartRef.current = chart;
+
+    const volSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "vol",
+    });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.78, bottom: 0 } });
+    volSeries.setData(seriesData.volume);
+
+    if (chartMode === "candles") {
+      const candleSeries = chart.addSeries(CandlestickSeries, {
+        upColor: "#10b981",
+        downColor: "#f43f5e",
+        borderUpColor: "#10b981",
+        borderDownColor: "#f43f5e",
+        wickUpColor: "#10b981",
+        wickDownColor: "#f43f5e",
+        priceFormat: { type: "price", precision: seriesData.precision, minMove: seriesData.minMove },
+      });
+      candleSeries.setData(seriesData.candles);
+    } else {
+      const areaSeries = chart.addSeries(AreaSeries, {
+        lineColor: pos ? "#059669" : "#e11d48",
+        topColor: pos ? "rgba(16, 185, 129, 0.22)" : "rgba(244, 63, 94, 0.18)",
+        bottomColor: "rgba(16, 185, 129, 0.0)",
+        lineWidth: 2,
+        priceFormat: { type: "price", precision: seriesData.precision, minMove: seriesData.minMove },
+      });
+      areaSeries.setData(seriesData.area);
+    }
+    chart.timeScale().fitContent();
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param.time || typeof param.time !== "number") {
+        setHoveredCandle(null);
+        return;
+      }
+      setHoveredCandle(seriesData.rawByTime.get(param.time) ?? null);
+    });
+
+    const ro = new ResizeObserver((entries) => {
+      const nextW = entries[0]?.contentRect.width;
+      if (nextW && nextW > 120) chart.applyOptions({ width: Math.floor(nextW) });
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [seriesData, theme, timeframe, chartMode]);
+
+  if (!seriesData) {
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className={embedded ? "border-t border-slate-100 pt-4" : "cg-surface p-4"}>
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Price &amp; Volume History</h3>
-            <p className="text-xs text-slate-500">
-              Not enough candles yet (newly initialized liquidity pool).
-            </p>
+            <p className="text-xs text-slate-500">Not enough candles yet (newly initialized liquidity pool).</p>
           </div>
-          <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
-            CoinGecko OHLCV
-          </span>
+          <span className="cg-inset px-2 py-1 text-[11px] font-medium text-slate-600">CoinGecko OHLCV</span>
         </div>
       </div>
     );
   }
 
-  const activePt =
-    hoverIdx !== null && chart.pts[hoverIdx]
-      ? chart.pts[hoverIdx]
-      : chart.pts[chart.pts.length - 1];
-  const displayPct =
-    hoverIdx !== null && chart.first > 0
-      ? ((activePt.candle.close - chart.first) / chart.first) * 100
-      : chart.pctChange;
+  const latestRaw = seriesData.rawByTime.get(seriesData.times[seriesData.times.length - 1])!;
+  const activeCandle = hoveredCandle ?? latestRaw;
+  const displayPct = hoveredCandle && seriesData.firstClose > 0
+    ? ((hoveredCandle.close - seriesData.firstClose) / seriesData.firstClose) * 100
+    : seriesData.pctChange;
   const positive = displayPct >= 0;
-  const strokeColor = positive ? "#059669" : "#E11D48";
-  const fillTop = positive ? "rgba(16, 185, 129, 0.14)" : "rgba(225, 29, 72, 0.12)";
-
-  const activeTime = new Date(activePt.candle.timestamp * 1000).toLocaleString(
+  const activeTime = new Date(activeCandle.timestamp * 1000).toLocaleString(
     "en-US",
-    timeframe === "30d"
-      ? { month: "short", day: "numeric" }
-      : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+    timeframe === "30d" ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
   );
 
-  const tfLabel =
-    timeframe === "24h"
-      ? "24-Hour (15m)"
-      : timeframe === "30d"
-        ? "30-Day (Daily)"
-        : "48-Hour (1H)";
-
-  const plotW = chart.width - chart.padX - chart.padRight;
-  const barW = Math.max(2, plotW / chart.pts.length - 1.5);
-  const hudLeftPct = Math.max(2, Math.min(62, (activePt.x / chart.width) * 100 - 12));
-
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
+    <div data-tour="price-chart" className={embedded ? "border-t border-slate-100 pt-4" : "cg-surface p-4 sm:p-5"}>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-slate-900">
-              {symbol} · {tfLabel}
+              {symbol} Live OHLCV ({timeframe.toUpperCase()})
             </h3>
-            <span
-              className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-                positive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
-              }`}
-            >
+            <span className={`rounded border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${positive ? "cg-tone-safe" : "cg-tone-risk"}`}>
               {positive ? "+" : ""}
               {displayPct.toFixed(2)}%
             </span>
             {loadingTf && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {hoverIdx !== null ? `${activeTime} · ` : "Latest · "}
-            <strong className="text-slate-900">
-              {formatFiatValue(activePt.candle.close, currency, fiatRates)}
-            </strong>
-            <span className="ml-2 text-slate-400">
-              Vol ({currency.toUpperCase()}): {formatCompactFiat(activePt.candle.volume, currency, fiatRates)}
-            </span>
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 tabular-nums">
+            <span>{hoveredCandle ? activeTime : "Latest"}</span>
+            <span>O <strong className="text-slate-800">{formatFiatValue(activeCandle.open, currency, fiatRates)}</strong></span>
+            <span>H <strong className="text-slate-800">{formatFiatValue(activeCandle.high, currency, fiatRates)}</strong></span>
+            <span>L <strong className="text-slate-800">{formatFiatValue(activeCandle.low, currency, fiatRates)}</strong></span>
+            <span>C <strong className="text-slate-900">{formatFiatValue(activeCandle.close, currency, fiatRates)}</strong></span>
+            <span>Vol {formatCompactFiat(activeCandle.volume, currency, fiatRates)}</span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+        <div className="flex items-center gap-1.5">
+          <select
+            aria-label="Chart style"
+            value={chartMode}
+            onChange={(e) => setChartMode(e.target.value as ChartMode)}
+            className="h-8 rounded border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none sm:h-7"
+          >
+            <option value="candles">Candles</option>
+            <option value="area">Area</option>
+          </select>
+          <div className="flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
             {(["24h", "48h", "30d"] as Timeframe[]).map((tf) => (
               <button
                 key={tf}
                 type="button"
                 onClick={() => void selectTimeframe(tf)}
-                className={`min-h-[44px] rounded-md px-2.5 py-1 uppercase transition sm:min-h-0 ${
-                  timeframe === tf
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
+                className={`min-h-[36px] rounded px-2 py-1 uppercase sm:min-h-0 ${timeframe === tf ? "bg-white text-slate-900" : "text-slate-500 hover:text-slate-900"}`}
               >
                 {tf}
               </button>
             ))}
           </div>
-
-          <a
-            href="https://www.geckoterminal.com"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden rounded-md border border-slate-200/80 px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:text-slate-900 sm:inline-block"
-          >
-            GeckoTerminal
-          </a>
         </div>
       </div>
 
-      <div className="relative w-full">
-        {hoverIdx !== null && (
-          <div
-            style={{ left: `${hudLeftPct}%` }}
-            className="pointer-events-none absolute top-0 z-10 rounded-md border border-slate-200 bg-white/95 px-2.5 py-1 text-[11px] shadow-sm tabular-nums"
-          >
-            <div className="font-bold text-slate-900">
-              {formatFiatValue(activePt.candle.close, currency, fiatRates)}
-            </div>
-            <div className="text-[10px] text-slate-500">
-              {activeTime} · Vol {formatCompactFiat(activePt.candle.volume, currency, fiatRates)}
-            </div>
-          </div>
-        )}
-
-        <svg
-          viewBox={`0 0 ${chart.width} ${chart.height}`}
-          className="h-52 w-full touch-pan-y overflow-visible rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40"
-          tabIndex={0}
-          aria-label={`${symbol} ${tfLabel} interactive price chart`}
-          onMouseLeave={() => setHoverIdx(null)}
-          onTouchMove={(e) => {
-            const touch = e.touches[0];
-            if (!touch) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, (touch.clientX - rect.left) / Math.max(1, rect.width * (plotW / chart.width))));
-            setHoverIdx(Math.round(ratio * (chart.pts.length - 1)));
-          }}
-          onTouchEnd={() => setHoverIdx(null)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft") {
-              e.preventDefault();
-              setHoverIdx((prev) => Math.max(0, (prev ?? chart.pts.length - 1) - 1));
-            } else if (e.key === "ArrowRight") {
-              e.preventDefault();
-              setHoverIdx((prev) => Math.min(chart.pts.length - 1, (prev ?? chart.pts.length - 1) + 1));
-            }
-          }}
-        >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={fillTop} />
-              <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-            </linearGradient>
-          </defs>
-
-          {chart.ticks.map((tick, idx) => (
-            <g key={idx}>
-              <line
-                x1={chart.padX}
-                y1={tick.y}
-                x2={chart.width - chart.padRight}
-                y2={tick.y}
-                stroke="var(--cg-chart-grid)"
-                strokeDasharray="3 3"
-              />
-              <text
-                x={chart.width - chart.padRight + 6}
-                y={tick.y + 3}
-                fontSize="10"
-                fill="var(--cg-text-muted)"
-                className="tabular-nums"
-              >
-                {formatFiatValue(tick.label, currency, fiatRates)}
-              </text>
-            </g>
-          ))}
-
-          <path d={chart.areaPath} fill={`url(#${gradId})`} />
-          <path
-            d={chart.linePath}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {chart.pts.map((pt, idx) => (
-            <rect
-              key={`v-${pt.candle.timestamp}`}
-              x={pt.x - barW / 2}
-              y={pt.volY}
-              width={barW}
-              height={pt.volH}
-              rx={1}
-              fill={
-                hoverIdx === idx
-                  ? strokeColor
-                  : positive
-                    ? "rgba(5, 150, 105, 0.2)"
-                    : "rgba(225, 29, 72, 0.18)"
-              }
-            />
-          ))}
-
-          <line
-            x1={activePt.x}
-            y1={14}
-            x2={activePt.x}
-            y2={chart.volBottom}
-            stroke="var(--cg-chart-grid)"
-            strokeDasharray="3 3"
-          />
-          {hoverIdx !== null && (
-            <rect
-              x={activePt.x - 4}
-              y={activePt.y - 4}
-              width={8}
-              height={8}
-              rx={2}
-              fill="var(--cg-bg-surface)"
-              stroke={strokeColor}
-              strokeWidth="2.2"
-            />
-          )}
-
-          {chart.pts.map((pt, idx) => (
-            <rect
-              key={pt.candle.timestamp}
-              x={Math.max(0, pt.x - plotW / chart.pts.length / 2)}
-              y={0}
-              width={plotW / chart.pts.length}
-              height={chart.height}
-              fill="transparent"
-              onMouseEnter={() => setHoverIdx(idx)}
-            />
-          ))}
-        </svg>
-      </div>
+      <div
+        ref={containerRef}
+        tabIndex={0}
+        aria-label={`${symbol} interactive OHLCV price chart`}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const cur = kbdIdx ?? seriesData.times.length - 1;
+          const next = e.key === "ArrowLeft" ? Math.max(0, cur - 1) : Math.min(seriesData.times.length - 1, cur + 1);
+          setKbdIdx(next);
+          const candle = seriesData.rawByTime.get(seriesData.times[next]);
+          if (candle) setHoveredCandle(candle);
+        }}
+        className="w-full overflow-hidden rounded-md border border-slate-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40"
+      />
     </div>
   );
 }

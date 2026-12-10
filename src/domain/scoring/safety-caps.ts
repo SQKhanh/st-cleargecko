@@ -229,7 +229,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
         : creatorEval.regulatedAsset?.kind === "liquid_staking" || creatorEval.regulatedAsset?.kind === "protocol_token"
           ? `Protocol Pool / LST · ${creatorEval.regulatedAsset.issuer}`
           : creatorEval.verifiedProtocolPool
-            ? "Verified Protocol / Staking Pool"
+            ? "Active Mint · Verified Pool"
             : creatorEval.hasRwaCategory
               ? "Tokenized Stock · RWA"
               : null;

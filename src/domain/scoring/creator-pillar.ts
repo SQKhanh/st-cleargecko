@@ -24,19 +24,21 @@ export function scoreCreatorControl(
   // INV-03 / INV-26: Cryptographic allowlist + strict CoinGecko deep liquid pool heuristic (never metadata categories alone).
   const regulatedAsset = getRegulatedAssetByMint(input.mint);
   const isRegulatedEntity = Boolean(regulatedAsset);
-  const verifiedProtocolPool = !isRegulatedEntity && isVerifiedProtocolMintSafe(input, spoofWarning);
-  const hasRwaCategory =
-    regulatedAsset?.kind === "tokenized_stock" ||
-    (Boolean(input.coingeckoCoinId) &&
-      input.gtVerified &&
-      (input.categories || []).some((c) => /tokenized|real world asset|rwa|xstock/i.test(c)));
-
   const rawMintActive = input.rpcVerified
     ? input.mintAuthority !== null
     : input.cgMintAuthorityFlag === "yes";
   const rawFreezeActive = input.rpcVerified
     ? input.freezeAuthority !== null
     : input.cgFreezeAuthorityFlag === "yes";
+  const verifiedProtocolPool =
+    !isRegulatedEntity &&
+    rawMintActive &&
+    isVerifiedProtocolMintSafe(input, spoofWarning);
+  const hasRwaCategory =
+    regulatedAsset?.kind === "tokenized_stock" ||
+    (Boolean(input.coingeckoCoinId) &&
+      input.gtVerified &&
+      (input.categories || []).some((c) => /tokenized|real world asset|rwa|xstock/i.test(c)));
 
   const mintActive = isRegulatedEntity || verifiedProtocolPool ? false : rawMintActive;
   const freezeActive = isRegulatedEntity ? false : rawFreezeActive;

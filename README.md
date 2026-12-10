@@ -1,24 +1,24 @@
-# ClearGecko v13.0 — Know Before You Swap on Solana
+# ClearGecko v13.1 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Flagship Editorial Solana Consumer App (`4` clean tabs): Plus Jakarta Sans editorial UI (`ANTI_SLOP_DESIGN.md`), unified Hero Verdict Stage with live DEX Buy/Sell Flow Bar, Interactive Scrubbing OHLCV Chart with crosshair HUD & horizontal price grid, Stripe-clean `Market Radar` Ledger, Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`POST /api/swap/two-sided`, `<= 7.5s` budget), Watchlist Safety Drift Monitor (`/api/watchlist/drift` + `Check Drift` & `Auto 30s`), Global `Ctrl+K`/`/` Quick-Jump & Verified JSON Audit Receipt Export, Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, `÷1..÷20` Split-Bill across `9` fiat currencies), Weekly Wallet Digest w/ Formula-Safe CSV, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow & Header-Rect Light/Obsidian-Dark Parity.*
+> *Flagship Editorial Solana Consumer App (`4` clean tabs): Zero-AI-Slop (`0` tells on `kill_ai_slop_scan`) `DM Sans` editorial UI, Above-the-Fold 8/4 Command Stage (`1440×900` fit) w/ TradingView `lightweight-charts` `<canvas>` Candlesticks & Volume Histogram, 8-column `Market Radar` screener (`MarketRadarTable.tsx`), Two-Sided Pre-Swap Route Cost & Read-Only Intent Decoder (`POST /api/swap/two-sided`, `<= 7.5s` budget), Watchlist Safety Drift Monitor (`/api/watchlist/drift` + `Check Drift` & `Auto 30s`), Global `Ctrl+K`/`/` Quick-Jump & Verified JSON Audit Receipt Export (`13.1.0`), Live On-Chain Solana Pay POS Reference Verification (`/api/pay/verify`, `÷1..÷20` Split-Bill across `9` fiat currencies), Weekly Wallet Digest w/ Formula-Safe CSV, Redis L2 Cache (`UPSTASH_REDIS_REST_*` & `KV_REST_API_*`), and `48/48` Multi-Viewport Zero-Overflow & Header-Rect Light/Obsidian-Dark Parity.*
 
-![ClearGecko v13.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v13.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v13.0`)
+## Architecture & Engineering Spec Docs (`ClearGecko v13.1`)
 
 | Spec Document | Purpose |
 |---|---|
 | [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
 | [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Zero Legacy Shims & Invariants `INV-01..INV-34` |
-| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Editorial FinTech Visual System, Interactive Chart HUD, Market Radar Ledger, Two-Sided Swap Preview, Watchlist Drift Badges, POS Split-Bill UX & `48/48` Zero-Overflow Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 13.0.0`) |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Above-the-Fold Editorial FinTech Visual System, `lightweight-charts` Canvas HUD, 8-Column Market Radar Table, Two-Sided Swap Preview, POS Split-Bill UX & `48/48` Zero-Overflow Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, `<= 8s` Multi-RPC Failover, `<= 5s` Solana Pay Verifier, Upstash `KV_REST_API_*` / `UPSTASH_REDIS_REST_*` w/ `pendingDeleteKeys` Queue + `1x` Singleflight & Deep Health (`/api/health?mode=deep`, `version: 13.1.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---
@@ -177,7 +177,7 @@ src/
 ├── adapters/                       # External data gateways (CoinGecko Analyst, Solana RPC, Jupiter v1)
 ├── services/                       # Use-case orchestration (Shield, Wallet Audit, Pay Quote, Preflight, Rent Reclaim)
 ├── app/                            # Next.js App Router SSR pages, metadata, OpenGraph & /api/* routes
-│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes (v13.0.0)
+│   ├── api/health/route.ts         # Shallow uptime + ?mode=deep CoinGecko/Solana/Jupiter probes (v13.1.0)
 │   ├── api/swap/two-sided/route.ts # Two-sided pre-swap cost, safety gate & read-only tx decoder
 │   ├── api/watchlist/drift/route.ts # Batch Watchlist safety/price/liquidity drift endpoint
 │   ├── api/pay/verify/route.ts     # Live Solana Pay on-chain reference confirmation

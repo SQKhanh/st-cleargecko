@@ -1,77 +1,79 @@
+import type { CandlestickData, HistogramData, SingleValueData, UTCTimestamp } from "lightweight-charts";
 import type { OhlcvCandle } from "@/domain/types";
 
-export interface PriceChartGeometry {
-  width: number;
-  height: number;
-  padX: number;
-  padRight: number;
-  priceBottom: number;
-  volBottom: number;
-  pts: { x: number; y: number; volY: number; volH: number; candle: OhlcvCandle }[];
-  linePath: string;
-  areaPath: string;
-  min: number;
-  max: number;
+export interface PreparedChartSeries {
+  candles: CandlestickData<UTCTimestamp>[];
+  area: SingleValueData<UTCTimestamp>[];
+  volume: HistogramData<UTCTimestamp>[];
+  rawByTime: Map<number, OhlcvCandle>;
+  times: UTCTimestamp[];
+  firstClose: number;
+  lastClose: number;
   pctChange: number;
-  first: number;
-  ticks: { label: number; y: number }[];
+  precision: number;
+  minMove: number;
 }
 
-export function buildPriceChartGeometry(activeCandles: OhlcvCandle[]): PriceChartGeometry | null {
-  if (activeCandles.length < 2) return null;
-  const width = 620;
-  const height = 212;
-  const padX = 8;
-  const padRight = 76;
-  const padTop = 18;
-  const priceBottom = 152;
-  const volTop = 164;
-  const volBottom = 198;
+export function buildLightweightSeries(
+  rawCandles: OhlcvCandle[],
+  fxRate: number
+): PreparedChartSeries | null {
+  if (rawCandles.length < 2) return null;
+  const rate = Number.isFinite(fxRate) && fxRate > 0 ? fxRate : 1;
 
-  const closes = activeCandles.map((c) => c.close);
-  const min = Math.min(...closes);
-  const max = Math.max(...closes);
-  const range = max - min || min * 0.01 || 1e-9;
-  const maxVol = Math.max(...activeCandles.map((c) => c.volume), 1);
+  const deduped = new Map<number, OhlcvCandle>();
+  for (const c of rawCandles) {
+    const sec = c.timestamp > 1e12 ? Math.floor(c.timestamp / 1000) : Math.floor(c.timestamp);
+    if (!Number.isFinite(sec) || sec <= 0 || !Number.isFinite(c.close) || c.close <= 0) continue;
+    deduped.set(sec, { ...c, timestamp: sec });
+  }
 
-  const pts = activeCandles.map((c, idx) => {
-    const x =
-      padX + (idx / Math.max(1, activeCandles.length - 1)) * (width - padX - padRight);
-    const y = priceBottom - ((c.close - min) / range) * (priceBottom - padTop);
-    const volH = Math.max(2, (c.volume / maxVol) * (volBottom - volTop));
-    return { x, y, volY: volBottom - volH, volH, candle: c };
-  });
+  const sorted = Array.from(deduped.values()).sort((a, b) => a.timestamp - b.timestamp);
+  if (sorted.length < 2) return null;
 
-  const linePath = pts
-    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-    .join(" ");
-  const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${priceBottom.toFixed(
-    1
-  )} L${pts[0].x.toFixed(1)},${priceBottom.toFixed(1)} Z`;
+  const rawByTime = new Map<number, OhlcvCandle>();
+  const candles: CandlestickData<UTCTimestamp>[] = [];
+  const area: SingleValueData<UTCTimestamp>[] = [];
+  const volume: HistogramData<UTCTimestamp>[] = [];
+  const times: UTCTimestamp[] = [];
+  let maxScaled = 0;
 
-  const first = activeCandles[0].close;
-  const last = activeCandles[activeCandles.length - 1].close;
-  const pctChange = first > 0 ? ((last - first) / first) * 100 : 0;
-  const ticks = [
-    { label: max, y: padTop },
-    { label: (max + min) / 2, y: (padTop + priceBottom) / 2 },
-    { label: min, y: priceBottom },
-  ];
+  for (const c of sorted) {
+    const t = c.timestamp as UTCTimestamp;
+    const o = (c.open > 0 ? c.open : c.close) * rate;
+    const cl = c.close * rate;
+    const h = Math.max(o, cl, (c.high > 0 ? c.high : c.close) * rate);
+    const l = Math.min(o, cl, (c.low > 0 ? c.low : c.close) * rate);
+    const vol = Math.max(0, c.volume * rate);
+    if (h > maxScaled) maxScaled = h;
 
-  return {
-    width,
-    height,
-    padX,
-    padRight,
-    priceBottom,
-    volBottom,
-    pts,
-    linePath,
-    areaPath,
-    min,
-    max,
-    pctChange,
-    first,
-    ticks,
-  };
+    rawByTime.set(c.timestamp, c);
+    times.push(t);
+    candles.push({ time: t, open: o, high: h, low: l, close: cl });
+    area.push({ time: t, value: cl });
+    volume.push({
+      time: t,
+      value: vol,
+      color: cl >= o ? "rgba(16, 185, 129, 0.32)" : "rgba(244, 63, 94, 0.30)",
+    });
+  }
+
+  const firstClose = sorted[0].close;
+  const lastClose = sorted[sorted.length - 1].close;
+  const pctChange = firstClose > 0 ? ((lastClose - firstClose) / firstClose) * 100 : 0;
+
+  let precision = 2;
+  let minMove = 0.01;
+  if (maxScaled < 0.0001) {
+    precision = 8;
+    minMove = 0.00000001;
+  } else if (maxScaled < 0.01) {
+    precision = 6;
+    minMove = 0.000001;
+  } else if (maxScaled < 1) {
+    precision = 4;
+    minMove = 0.0001;
+  }
+
+  return { candles, area, volume, rawByTime, times, firstClose, lastClose, pctChange, precision, minMove };
 }

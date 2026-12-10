@@ -43,12 +43,12 @@ export function WatchlistBar({
   return (
     <div
       data-testid="watchlist-bar"
-      className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 sm:gap-2"
+      className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 sm:gap-2"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
-          <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-          Watchlist:
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
+          <Star className="h-3 w-3 text-emerald-600" />
+          Watchlist
         </span>
         {onCheckDrift && (
           <button
@@ -56,7 +56,7 @@ export function WatchlistBar({
             data-testid="watchlist-check-drift"
             disabled={checkingDrift}
             onClick={onCheckDrift}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 text-emerald-600 ${checkingDrift ? "animate-spin" : ""}`} />
             {checkingDrift ? "Checking..." : "Check Drift"}
@@ -83,36 +83,30 @@ export function WatchlistBar({
           item.verdictColor === "emerald"
             ? "text-emerald-700"
             : item.verdictColor === "amber"
-              ? "text-amber-700"
-              : "text-rose-700";
+              ? "cg-ink-warn"
+              : "text-rose-600";
         const pct = item.priceChange24hPct;
         const drift = computeWatchlistDrift(item);
         const hasChecked = Boolean(item.lastCheckedAt && item.lastCheckedAt !== item.savedAt);
         return (
           <div
             key={item.mint}
-            className={`inline-flex min-h-[44px] max-w-full items-center rounded-full border text-xs font-semibold transition sm:min-h-0 ${
-              isActive
-                ? "border-amber-400 bg-amber-50 text-slate-900"
-                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+            className={`inline-flex min-h-[38px] max-w-full items-center rounded border text-xs font-semibold transition-colors sm:min-h-0 ${
+              isActive ? "cg-tone-safe" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
             }`}
           >
             <button
               type="button"
               onClick={() => onSelectMint(item.mint)}
-              className="inline-flex min-h-[44px] min-w-0 flex-wrap items-center gap-1.5 py-1 pl-3 pr-1 sm:min-h-0 sm:pl-2.5 sm:pr-1.5"
+              className="inline-flex min-h-[38px] min-w-0 flex-wrap items-center gap-1.5 py-0.5 pl-2.5 pr-1 sm:min-h-0"
             >
               <span className="max-w-[72px] truncate">{item.symbol}</span>
-              <span className={`font-mono text-[10px] ${badgeTone}`}>{item.score}</span>
+              <span className={`cg-code text-[10px] ${badgeTone}`}>{item.score}</span>
               <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                 {formatFiatValue(item.priceUsd, currency, fiatRates)}
               </span>
               {pct !== null && Number.isFinite(pct) && (
-                <span
-                  className={`text-[10px] font-semibold tabular-nums ${
-                    pct >= 0 ? "text-emerald-600" : "text-rose-600"
-                  }`}
-                >
+                <span className={`text-[10px] font-semibold tabular-nums ${pct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                   {formatPctSigned(pct)}
                 </span>
               )}
@@ -120,10 +114,10 @@ export function WatchlistBar({
                 (drift.hasSignificantDrift ? (
                   <span
                     data-testid="watchlist-drift-badge"
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                       drift.scoreDelta < 0 || (drift.liquidityDeltaPct ?? 0) <= -10
-                        ? "bg-rose-100 text-rose-800"
-                        : "bg-amber-100 text-amber-800"
+                        ? "cg-tone-risk"
+                        : "cg-tone-caution"
                     }`}
                   >
                     Δ {drift.scoreDelta !== 0 ? `${drift.scoreDelta >= 0 ? "+" : ""}${drift.scoreDelta}pt` : "0pt"}
@@ -137,9 +131,9 @@ export function WatchlistBar({
                 ) : (
                   <span
                     data-testid="watchlist-no-drift"
-                    className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+                    className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
                   >
-                    No Drift
+                    Steady
                   </span>
                 ))}
             </button>
@@ -147,7 +141,7 @@ export function WatchlistBar({
               type="button"
               aria-label={`Remove ${item.symbol} from watchlist`}
               onClick={() => onRemoveMint(item.mint)}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:mr-1 sm:h-6 sm:w-6"
+              className="mr-0.5 inline-flex min-h-[38px] min-w-[34px] items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-rose-600 sm:min-h-0 sm:min-w-0 sm:p-1"
             >
               <X className="h-3 w-3" />
             </button>

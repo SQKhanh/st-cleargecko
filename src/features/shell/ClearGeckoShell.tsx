@@ -211,9 +211,9 @@ export function ClearGeckoShell({
           onOpenQuickJump={() => setQuickJumpOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-3 py-3 sm:px-6 sm:py-4">
           {walletNotice && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700 shadow-xs">
+            <div className="cg-surface mb-3 flex items-center justify-between gap-3 px-4 py-2.5 text-xs text-slate-700">
               <span>{walletNotice}</span>
               <button type="button" onClick={dismissWalletNotice} className="text-slate-400 hover:text-slate-700">
                 <X className="h-4 w-4" />

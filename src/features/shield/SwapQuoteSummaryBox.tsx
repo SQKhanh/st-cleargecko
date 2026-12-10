@@ -25,7 +25,7 @@ export function SwapQuoteSummaryBox({
   onRetry,
 }: SwapQuoteSummaryBoxProps) {
   return (
-    <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 text-xs">
+    <div className="cg-inset mt-3.5 p-3.5 text-xs">
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-4 text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -53,7 +53,7 @@ export function SwapQuoteSummaryBox({
                 sim.status === "healthy"
                   ? "text-emerald-700"
                   : sim.status === "caution"
-                    ? "text-amber-700"
+                    ? "cg-ink-warn"
                     : "text-rose-700"
               }`}
             >
@@ -69,11 +69,7 @@ export function SwapQuoteSummaryBox({
           {report.mevSlippageGuide && (
             <div className="flex items-start justify-between gap-2 pt-0.5 text-[11px]">
               <span className="text-slate-500">MEV Safe Slippage</span>
-              <span
-                className={`text-right font-semibold ${
-                  report.mevSlippageGuide.sandwichWarning ? "text-amber-700" : "text-emerald-700"
-                }`}
-              >
+              <span className={`text-right font-semibold ${report.mevSlippageGuide.sandwichWarning ? "cg-ink-warn" : "text-emerald-700"}`}>
                 {(report.mevSlippageGuide.recommendedBps / 100).toFixed(1)}% max (
                 {report.mevSlippageGuide.recommendedBps} bps)
                 {report.mevSlippageGuide.sandwichWarning ? " · Split swaps" : ""}
@@ -88,7 +84,7 @@ export function SwapQuoteSummaryBox({
             type="button"
             data-testid="swap-retry-btn"
             onClick={onRetry}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-50"
+            className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 hover:bg-slate-50"
           >
             <RotateCcw className="h-3 w-3" />
             Retry Quote

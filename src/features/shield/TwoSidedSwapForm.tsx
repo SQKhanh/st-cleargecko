@@ -141,8 +141,8 @@ export function TwoSidedSwapForm({
   };
 
   return (
-    <div data-testid="two-sided-swap-form" className="mt-4 space-y-3">
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+    <div data-testid="two-sided-swap-form" className="mt-3.5 space-y-3">
+      <div className="cg-inset p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-700">
             From Token ({data?.inputSide.symbol ?? "Input"})
@@ -197,7 +197,7 @@ export function TwoSidedSwapForm({
         )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1">
             <span className="text-xs font-bold text-slate-500">{cfg.code}</span>
             <input
               type="number"
@@ -253,22 +253,22 @@ export function TwoSidedSwapForm({
       </div>
 
       {loading && (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
+        <div className="cg-inset flex items-center justify-center gap-2 p-4 text-xs text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
           Inspecting both tokens, Jupiter route cost &amp; swap tx intent...
         </div>
       )}
 
       {!loading && errMsg && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="cg-tone-caution flex items-center justify-between gap-2 rounded-md border p-3 text-xs">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{errMsg}</span>
           </div>
           <button
             type="button"
             onClick={() => setNonce((n) => n + 1)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px] font-semibold text-amber-900"
+            className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-900"
           >
             <RefreshCw className="h-3 w-3" />
             Retry

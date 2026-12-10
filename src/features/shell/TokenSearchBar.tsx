@@ -130,7 +130,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
     submitAbortRef.current = controller;
     setSearching(true);
     try {
-      const json = await safeFetchJson<{ results?: SearchResultItem[]; error?: string }>(
+      const json = await safeFetchJson<{ results?: SearchResultItem[] }>(
         `/api/search?q=${encodeURIComponent(trimmed)}`,
         { signal: controller.signal }
       );
@@ -144,12 +144,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        onSetError(
-          err instanceof Error
-            ? err.message
-            : "Unable to reach search service right now. Please try again.",
-          true
-        );
+        onSetError(err instanceof Error ? err.message : "Unable to reach search service right now.", true);
       }
     } finally {
       setSearching(false);
@@ -159,95 +154,100 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
   const activeRates = report?.fiatRates ?? DEFAULT_FIAT_RATES;
 
   return (
-    <section
-      data-tour="search-presets"
-      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:px-6 sm:py-5"
-    >
-      <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
-        <h1 className="text-lg font-bold tracking-[-0.02em] text-slate-900 sm:text-xl">
-          Check any Solana token in seconds
-        </h1>
-        <p className="text-xs text-slate-500">
-          Creator controls, exit liquidity, holder share &amp; tokenized stocks — verified live.
-        </p>
-      </div>
-
-      <div ref={searchWrapRef} className="relative mt-3">
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => {
-                suppressedDropdownQueryRef.current = "";
-                setQuery(e.target.value);
-                setSearchResults([]);
-                onSetError(null);
-              }}
-              onFocus={() => {
-                if (searchResults.length > 0) setDropdownOpen(true);
-              }}
-              placeholder="Paste mint or search token..."
-              className="w-full rounded-[10px] border border-slate-200 bg-slate-50/70 py-2.5 pr-10 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search query"
-                onClick={() => {
+    <section data-tour="search-presets" className="cg-surface px-3 py-2.5 sm:px-4">
+      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+        <div ref={searchWrapRef} className="relative flex-1 xl:max-w-[500px]">
+          <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-1.5 sm:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => {
                   suppressedDropdownQueryRef.current = "";
-                  setQuery("");
+                  setQuery(e.target.value);
                   setSearchResults([]);
                   onSetError(null);
-                  setDropdownOpen(false);
                 }}
-                className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+                onFocus={() => {
+                  if (searchResults.length > 0) setDropdownOpen(true);
+                }}
+                placeholder="Search token or mint..."
+                className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-8.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search query"
+                  onClick={() => {
+                    suppressedDropdownQueryRef.current = "";
+                    setQuery("");
+                    setSearchResults([]);
+                    onSetError(null);
+                    setDropdownOpen(false);
+                  }}
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
 
-          <button
-            type="submit"
-            disabled={loadingMint}
-            className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            {loadingMint ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Scanning...
-              </>
-            ) : (
-              "Run Shield Check"
-            )}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={loadingMint}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:text-sm"
+            >
+              {loadingMint ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Scanning...</span>
+                </>
+              ) : (
+                "Run Shield Check"
+              )}
+            </button>
+          </form>
 
-        <SearchDropdown
-          open={dropdownOpen}
-          searching={searching}
-          query={query}
-          results={searchResults}
-          errorMsg={errorMsg}
+          <SearchDropdown
+            open={dropdownOpen}
+            searching={searching}
+            query={query}
+            results={searchResults}
+            errorMsg={errorMsg}
+            currency={currency}
+            fiatRates={activeRates}
+            onSelectResult={(item) => {
+              setQuery(item.symbol);
+              setDropdownOpen(false);
+              onSelectMint(item.mint);
+            }}
+          />
+        </div>
+
+        <TokenPresetsBar
+          inlineSamplesOnly
+          presets={presets}
+          activeMint={report?.mint ?? null}
+          watchlist={watchlist}
           currency={currency}
           fiatRates={activeRates}
-          onSelectResult={(item) => {
-            setQuery(item.symbol);
+          onSelectMint={(mint) => {
+            setSearchResults([]);
             setDropdownOpen(false);
-            onSelectMint(item.mint);
+            onSelectMint(mint);
           }}
+          onRemoveWatchlistMint={onRemoveWatchlistMint}
         />
       </div>
 
       {errorMsg && (
         <div
           role="alert"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          className="cg-tone-risk mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
         >
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -255,7 +255,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
               <button
                 type="button"
                 onClick={onRetry}
-                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-900"
               >
                 Retry
               </button>
@@ -264,7 +264,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
               type="button"
               aria-label="Dismiss search error"
               onClick={onDismissError}
-              className="rounded-full p-1 text-rose-600 hover:bg-rose-100"
+              className="rounded p-1 hover:bg-slate-200"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -273,6 +273,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       )}
 
       <TokenPresetsBar
+        watchlistOnly
         presets={presets}
         activeMint={report?.mint ?? null}
         watchlist={watchlist}

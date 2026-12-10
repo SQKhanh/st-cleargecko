@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v13.0.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v13.1.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "13.0.0");
+    assert.equal(j.version, "13.1.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -94,6 +94,7 @@ async function main() {
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.mint, bonk);
+    assert.equal(j.assetBadge, null, "BONK revoked memecoin must not carry Verified Protocol badge");
     assert.ok(j.score >= 70, `Expected BONK score >= 70, got ${j.score}`);
     assert.equal(j.pillars.length, 6);
     assert.equal(j.onchain.rpcVerified, true);

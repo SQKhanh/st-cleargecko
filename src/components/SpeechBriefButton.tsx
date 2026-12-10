@@ -115,7 +115,7 @@ export function SpeechBriefButton({
         type="button"
         onClick={toggleSpeech}
         aria-pressed={speaking || Boolean(fallbackNote)}
-        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:px-2.5 sm:py-1 ${
+        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
           speaking
             ? "border-emerald-600 bg-emerald-600 text-white"
             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -142,7 +142,7 @@ export function SpeechBriefButton({
         <span
           role="status"
           data-testid="speech-fallback-toast"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+          className="cg-tone-caution rounded border px-2 py-0.5 text-[11px] font-medium"
         >
           {fallbackNote}
         </span>

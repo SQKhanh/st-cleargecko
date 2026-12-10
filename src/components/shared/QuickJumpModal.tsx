@@ -121,11 +121,11 @@ export function QuickJumpModal({
       aria-modal="true"
       aria-label="Quick Jump Palette"
       data-testid="quick-jump-dialog"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 px-4 pt-16 backdrop-blur-xs sm:pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/55 px-4 pt-16 sm:pt-24"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        className="cg-surface w-full max-w-lg shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-3">
@@ -143,24 +143,20 @@ export function QuickJumpModal({
             placeholder="Type ticker (BONK, JUP, SOL), paste mint or wallet, or jump tabs..."
             className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
           />
-          <kbd className="hidden rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 sm:inline">
+          <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 sm:inline">
             ESC
           </kbd>
           <button
             type="button"
             aria-label="Close Quick Jump"
             onClick={onClose}
-            className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div
-          role="listbox"
-          aria-label="Quick Jump results"
-          className="max-h-[340px] overflow-y-auto p-2"
-        >
+        <div role="listbox" aria-label="Quick Jump results" className="max-h-[340px] overflow-y-auto p-2">
           {actions.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-slate-500">
               No matching tab, ticker, or Solana address found.
@@ -177,12 +173,12 @@ export function QuickJumpModal({
                   data-selected={selected ? "true" : "false"}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => handleSelect(action)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left transition-colors ${
                     selected ? "bg-slate-100 text-slate-900" : "text-slate-700 hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs ring-1 ring-slate-200/80">
+                    <span className="cg-surface flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
                       {renderActionIcon(action)}
                     </span>
                     <div className="min-w-0">
@@ -194,7 +190,7 @@ export function QuickJumpModal({
                       </div>
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                     {action.badge}
                     {selected && <ArrowRight className="h-2.5 w-2.5 text-emerald-600" />}
                   </span>

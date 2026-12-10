@@ -1,4 +1,4 @@
-# ClearGecko v13.0 — Video Demo Scripts & Social Launch Kit
+# ClearGecko v13.1 — Video Demo Scripts & Social Launch Kit
 
 ---
 
@@ -8,9 +8,9 @@
 **Setup Before Recording:** Open live deployment URL (`https://st-cleargecko.vercel.app`) at `1440×900`.
 
 ### 0:00 – 0:30 | Hook, 2-Second Verdict, Dark Theme Toggle, `30D What-If` & Pre-Sign Tx Decoder (`BONK`)
-- **Visual:** Land on **ClearGecko v13.0**. `BONK` loads immediately in the unified Hero Verdict Stage with **`SAFE TO SWAP`**, live **DEX Flow Buy/Sell Bar**, **`$250 Cash-Out`**, **`30D What-If ($100 -> ...)`**, interactive scrubbing OHLCV chart with crosshair HUD & reference grid, **`Export JSON Audit Receipt`** (`solanaSlot` + live provenance), **Watchlist `Check Drift` + `Auto 30s`**, global **`Ctrl+K` / `/`** Quick-Jump, and crisp **Obsidian Dark Mode** toggle + **`Save Receipt PNG`**. Click **`Swap Safely`** -> highlight **Two-Sided Route** (`SOL -> BONK` in local fiat cost + both-side verdicts + pre-sign **Intent Decoder**: `0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth`).
+- **Visual:** Land on **ClearGecko v13.1**. `BONK` loads immediately in the 100% Above-the-Fold 2-Column Command Stage (`56px` search bar, **`SAFE TO SWAP`**, live **Order Volume Flow**, **`$250 Cash-Out`**, **`30D What-If`**, interactive TradingView `lightweight-charts` `<canvas>` Candlesticks + Volume Histogram with real-time crosshair OHLCV strip, **`Export JSON`** receipt, **Watchlist `Check Drift` + `Auto 30s`**, global **`Ctrl+K` / `/`** Quick-Jump, Obsidian Dark Mode toggle & **`Save Receipt PNG`**). Click **`Swap Safely`** -> highlight **Two-Sided Route** (`SOL -> BONK` in local fiat cost + both-side verdicts + pre-sign **Intent Decoder**: `0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth`).
 - **Voiceover:**
-  > *"Most Solana tools bury newcomers in cluttered boxes or raw mint flags and still fail the Wise/Stripe consumer question: if I swap SOL or USDC into a token right now, are BOTH tokens safe, what's the real local-currency cost, and what instructions am I signing? **ClearGecko v13.0** brings CoinGecko's live DEX flow, interactive charts, dual-side pre-sign safety, and audit receipts together into one calm consumer interface."*
+  > *"Most Solana tools bury newcomers in cluttered cards or raw mint flags and still fail the Wise/Phantom consumer question: if I swap SOL or USDC into a token right now, are BOTH tokens safe, what's the real local-currency cost, and what instructions am I signing? **ClearGecko v13.1** puts CoinGecko's live candlesticks, volume flow, dual-side pre-sign safety, and audit receipts cleanly into one calm above-the-fold interface."*
 
 ### 0:30 – 1:15 | Hard Safety Gates Against Dead Rugs (`LIBRA`) & Guarded Solana Pay
 - **Visual:**
@@ -41,9 +41,9 @@
 **Thời lượng mục tiêu:** `1:45 – 1:55` (dưới 2 phút)
 
 ### 0:00 – 0:30 | Khởi đầu kiểu Wise, Dark Mode, `30D What-If` & Giải mã Tx Trước Ký (`BONK`)
-- **Hình ảnh:** Mở **ClearGecko v13.0** tải sẵn `BONK` với sân khấu Verdict Hero phẳng thoáng (**`SAFE TO SWAP`**, thanh **Recent DEX Flow Buy/Sell**, đồ thị OHLCV tương tác mượt kèm HUD crosshair, **`Export JSON Audit Receipt`**, **`Watchlist Check Drift`**, **`Ctrl+K` / `/`**), đổi **Obsidian Dark Mode** trên Header, mở **`Swap Safely`** khoe báo giá **Two-Sided Route** (kiểm định an toàn cả 2 đầu + chi phí quy đổi VND/JPY + **Intent Decoder** `0 SetAuthority / 0 Approve`).
+- **Hình ảnh:** Mở **ClearGecko v13.1** tải sẵn `BONK` trong sân khấu 2 cột 100% Above-the-Fold (`56px` thanh tìm kiếm, **`SAFE TO SWAP`**, thanh **Order Volume Flow**, đồ thị nến `<canvas>` `lightweight-charts` kèm Volume & crosshair OHLCV mượt mà, **`Export JSON`**, **`Watchlist Check Drift`**, **`Ctrl+K` / `/`**), đổi **Obsidian Dark Mode**, mở **`Swap Safely`** khoe báo giá **Two-Sided Route** (kiểm định cả 2 đầu + chi phí quy đổi VND/JPY + **Intent Decoder** `0 SetAuthority / 0 Approve`).
 - **Lời thoại:**
-  > *"Người mới trên Solana không thiếu công cụ chằng chịt khung hộp — họ thiếu một sản phẩm tài chính gọn sắc như Phantom và Wise giúp thấy ngay dòng tiền mua/bán thật, chi phí trượt giá quy đổi VND/SOL, và kiểm tra từng lệnh tx trước khi bấm ký. **ClearGecko v13.0** tối giản mọi nhiễu thị giác, giải mã giao dịch offline và xuất biên lai JSON gắn Solana Slot ngay trong 2 giây."*
+  > *"Người mới trên Solana không thiếu công cụ chằng chịt khung hộp — họ thiếu một sản phẩm tài chính gọn sắc như Phantom và Wise giúp thấy ngay đồ thị nến, dòng tiền mua/bán thật, chi phí trượt giá quy đổi VND/SOL, và kiểm tra từng lệnh tx trước khi bấm ký. **ClearGecko v13.1** tối giản mọi nhiễu thị giác, giải mã giao dịch offline và xuất biên lai JSON gắn Solana Slot ngay trên màn hình đầu tiên."*
 
 ### 0:30 – 1:10 | Khiên Cứng Diệt Bẫy `LIBRA`, Chặn QR Thanh Toán & Cổ Phiếu `NVDAx`
 - **Hình ảnh:** Dán mint `LIBRA` -> chấm **`28/100 HIGH RUG RISK`**, khóa Swap; bấm **`Use in Solana Pay`** -> **`Solana Pay Blocked`** (cấm tạo QR, bấm 1 chạm đổi sang `BONK` thanh toán **`500,000 VND`**); chuyển nhanh sang **`NVDAx`** chỉ hộp trạng thái giờ mở cửa sàn Mỹ (`NYSE/Nasdaq`).

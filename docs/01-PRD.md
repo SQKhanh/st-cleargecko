@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v13.0 Complete Flagship Production Release Lock (Anti-Slop Visual Craft + Wave 2 + Bug Bounty #8)`  
-> **Evolution:** `v12.2` (`50d7eb9`) -> `v13.0` elevates visual craft via `ANTI_SLOP_DESIGN.md`: Plus Jakarta Sans typography, semantic Alabaster/Obsidian surfaces without pastel card-in-card clutter, Above-the-Fold Hero Verdict Stage w/ live DEX Flow Bar, interactive crosshair OHLCV HUD + `price-chart.math.ts`, Market Radar ledger layout, and zero regression across all `INV-01..INV-34`.
+> **Document Status:** `ClearGecko v13.1 Complete Flagship Production Release Lock (0 AI-Slop Tells + Above-the-Fold Canvas Architecture + Wave 2)`  
+> **Evolution:** `v12.2` (`50d7eb9`) -> `v13.0` (`efc3f3f`) -> `v13.1` delivers a full architectural redesign via `ANTI_SLOP_DESIGN.md` (`0 groups, 0 hits` on `kill_ai_slop_scan.mjs`): `DM Sans` typography, Alabaster Light / Obsidian Dark `--cg-*` surface & semantic tokens, `56px` horizontal Search+Samples toolbar + asymmetric `8/4` Above-the-Fold Command Stage fitting Verdict + live TradingView `lightweight-charts` `<canvas>` Candlesticks/Volume + Action Rail inside `1440×900`, 8-column `Market Radar` screener table, honest revoked-memecoin badge gate (`BONK` -> `assetBadge: null`), consistent order-count vs USD-volume copy, localized Simulator copy, vivid Dark allocation bar (`rgb(16, 185, 129)`), and `INV-01..INV-34`.
 
 ---
 

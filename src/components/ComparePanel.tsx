@@ -79,7 +79,7 @@ export function ComparePanel({
       : null;
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-6">
+    <section className="cg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2">
           <ArrowLeftRight className="h-4 w-4 text-slate-700" />
@@ -111,7 +111,7 @@ export function ComparePanel({
             type="button"
             data-testid="copy-compare-link-btn"
             onClick={() => void copy(compareLink, "compare-link")}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             {isCopied("compare-link") ? (
               <>
@@ -129,7 +129,7 @@ export function ComparePanel({
             type="button"
             onClick={onClose}
             aria-label="Close comparison"
-            className="ml-1 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="ml-1 rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
@@ -137,14 +137,14 @@ export function ComparePanel({
       </div>
 
       {secondary ? (
-        <div className="mt-4 space-y-4">
+        <div className="mt-4 space-y-3">
           {winner && (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-950">
-              <Trophy className="h-4 w-4 shrink-0 text-emerald-600" />
+            <div className="cg-tone-safe flex items-center gap-2 rounded-md border px-3.5 py-2.5 text-xs font-medium">
+              <Trophy className="h-4 w-4 shrink-0" />
               <span>
                 <strong>{winner.symbol}</strong> leads in Shield Score ({winner.score}/100 vs{" "}
-                {winner.mint === primary.mint ? secondary.score : primary.score}/100) — compare pool
-                liquidity ({formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)} vs{" "}
+                {winner.mint === primary.mint ? secondary.score : primary.score}/100) — compare pool liquidity (
+                {formatCompactFiat(primary.totalReserveUsd, currency, primary.fiatRates)} vs{" "}
                 {formatCompactFiat(secondary.totalReserveUsd, currency, secondary.fiatRates)}) below.
               </span>
             </div>
@@ -250,7 +250,7 @@ export function ComparePanel({
           <button
             type="button"
             onClick={() => setTargetMint((m) => (m === primary.mint ? BONK_MINT : `${m}`))}
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 font-semibold text-rose-800 hover:bg-rose-100"
+            className="cg-tone-risk rounded border px-3 py-1 font-semibold"
           >
             Dismiss Error
           </button>

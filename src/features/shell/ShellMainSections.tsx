@@ -51,7 +51,7 @@ export function ShellShieldSection(props: ShellShieldSectionProps) {
   } = props;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       <TokenSearchBar
         currency={currency}
         report={report}
@@ -72,7 +72,7 @@ export function ShellShieldSection(props: ShellShieldSectionProps) {
         onRemoveWatchlistMint={onRemoveWatchlistMint}
       />
       {loadingMint && !report ? (
-        <div className="flex h-64 items-center justify-center rounded-3xl border border-slate-200/80 bg-white">
+        <div className="cg-surface flex h-64 items-center justify-center">
           <div className="flex items-center gap-2.5 text-sm font-medium text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
             Loading live CoinGecko, Solana RPC &amp; Jupiter data...

@@ -55,9 +55,7 @@ export function TradeSimulator({
         );
         if (!res.ok) return;
         const json = (await res.json()) as RoundTripSimulation;
-        if (id === reqCounter.current) {
-          setSim(json);
-        }
+        if (id === reqCounter.current) setSim(json);
       } catch {
         // keep previous gracefully
       } finally {
@@ -77,51 +75,33 @@ export function TradeSimulator({
 
   const statusStyle =
     sim?.status === "healthy"
-      ? {
-          box: "border-emerald-200 bg-emerald-50/70 text-emerald-950",
-          icon: <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />,
-          badge: "bg-emerald-600 text-white",
-          label: "Healthy Exit",
-        }
+      ? { box: "cg-tone-safe", icon: <CheckCircle2 className="h-4 w-4 shrink-0" />, label: "Healthy Exit" }
       : sim?.status === "caution"
-        ? {
-            box: "border-amber-200 bg-amber-50/75 text-amber-950",
-            icon: <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />,
-            badge: "bg-amber-500 text-white",
-            label: "Moderate Cost",
-          }
-        : {
-            box: "border-rose-200 bg-rose-50/80 text-rose-950",
-            icon: <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />,
-            badge: "bg-rose-600 text-white",
-            label: "Exit Trap Warning",
-          };
+        ? { box: "cg-tone-caution", icon: <AlertTriangle className="h-4 w-4 shrink-0" />, label: "Moderate Cost" }
+        : { box: "cg-tone-risk", icon: <ShieldAlert className="h-4 w-4 shrink-0" />, label: "Exit Trap Warning" };
+
+  const localizedVerdictNote =
+    sim && sim.sellable && sim.sellBackUsd !== null && sim.roundTripLossPct !== null
+      ? `${statusStyle.label}: Buying ${formatFiatValue(sim.usdAmount, currency, fiatRates)} and immediately selling returns ${formatFiatValue(sim.sellBackUsd, currency, fiatRates)} (${sim.roundTripLossPct.toFixed(2)}% round-trip spread/fees).`
+      : sim?.verdictNote || "";
 
   return (
-    <div
-      data-tour="round-trip-sim"
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
-    >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <div data-tour="round-trip-sim" className="cg-surface p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <Repeat className="h-4 w-4 text-emerald-600" />
-            <h3 className="text-sm font-semibold text-slate-900">
-              Buy → Exit Round-Trip Simulator
-            </h3>
+            <h3 className="text-sm font-semibold text-slate-900">Buy → Exit Round-Trip Simulator</h3>
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            Tests real Jupiter entry + immediate exit back to USDC to catch hidden fees or illiquid traps.
+            Tests real Jupiter entry + instant USDC exit to expose hidden transfer taxes or illiquid traps.
           </p>
         </div>
-        <span className="rounded-md border border-slate-200/80 px-2 py-1 text-[11px] font-medium text-slate-500">
-          Jupiter Live Round-Trip
-        </span>
+        <span className="cg-inset px-2 py-0.5 text-[11px] font-medium text-slate-600">Jupiter Live Round-Trip</span>
       </div>
 
-      {/* Preset Amount Pills + Slider */}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {PRESET_AMOUNTS.map((amt) => (
@@ -129,10 +109,8 @@ export function TradeSimulator({
                 key={amt}
                 type="button"
                 onClick={() => void runSimulation(amt)}
-                className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-semibold tabular-nums transition sm:min-h-0 ${
-                  usdAmount === amt
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                className={`min-h-[38px] rounded-md px-3 py-1 text-xs font-semibold tabular-nums transition-colors sm:min-h-0 ${
+                  usdAmount === amt ? "bg-slate-900 text-white" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
                 {formatFiatValue(amt, currency, fiatRates)}
@@ -161,51 +139,46 @@ export function TradeSimulator({
             if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
             void runSimulation(Number((e.target as HTMLInputElement).value));
           }}
-          className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-slate-900"
+          className="h-2 w-full cursor-pointer appearance-none rounded bg-slate-200 accent-slate-900"
         />
       </div>
 
-      {/* Live Simulation Result */}
       {sim && (
-        <div className={`mt-4 rounded-[10px] border p-4 ${statusStyle.box}`}>
+        <div className={`mt-3 rounded-md border p-3.5 ${statusStyle.box}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="flex items-center gap-1.5 text-xs font-bold">
               {statusStyle.icon}
               <span>{statusStyle.label}</span>
             </div>
             {sim.roundTripLossPct !== null && (
-              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums ${statusStyle.badge}`}>
+              <span className="rounded border border-current/25 px-2 py-0.5 text-[11px] font-bold tabular-nums">
                 -{sim.roundTripLossPct.toFixed(2)}% Round-Trip
               </span>
             )}
           </div>
 
-          <p className="mt-2 text-xs leading-relaxed opacity-90">{sim.verdictNote}</p>
+          <p className="mt-1.5 text-xs leading-relaxed tabular-nums">{localizedVerdictNote}</p>
           {sim.buyTokensUi !== null && sim.buyTokensUi > 0 && (
-            <p className="mt-1 text-[11px] opacity-80 tabular-nums">
-              Live Jupiter implied entry price: {formatFiatValue(sim.usdAmount / sim.buyTokensUi, currency, fiatRates)} per {symbol}
+            <p className="mt-1 text-[11px] opacity-85 tabular-nums">
+              Implied entry price: {formatFiatValue(sim.usdAmount / sim.buyTokensUi, currency, fiatRates)} per {symbol}
             </p>
           )}
 
-          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200/50 pt-3 text-xs text-slate-800">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-2.5 text-xs text-slate-800">
             <div>
-              <div className="text-[10px] text-slate-400">You Receive</div>
+              <div className="text-[10px] text-slate-500">You Receive</div>
               <div className="font-bold tabular-nums">
-                {sim.buyTokensUi !== null
-                  ? formatTokenAmount(sim.buyTokensUi, symbol)
-                  : "No route"}
+                {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, symbol) : "No route"}
               </div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-400">Instant Exit Value</div>
+              <div className="text-[10px] text-slate-500">Instant Exit Value</div>
               <div className="font-bold tabular-nums">
-                {sim.sellBackUsd !== null
-                  ? formatFiatValue(sim.sellBackUsd, currency, fiatRates)
-                  : "Blocked"}
+                {sim.sellBackUsd !== null ? formatFiatValue(sim.sellBackUsd, currency, fiatRates) : "Blocked"}
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[10px] text-slate-400">Pool Share</div>
+              <div className="text-[10px] text-slate-500">Pool Share</div>
               <div className="font-bold tabular-nums">
                 {sim.poolSharePct !== null ? `${sim.poolSharePct.toFixed(2)}%` : "N/A"}
               </div>
@@ -214,36 +187,26 @@ export function TradeSimulator({
         </div>
       )}
 
-      {/* Compact 3-tier benchmark reference */}
-      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+      <div className="mt-3 flex flex-wrap divide-y divide-slate-100 rounded-md border border-slate-200 sm:flex-nowrap sm:divide-x sm:divide-y-0">
         {slippageTiers.map((tier) => (
-          <div
-            key={tier.usdAmount}
-            className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 px-3 py-2.5"
-          >
+          <div key={tier.usdAmount} className="min-w-0 flex-1 px-3 py-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-500">
-                {formatFiatValue(tier.usdAmount, currency, fiatRates)} Tier
-              </span>
+              <span className="font-semibold text-slate-500">{formatFiatValue(tier.usdAmount, currency, fiatRates)}</span>
               <span
                 className={`font-bold tabular-nums ${
                   !tier.available
-                    ? "text-rose-700"
+                    ? "text-rose-600"
                     : (tier.priceImpactPct ?? 0) <= 0.5
                       ? "text-emerald-700"
                       : (tier.priceImpactPct ?? 0) <= 2.5
-                        ? "text-amber-700"
-                        : "text-rose-700"
+                        ? "cg-ink-warn"
+                        : "text-rose-600"
                 }`}
               >
-                {tier.available && tier.priceImpactPct !== null
-                  ? `${tier.priceImpactPct.toFixed(2)}%`
-                  : "No route"}
+                {tier.available && tier.priceImpactPct !== null ? `${tier.priceImpactPct.toFixed(2)}%` : "No route"}
               </span>
             </div>
-            <div className="mt-0.5 truncate text-[11px] text-slate-500">
-              {tier.routeSummary || "Insufficient liquidity"}
-            </div>
+            <div className="mt-0.5 truncate text-[11px] text-slate-500">{tier.routeSummary || "Insufficient liquidity"}</div>
           </div>
         ))}
       </div>

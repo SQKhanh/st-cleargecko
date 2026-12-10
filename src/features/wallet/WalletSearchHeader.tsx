@@ -21,10 +21,10 @@ interface WalletSearchHeaderProps {
 }
 
 const SAMPLE_WALLETS = [
-  { label: "Clean Retail Wallet", address: DEFAULT_SAMPLE_WALLET, activeCls: "border-emerald-600 bg-emerald-50 text-emerald-800" },
-  { label: "Rug Haircut Test", address: RUG_TRAP_WALLET, activeCls: "border-rose-600 bg-rose-50 text-rose-800" },
-  { label: "Trader Wallet ($5.0M PnL)", address: TRADER_SAMPLE_WALLET, activeCls: "border-emerald-600 bg-emerald-50 text-emerald-800" },
-  { label: "Spoof $171M ETH", address: SPOOF_ETH_DEMO_WALLET, activeCls: "border-amber-600 bg-amber-50 text-amber-800" },
+  { label: "Clean Retail Wallet", address: DEFAULT_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
+  { label: "Rug Haircut Test", address: RUG_TRAP_WALLET, activeCls: "cg-tone-risk" },
+  { label: "Trader Wallet ($5.0M PnL)", address: TRADER_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
+  { label: "Spoof $171M ETH", address: SPOOF_ETH_DEMO_WALLET, activeCls: "cg-tone-caution" },
 ] as const;
 
 export function WalletSearchHeader({
@@ -38,26 +38,21 @@ export function WalletSearchHeader({
   onUseConnectedWallet,
 }: WalletSearchHeaderProps) {
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+    <div className="cg-surface p-4 sm:p-5">
+      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-            <Wallet className="h-3.5 w-3.5" />
-            Weekly Wallet Safety Digest
-          </span>
-          <h2 className="mt-2.5 text-xl font-bold tracking-[-0.02em] text-slate-900">Plain-English Wallet Check</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Paste any Solana address (or use your connected wallet in the top bar) to verify true cash-out NAV,
-            quarantined spoof airdrops, and reclaimable empty-account rent.
+          <h1 className="text-xl font-bold tracking-[-0.02em] text-slate-900">Plain-English Wallet Check</h1>
+          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+            Verify real Jupiter cash-out NAV, quarantined spoof airdrops, and reclaimable SOL account rent.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {connectedWallet && (
             <button
               type="button"
               onClick={onUseConnectedWallet}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 sm:min-h-0"
+              className="cg-tone-safe inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold sm:min-h-0"
             >
               <Wallet className="h-3.5 w-3.5" />
               Scan Connected ({connectedWallet.slice(0, 4)}..{connectedWallet.slice(-4)})
@@ -68,10 +63,8 @@ export function WalletSearchHeader({
               key={preset.label}
               type="button"
               onClick={() => onSelectAndScan(preset.address)}
-              className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-semibold transition sm:min-h-0 ${
-                address === preset.address
-                  ? preset.activeCls
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              className={`min-h-[38px] rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-0 ${
+                address === preset.address ? preset.activeCls : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
               {preset.label}
@@ -85,23 +78,23 @@ export function WalletSearchHeader({
           e.preventDefault();
           onSelectAndScan(address);
         }}
-        className="mt-5 flex flex-col gap-2.5 sm:flex-row"
+        className="mt-3.5 flex flex-col gap-2 sm:flex-row"
       >
         <input
           type="text"
           value={address}
           onChange={(e) => onAddressChange(e.target.value)}
           placeholder="Paste any Solana wallet address..."
-          className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 font-mono text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
+          className="cg-code flex-1 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
         >
           {loading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Scanning Onchain...
             </>
           ) : (
@@ -111,7 +104,7 @@ export function WalletSearchHeader({
       </form>
 
       {error && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+        <div className="cg-tone-risk mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 text-xs">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -121,7 +114,7 @@ export function WalletSearchHeader({
               type="button"
               data-testid="wallet-retry-btn"
               onClick={onRetry}
-              className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-900 hover:bg-rose-100"
+              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-900"
             >
               Retry Scan
             </button>

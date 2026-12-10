@@ -67,10 +67,10 @@ export function CompareSearchControl({
         onChange={(e) => setCustomQuery(e.target.value)}
         placeholder="Other ticker/mint..."
         aria-label="Search token to compare"
-        className="w-36 rounded-full border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-7 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
+        className="w-36 rounded-md border border-slate-200 bg-slate-50 py-1 pr-2.5 pl-7 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
       />
       {matches.length > 0 && (
-        <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+        <div className="cg-surface absolute right-0 z-20 mt-1 w-56 p-1 shadow-md">
           {matches.map((m) => (
             <button
               key={m.mint}
@@ -80,7 +80,7 @@ export function CompareSearchControl({
                 setCustomQuery("");
                 setMatches([]);
               }}
-              className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-slate-50"
+              className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs hover:bg-slate-50"
             >
               <span className="truncate font-semibold text-slate-900">{m.symbol}</span>
               <span className="text-[10px] text-slate-400">{m.dex}</span>

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APP_VERSION,
   BONK_MINT,
+  DEFAULT_FIAT_RATES,
   JUP_MINT,
   SOL_MINT,
   USDC_MINT,
@@ -11,6 +12,8 @@ import {
   buildAuditReceiptPayload,
   formatAuditReceiptFilename,
 } from "@/domain/format/audit-receipt";
+import { formatCompactFiat } from "@/domain/format/fiat";
+import { computeShieldScore } from "@/domain/scoring/safety-caps";
 import { buildQuickJumpActions } from "@/domain/navigation/quick-jump";
 import {
   computeTwoSidedFiatCost,
@@ -498,11 +501,81 @@ describe("ClearGecko v12.2 Wave 2 Pure Logic & API Routes", () => {
       { commitSha: "abc123def456" }
     );
     expect(receipt.schema).toBe("cleargecko.audit.receipt.v1");
-    expect(receipt.version).toBe("13.0.0");
+    expect(receipt.version).toBe("13.1.0");
     expect(receipt.solanaSlot).toBe(311_222_333);
     expect(receipt.commitSha).toBe("abc123def456");
     expect(receipt.dataSources).toHaveLength(1);
     expect(formatAuditReceiptFilename("BONK", BONK_MINT)).toBe("cleargecko-bonk-DezXAZ.audit.json");
+
+    const bonkSafe = computeShieldScore({
+      mint: BONK_MINT,
+      name: "Bonk",
+      symbol: "BONK",
+      priceUsd: 0.000018,
+      fdvUsd: 1_500_000_000,
+      totalReserveUsd: 1_310_000,
+      volume24hUsd: 338_500,
+      mintAuthority: null,
+      freezeAuthority: null,
+      rpcVerified: true,
+      hasTransferFee: false,
+      hasPermanentDelegate: false,
+      cgMintAuthorityFlag: "no",
+      cgFreezeAuthorityFlag: "no",
+      isHoneypot: "no",
+      isNsfw: false,
+      coingeckoCoinId: "bonk",
+      categories: ["Meme"],
+      websites: ["https://bonkcoin.com"],
+      twitterHandle: "bonk_inu",
+      telegramHandle: null,
+      discordUrl: null,
+      gtScore: 95,
+      gtVerified: true,
+      holdersCount: 1_015_419,
+      top1Pct: 12,
+      top10Pct: 41,
+      devHoldingPct: 0,
+      pools: [
+        {
+          address: "bonkpool1111111111111111111111111111111111111",
+          name: "BONK / SOL",
+          dex: "Raydium",
+          reserveUsd: 1_310_000,
+          volume24hUsd: 338_500,
+          priceChange24hPct: -1.95,
+          lockedLiquidityPct: 98,
+          createdAt: "2023-01-01T00:00:00Z",
+          ageHours: 10_000,
+        },
+      ],
+      trades: {
+        sampleCount: 300,
+        buys: 153,
+        sells: 147,
+        buyRatioPct: 51,
+        buyVolumeUsd: 1300,
+        sellVolumeUsd: 4600,
+        largestSellUsd: 900,
+      },
+      slippageTiers: [
+        {
+          usdAmount: 250,
+          available: true,
+          priceImpactPct: 0.05,
+          expectedTokensUi: 13_888_888,
+          effectivePriceUsd: 0.000018,
+          spreadVsCoingeckoPct: 0.02,
+          routeSummary: "Jupiter",
+        },
+      ],
+      roundTrip250: { sellable: true, roundTripLossPct: 0.08, sellBackUsd: 249.8 },
+    });
+    expect(bonkSafe.assetBadge).toBeNull();
+    expect(bonkSafe.score).toBeGreaterThanOrEqual(75);
+    expect(bonkSafe.verdict).toBe("SAFE_TO_SWAP");
+    expect(bonkSafe.pillars.find((p) => p.id === "trade_pressure")?.plainSummary).toContain("DEX trade orders were buys");
+    expect(formatCompactFiat(0.4678, "usd", DEFAULT_FIAT_RATES)).toBe("$0.47");
 
     const defaultActions = buildQuickJumpActions("");
     const tabs = defaultActions.filter((a) => a.category === "tab").map((a) => a.tab);

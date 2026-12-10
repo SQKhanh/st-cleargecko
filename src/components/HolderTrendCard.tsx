@@ -25,9 +25,9 @@ export function HolderTrendCard({
   const chart = useMemo(() => {
     if (points.length < 2) return null;
     const width = 440;
-    const height = 112;
-    const padX = 10;
-    const padY = 14;
+    const height = 104;
+    const padX = 8;
+    const padY = 12;
 
     const vals = points.map((p) => p.holders);
     let minIdx = 0;
@@ -41,30 +41,19 @@ export function HolderTrendCard({
     const lowTimestamp = points[minIdx].timestamp;
     const peakTimestamp = points[maxIdx].timestamp;
     const mid = (min + max) / 2;
-    // Enforce >= ±4% scale floor so small +/-1% changes render as calm, honest slopes instead of fake crashes
     const rawSpan = max - min;
-    const minHonestSpan = Math.max(1, mid * 0.08);
-    const span = Math.max(rawSpan, minHonestSpan);
+    const span = Math.max(rawSpan, Math.max(1, mid * 0.08));
     const scaleMin = Math.max(0, mid - span / 2);
-    const scaleMax = mid + span / 2;
-    const scaleRange = Math.max(1, scaleMax - scaleMin);
+    const scaleRange = Math.max(1, mid + span / 2 - scaleMin);
 
     const pts = points.map((p, idx) => {
-      const x =
-        padX + (idx / Math.max(1, points.length - 1)) * (width - padX * 2);
-      const y =
-        height -
-        padY -
-        ((p.holders - scaleMin) / scaleRange) * (height - padY * 2);
+      const x = padX + (idx / Math.max(1, points.length - 1)) * (width - padX * 2);
+      const y = height - padY - ((p.holders - scaleMin) / scaleRange) * (height - padY * 2);
       return { x, y, point: p };
     });
 
-    const linePath = pts
-      .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-      .join(" ");
-    const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(
-      height - padY
-    ).toFixed(1)} L${pts[0].x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
+    const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(height - padY).toFixed(1)} L${pts[0].x.toFixed(1)},${(height - padY).toFixed(1)} Z`;
 
     return { width, height, pts, linePath, areaPath, min, max, lowTimestamp, peakTimestamp };
   }, [points]);
@@ -75,60 +64,30 @@ export function HolderTrendCard({
   const isStable = Math.abs(pct) < 2;
   const growing = (delta30d ?? 0) >= 0;
   const stroke = growing ? "#059669" : isStable ? "#64748B" : "#D97706";
-  const fill = growing
-    ? "rgba(16, 185, 129, 0.12)"
-    : isStable
-      ? "rgba(100, 116, 139, 0.10)"
-      : "rgba(217, 119, 6, 0.14)";
-
-  const activePt =
-    hoverIdx !== null && chart.pts[hoverIdx]
-      ? chart.pts[hoverIdx]
-      : chart.pts[chart.pts.length - 1];
-
-  const dateLabel = new Date(activePt.point.timestamp).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  const lowLabel = new Date(chart.lowTimestamp).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  const peakLabel = new Date(chart.peakTimestamp).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-
+  const fill = growing ? "rgba(16, 185, 129, 0.12)" : isStable ? "rgba(100, 116, 139, 0.10)" : "rgba(217, 119, 6, 0.14)";
+  const activePt = hoverIdx !== null && chart.pts[hoverIdx] ? chart.pts[hoverIdx] : chart.pts[chart.pts.length - 1];
+  const fmtDate = (ts: string) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const latestHolders = currentCount ?? chart.pts[chart.pts.length - 1].point.holders;
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <div className="cg-surface p-4 sm:p-5">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-slate-600" />
-            <h3 className="text-sm font-semibold text-slate-900">
-              30-Day Holder Momentum ({symbol})
-            </h3>
+            <Users className="h-4 w-4 text-slate-500" />
+            <h3 className="text-sm font-semibold text-slate-900">30-Day Holder Momentum ({symbol})</h3>
           </div>
           <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-            {dateLabel}:{" "}
-            <strong className="text-slate-900">
-              {activePt.point.holders.toLocaleString("en-US")}
-            </strong>{" "}
-            wallets
+            {fmtDate(activePt.point.timestamp)}:{" "}
+            <strong className="text-slate-900">{activePt.point.holders.toLocaleString("en-US")}</strong> wallets
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {changePct30d !== null && delta30d !== null && (
             <span
-              className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
-                growing
-                  ? "bg-emerald-50 text-emerald-700"
-                  : isStable
-                    ? "bg-slate-100 text-slate-700"
-                    : "bg-amber-50 text-amber-800"
+              className={`rounded border px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                growing ? "cg-tone-safe" : isStable ? "cg-tone-neutral" : "cg-tone-caution"
               }`}
             >
               {isStable ? "Stable " : ""}
@@ -137,15 +96,13 @@ export function HolderTrendCard({
               {changePct30d.toFixed(1)}%)
             </span>
           )}
-          <span className="rounded-md border border-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-            CoinGecko 30D
-          </span>
+          <span className="cg-inset px-2 py-0.5 text-[10px] font-medium text-slate-500">CoinGecko 30D</span>
         </div>
       </div>
 
       <svg
         viewBox={`0 0 ${chart.width} ${chart.height}`}
-        className="h-28 w-full touch-pan-y overflow-visible focus-visible:outline-2 focus-visible:outline-emerald-600"
+        className="h-24 w-full touch-pan-y overflow-visible rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/40"
         tabIndex={0}
         aria-label={`30-day holder trend for ${symbol}`}
         onMouseLeave={() => setHoverIdx(null)}
@@ -173,43 +130,12 @@ export function HolderTrendCard({
             <stop offset="100%" stopColor="rgba(255,255,255,0)" />
           </linearGradient>
         </defs>
-        <line
-          x1={10}
-          y1={chart.height / 2}
-          x2={chart.width - 10}
-          y2={chart.height / 2}
-          stroke="var(--cg-chart-grid)"
-          strokeDasharray="3 3"
-          strokeWidth="1"
-        />
+        <line x1={8} y1={chart.height / 2} x2={chart.width - 8} y2={chart.height / 2} stroke="var(--cg-chart-grid)" strokeDasharray="3 3" strokeWidth="1" />
         <path d={chart.areaPath} fill={`url(#${gradId})`} />
-        <path
-          d={chart.linePath}
-          fill="none"
-          stroke={stroke}
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <line
-          x1={activePt.x}
-          y1={12}
-          x2={activePt.x}
-          y2={chart.height - 14}
-          stroke="var(--cg-chart-grid)"
-          strokeDasharray="3 3"
-        />
+        <path d={chart.linePath} fill="none" stroke={stroke} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        <line x1={activePt.x} y1={10} x2={activePt.x} y2={chart.height - 12} stroke="var(--cg-chart-grid)" strokeDasharray="3 3" />
         {hoverIdx !== null && (
-          <rect
-            x={activePt.x - 3.5}
-            y={activePt.y - 3.5}
-            width={7}
-            height={7}
-            rx={2}
-            fill="var(--cg-bg-surface)"
-            stroke={stroke}
-            strokeWidth="2.2"
-          />
+          <rect x={activePt.x - 3.5} y={activePt.y - 3.5} width={7} height={7} rx={2} fill="var(--cg-bg-surface)" stroke={stroke} strokeWidth="2.1" />
         )}
         {chart.pts.map((pt, idx) => (
           <rect
@@ -225,12 +151,8 @@ export function HolderTrendCard({
       </svg>
 
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
-        <span>
-          Low ({lowLabel}): {chart.min.toLocaleString("en-US")}
-        </span>
-        <span>
-          Peak ({peakLabel}): {chart.max.toLocaleString("en-US")} · Now {latestHolders.toLocaleString("en-US")}
-        </span>
+        <span>Low ({fmtDate(chart.lowTimestamp)}): {chart.min.toLocaleString("en-US")}</span>
+        <span>Peak ({fmtDate(chart.peakTimestamp)}): {chart.max.toLocaleString("en-US")} · Now {latestHolders.toLocaleString("en-US")}</span>
       </div>
     </div>
   );

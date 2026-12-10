@@ -17,10 +17,10 @@ export function ThemeToggle({ alwaysLarge = false }: ThemeToggleProps) {
       <span
         aria-hidden="true"
         data-testid="theme-toggle"
-        className={`inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white ${sizeCls}`}
+        className={`inline-flex items-center justify-center rounded-md border border-slate-200 bg-white ${sizeCls}`}
       >
         <Moon className="h-4 w-4 text-slate-600 dark:hidden" />
-        <Sun className="hidden h-4 w-4 text-amber-400 dark:inline-block" />
+        <Sun className="hidden h-4 w-4 text-emerald-400 dark:inline-block" />
       </span>
     );
   }
@@ -34,10 +34,10 @@ export function ThemeToggle({ alwaysLarge = false }: ThemeToggleProps) {
       data-testid="theme-toggle"
       aria-label={isDark ? "Switch to Light theme" : "Switch to Dark theme"}
       title={isDark ? "Switch to Light Mode" : "Switch to Obsidian Dark Mode"}
-      className={`inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600 ${sizeCls}`}
+      className={`inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600 ${sizeCls}`}
     >
       {isDark ? (
-        <Sun className="h-4 w-4 text-amber-400" />
+        <Sun className="h-4 w-4 text-emerald-400" />
       ) : (
         <Moon className="h-4 w-4 text-slate-600" />
       )}

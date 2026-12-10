@@ -71,12 +71,14 @@ export function SwapPreviewModal({
       ? twoSidedOutput
       : { symbol: report.symbol, score: report.score, verdict: report.verdict };
 
-  const badgeClass =
+  const verdictTone =
     displayedOutput.verdict === "HIGH_RUG_RISK"
-      ? "bg-rose-50 text-rose-700"
+      ? "risk"
       : displayedOutput.verdict === "PROCEED_WITH_CAUTION"
-        ? "bg-amber-50 text-amber-800"
-        : "bg-emerald-50 text-emerald-700";
+        ? "caution"
+        : "safe";
+  const badgeClass =
+    verdictTone === "risk" ? "cg-tone-risk" : verdictTone === "caution" ? "cg-tone-caution" : "cg-tone-safe";
   const BadgeIcon = displayedOutput.verdict === "HIGH_RUG_RISK" ? ShieldAlert : ShieldCheck;
   const zeroFeeLabel = formatFiatValue(0, currency, report.fiatRates);
 
@@ -86,18 +88,19 @@ export function SwapPreviewModal({
       aria-modal="true"
       aria-labelledby="swap-modal-title"
       aria-label="Plain-English Swap Preview"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4"
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl"
+        className="cg-surface max-h-[92vh] w-full max-w-lg overflow-y-auto p-5 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <span
               data-testid="swap-modal-verdict-badge"
-              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold ${badgeClass}`}
+              data-verdict-tone={verdictTone}
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-semibold ${badgeClass}`}
             >
               <BadgeIcon className="h-3.5 w-3.5" />
               {displayedOutput.verdict === "HIGH_RUG_RISK"
@@ -117,21 +120,19 @@ export function SwapPreviewModal({
             type="button"
             aria-label="Close swap preview"
             onClick={onClose}
-            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+            className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1 text-xs font-semibold">
           <button
             type="button"
             data-testid="swap-mode-two-sided"
             onClick={() => setSwapMode("two_sided")}
-            className={`rounded-lg py-1.5 transition ${
-              swapMode === "two_sided"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            className={`rounded py-1.5 transition-colors ${
+              swapMode === "two_sided" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Two-Sided Route
@@ -140,10 +141,8 @@ export function SwapPreviewModal({
             type="button"
             data-testid="swap-mode-standard"
             onClick={() => setSwapMode("standard")}
-            className={`rounded-lg py-1.5 transition ${
-              swapMode === "standard"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+            className={`rounded py-1.5 transition-colors ${
+              swapMode === "standard" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Round-Trip Check

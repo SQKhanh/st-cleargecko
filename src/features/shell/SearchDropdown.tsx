@@ -17,29 +17,20 @@ interface SearchDropdownProps {
 }
 
 export function SearchDropdown({
-  open,
-  searching,
-  query,
-  results,
-  errorMsg,
-  currency,
-  fiatRates,
-  onSelectResult,
+  open, searching, query, results, errorMsg, currency, fiatRates, onSelectResult,
 }: SearchDropdownProps) {
   if (!open) return null;
 
   if (results.length > 0) {
     return (
-      <div className="absolute right-0 left-0 z-20 mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
-        <div className="px-3 py-1 text-[11px] font-semibold text-slate-400">
-          Live CoinGecko Solana Matches
-        </div>
+      <div className="cg-surface absolute right-0 left-0 z-20 mt-1.5 max-h-80 overflow-y-auto p-1.5 shadow-md">
+        <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">Live CoinGecko Solana Matches</div>
         {results.map((item) => (
           <button
             key={`${item.mint}-${item.poolAddress}`}
             type="button"
             onClick={() => onSelectResult(item)}
-            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-slate-50"
+            className="flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-slate-50"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <TokenAvatar imageUrl={item.imageUrl} symbol={item.symbol} size="sm" />
@@ -47,7 +38,7 @@ export function SearchDropdown({
                 <div className="truncate text-xs font-semibold text-slate-900">
                   {item.name} ({item.symbol})
                 </div>
-                <div className="truncate font-mono text-[10px] text-slate-400">{item.mint}</div>
+                <div className="cg-code truncate text-[10px] text-slate-400">{item.mint}</div>
               </div>
             </div>
             <div className="shrink-0 text-right text-xs tabular-nums">
@@ -64,9 +55,8 @@ export function SearchDropdown({
 
   if (!searching && query.trim().length >= 2 && !errorMsg) {
     return (
-      <div className="absolute right-0 left-0 z-20 mt-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 shadow-xl">
-        No matching Solana token found for &ldquo;{query.trim()}&rdquo; on CoinGecko — verify the ticker or paste a
-        32–44 char Solana mint.
+      <div className="cg-surface absolute right-0 left-0 z-20 mt-1.5 px-3.5 py-2.5 text-xs text-slate-500 shadow-md">
+        No matching Solana token found for &ldquo;{query.trim()}&rdquo; on CoinGecko — verify the ticker or paste a 32–44 char Solana mint.
       </div>
     );
   }

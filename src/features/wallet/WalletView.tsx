@@ -175,7 +175,7 @@ export function WalletView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <WalletSearchHeader
         address={address}
         loading={loading}
@@ -188,18 +188,15 @@ export function WalletView({
       />
 
       {report && (
-        <div className="space-y-6">
+        <div className={loading ? "pointer-events-none space-y-3.5 opacity-55 transition-opacity duration-150" : "space-y-3.5"}>
           {report.degradedSources && report.degradedSources.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950">
+            <div className="cg-tone-caution rounded-lg border px-4 py-2.5 text-xs">
               <strong>Partial Data Fallback:</strong> {report.degradedSources.join(", ")} timed out — primary balance safety checks remain active.
             </div>
           )}
 
           {report.hygieneVerdict === "EMPTY_WALLET" && (
-            <div
-              data-testid="empty-wallet-banner"
-              className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3.5 text-xs text-slate-700"
-            >
+            <div data-testid="empty-wallet-banner" className="cg-inset rounded-lg px-4 py-3 text-xs text-slate-700">
               <strong>Empty Solana Wallet:</strong> 0 SOL and 0 active token accounts detected — neutral status (no hygiene penalty or false risk alerts).
             </div>
           )}
@@ -229,7 +226,7 @@ export function WalletView({
           {report.walletCoverage && (
             <div
               data-testid="wallet-coverage-bar"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 text-xs text-slate-600"
+              className="cg-surface flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-slate-600"
             >
               <span>
                 <strong>Wallet Scan Coverage:</strong> Inspected Top{" "}

@@ -41,13 +41,13 @@ export function SwapTxReceiptBox({
   const pf = receipt.preflight;
 
   return (
-    <div className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-xs text-emerald-950">
+    <div className="cg-tone-safe mt-3 rounded-md border p-3.5 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+        <span className="inline-flex items-center gap-1.5 font-bold">
+          <CheckCircle2 className="h-4 w-4" />
           Verified Solana Transaction Built
         </span>
-        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+        <span className="rounded border border-current/25 bg-white px-2 py-0.5 text-[10px] font-semibold">
           {receipt.dryRun ? "Dry-Run Sample Key" : "Connected Wallet"}
         </span>
       </div>
@@ -73,33 +73,23 @@ export function SwapTxReceiptBox({
         </div>
 
         {pf && (
-          <div className="mt-2 rounded-xl border border-emerald-200/80 bg-white/90 p-2.5 text-[10px] text-slate-700">
+          <div className="cg-surface mt-2 p-2.5 text-[10px] text-slate-700">
             <div className="flex items-center justify-between gap-2 font-semibold text-slate-900">
               <span className="inline-flex items-center gap-1">
-                {pf.ok ? (
-                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                ) : (
-                  <ShieldAlert className="h-3 w-3 text-amber-600" />
-                )}
+                {pf.ok ? <CheckCircle2 className="h-3 w-3 text-emerald-600" /> : <ShieldAlert className="cg-ink-warn h-3 w-3" />}
                 RPC simulateTransaction Pre-Flight
               </span>
               {pf.unitsConsumed !== null && (
-                <span className="font-mono text-slate-500">
-                  {pf.unitsConsumed.toLocaleString("en-US")} CU
-                </span>
+                <span className="cg-code text-slate-500">{pf.unitsConsumed.toLocaleString("en-US")} CU</span>
               )}
             </div>
             <p className="mt-1 text-slate-600">
-              {pf.ok
-                ? "Onchain state simulation passed with 0 execution errors."
-                : pf.errorMessage}
+              {pf.ok ? "Onchain state simulation passed with 0 execution errors." : pf.errorMessage}
             </p>
             {pf.decodedIntent && (
               <p
                 data-testid="decoded-tx-intent"
-                className={`mt-1 font-medium ${
-                  pf.decodedIntent.hasDangerousAuthorityOp ? "text-rose-700" : "text-emerald-700"
-                }`}
+                className={`mt-1 font-medium ${pf.decodedIntent.hasDangerousAuthorityOp ? "text-rose-600" : "text-emerald-700"}`}
               >
                 Intent Decoder: {pf.decodedIntent.plainEnglishSummary}
               </p>
@@ -110,7 +100,7 @@ export function SwapTxReceiptBox({
                   <Terminal className="h-2.5 w-2.5" />
                   Inspect {pf.logs.length} program log line(s)
                 </summary>
-                <pre className="mt-1 max-h-20 overflow-auto rounded bg-slate-900 p-1.5 font-mono text-[9px] text-emerald-300">
+                <pre className="cg-code mt-1 max-h-20 overflow-auto rounded bg-slate-900 p-1.5 text-[9px] text-emerald-300">
                   {pf.logs.join("\n")}
                 </pre>
               </details>
@@ -119,9 +109,8 @@ export function SwapTxReceiptBox({
         )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <span className="truncate font-mono text-[10px] text-emerald-900">
-            Tx ({receipt.txBytes}B): {receipt.transaction.slice(0, 10)}...
-            {receipt.transaction.slice(-6)}
+          <span className="cg-code truncate text-[10px]">
+            Tx ({receipt.txBytes}B): {receipt.transaction.slice(0, 10)}...{receipt.transaction.slice(-6)}
           </span>
           <button
             type="button"

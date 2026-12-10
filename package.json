@@ -1,6 +1,6 @@
 {
   "name": "cleargecko",
-  "version": "13.0.0",
+  "version": "13.1.0",
   "private": true,
   "description": "ClearGecko — Know Before You Swap: Instant Pre-Swap Rug Shield, Plain-English Risk Verdict & 1-Tap Solana Blink powered by CoinGecko Analyst API, Solana RPC & Jupiter.",
   "scripts": {
@@ -17,6 +17,7 @@
     "@floating-ui/react": "^0.27.20",
     "@solana/web3.js": "^3.2.1",
     "driver.js": "^1.14.0",
+    "lightweight-charts": "^5.4.0",
     "lucide-react": "^0.511.0",
     "next": "^15.3.3",
     "qrcode": "^1.5.4",

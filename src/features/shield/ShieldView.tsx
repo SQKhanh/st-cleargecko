@@ -9,6 +9,7 @@ import { TradeSimulator } from "@/components/TradeSimulator";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { PillarsBreakdown } from "./PillarsBreakdown";
 import { SafeExecutionPanel } from "./SafeExecutionPanel";
+import { ScoreTelemetryCard } from "./ScoreTelemetryCard";
 import { SwapPreviewModal } from "./SwapPreviewModal";
 import { VerdictHeroCard } from "./VerdictHeroCard";
 
@@ -19,7 +20,7 @@ interface ShieldViewProps {
   appOrigin: string;
   connectedWallet: string | null;
   onConnectWallet: () => Promise<string | null>;
-  onSignAndSendTx?: (txBase64: string) => Promise<string>;
+  onSignAndSendTx: (base64Tx: string) => Promise<string>;
   isWatchlisted?: boolean;
   onToggleWatchlist?: () => void;
   initialCompareMint?: string | null;
@@ -36,22 +37,27 @@ export function ShieldView({
   onSignAndSendTx,
   isWatchlisted = false,
   onToggleWatchlist,
-  initialCompareMint: externalCompareMint = null,
+  initialCompareMint = null,
   onClearInitialCompare,
 }: ShieldViewProps) {
-  const [unlockHighRiskSwap, setUnlockHighRiskSwap] = useState(false);
-  const [compareOpen, setCompareOpen] = useState(Boolean(externalCompareMint));
-  const [compareInitialMint, setCompareInitialMint] = useState<string | null>(externalCompareMint);
   const [swapModalOpen, setSwapModalOpen] = useState(false);
   const [swapPresetUsd, setSwapPresetUsd] = useState(50);
+  const [compareOpen, setCompareOpen] = useState(Boolean(initialCompareMint));
+  const [compareInitialMint, setCompareInitialMint] = useState<string | null>(initialCompareMint);
   const [technicalOpen, setTechnicalOpen] = useState(false);
+  const [unlockHighRiskSwap, setUnlockHighRiskSwap] = useState(false);
 
   useEffect(() => {
     setUnlockHighRiskSwap(false);
-    setCompareOpen(Boolean(externalCompareMint));
-    setCompareInitialMint(externalCompareMint);
     setSwapModalOpen(false);
-  }, [report.mint, externalCompareMint]);
+  }, [report.mint]);
+
+  useEffect(() => {
+    if (initialCompareMint) {
+      setCompareInitialMint(initialCompareMint);
+      setCompareOpen(true);
+    }
+  }, [initialCompareMint]);
 
   const handleOpenSwapModal = (presetUsd = 50) => {
     setSwapPresetUsd(presetUsd);
@@ -59,40 +65,29 @@ export function ShieldView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       {report.degradedSources && report.degradedSources.length > 0 && (
         <div
           data-testid="degraded-sources-banner"
-          className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950"
+          className="cg-tone-caution flex items-start gap-2.5 rounded-lg border px-4 py-2.5 text-xs"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <span>
-            <strong>Partial Live Fallback:</strong> {report.degradedSources.join(", ")} timed out — core safety verdict and caps remain active.
-          </span>
-        </div>
-      )}
-
-      {report.spoofWarning && (
-        <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 text-xs text-rose-950">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <div className="text-sm font-bold text-rose-800">
-              Verified Ticker Impersonation Alert
-            </div>
-            <p className="mt-1 text-sm font-medium leading-relaxed">{report.spoofWarning}</p>
+            <strong>Partial Live Data Fallback:</strong> Could not reach{" "}
+            <span className="font-semibold">{report.degradedSources.join(", ")}</span> within timeout — available verified checks stay active.
           </div>
         </div>
       )}
 
-      {/* Zone 1: Verdict Hero & Optional Side-by-Side Comparison */}
-      <VerdictHeroCard
-        report={report}
-        currency={currency}
-        compareOpen={compareOpen}
-        onToggleCompare={() => setCompareOpen((v) => !v)}
-        isWatchlisted={isWatchlisted}
-        onToggleWatchlist={onToggleWatchlist}
-      />
+      {report.spoofWarning && (
+        <div className="cg-tone-risk flex items-start gap-3 rounded-lg border px-4 py-3">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <div className="text-xs font-bold tracking-tight">Verified Ticker Impersonation Alert</div>
+            <p className="mt-0.5 text-xs font-medium leading-relaxed">{report.spoofWarning}</p>
+          </div>
+        </div>
+      )}
 
       {compareOpen && (
         <ComparePanel
@@ -107,10 +102,20 @@ export function ShieldView({
         />
       )}
 
-      {/* Zone 2: Interactive Chart + Trade Simulator | Execution Panel + Holder Trend */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+      {/* Above-the-Fold 2-Column Asymmetric Command Stage */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="cg-surface space-y-3.5 p-4 sm:p-5 lg:col-span-8">
+          <VerdictHeroCard
+            embedded
+            report={report}
+            currency={currency}
+            compareOpen={compareOpen}
+            onToggleCompare={() => setCompareOpen((v) => !v)}
+            isWatchlisted={isWatchlisted}
+            onToggleWatchlist={onToggleWatchlist}
+          />
           <PriceChart
+            embedded
             poolAddress={report.primaryPoolAddress ?? report.topPools[0]?.address ?? null}
             mint={report.mint}
             expectedPrice={report.priceUsd}
@@ -120,6 +125,26 @@ export function ShieldView({
             currency={currency}
             fiatRates={report.fiatRates}
           />
+        </div>
+
+        <aside className="cg-surface space-y-3.5 p-4 sm:p-5 lg:col-span-4">
+          <ScoreTelemetryCard report={report} currency={currency} />
+          <SafeExecutionPanel
+            embedded
+            report={report}
+            currency={currency}
+            appOrigin={appOrigin}
+            unlockHighRiskSwap={unlockHighRiskSwap}
+            onUnlockHighRiskChange={setUnlockHighRiskSwap}
+            onOpenSwapModal={handleOpenSwapModal}
+            onUseForPay={onUseForPay}
+          />
+        </aside>
+      </div>
+
+      {/* Companion Analytics Row */}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-7">
           <TradeSimulator
             mint={report.mint}
             symbol={report.symbol}
@@ -131,17 +156,7 @@ export function ShieldView({
             fiatRates={report.fiatRates}
           />
         </div>
-
-        <div className="space-y-6 lg:col-span-5">
-          <SafeExecutionPanel
-            report={report}
-            currency={currency}
-            appOrigin={appOrigin}
-            unlockHighRiskSwap={unlockHighRiskSwap}
-            onUnlockHighRiskChange={setUnlockHighRiskSwap}
-            onOpenSwapModal={handleOpenSwapModal}
-            onUseForPay={onUseForPay}
-          />
+        <div className="lg:col-span-5">
           <HolderTrendCard
             symbol={report.symbol}
             currentCount={report.holders.count}
@@ -152,32 +167,26 @@ export function ShieldView({
         </div>
       </div>
 
-      {/* Zone 3: Track-1 Beginner Accordion enclosing 6-Point Breakdown, Token-2022 Extensions & Provenance */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      {/* Track-1 Accordion: 6-Pillar Audit, Extensions & Provenance */}
+      <div className="cg-surface">
         <button
           type="button"
           data-testid="technical-details-toggle"
           aria-expanded={technicalOpen}
           onClick={() => setTechnicalOpen((v) => !v)}
-          className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left transition hover:bg-slate-50 sm:px-6"
+          className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-slate-50 sm:px-5"
         >
           <div>
-            <div className="text-sm font-semibold text-slate-900">
-              Technical &amp; Developer Details
-            </div>
+            <div className="text-sm font-semibold text-slate-900">Technical &amp; Developer Details</div>
             <p className="text-xs text-slate-500">
-              6-Pillar Audit ({report.pillars.length} scores), Token-2022 extensions ({report.onchain.extensions.length}), LP status &amp; Verify Live Sources
+              6-Pillar Audit ({report.pillars.length} scores), Token-2022 extensions ({report.onchain.extensions.length}), LP status &amp; Live Sources
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
             {technicalOpen ? (
-              <>
-                Hide Details <ChevronUp className="h-3.5 w-3.5" />
-              </>
+              <>Hide Details <ChevronUp className="h-3.5 w-3.5" /></>
             ) : (
-              <>
-                Show Details <ChevronDown className="h-3.5 w-3.5" />
-              </>
+              <>Show Details <ChevronDown className="h-3.5 w-3.5" /></>
             )}
           </span>
         </button>
