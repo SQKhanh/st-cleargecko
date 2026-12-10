@@ -44,7 +44,7 @@ export function PayInvoiceCard({
   return (
     <div
       data-tour="pay-invoice"
-      className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 lg:col-span-5"
+      className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6 lg:col-span-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[13px] font-semibold text-slate-900 sm:text-sm">
@@ -54,7 +54,7 @@ export function PayInvoiceCard({
           href="https://www.coingecko.com/en/api"
           target="_blank"
           rel="noreferrer"
-          className="max-w-full shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10.5px] font-medium text-slate-600 hover:bg-slate-200 sm:px-2.5 sm:text-[11px]"
+          className="max-w-full shrink-0 rounded-md border border-slate-200/80 px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:text-slate-900"
         >
           CoinGecko FX + Jupiter
         </a>
@@ -106,18 +106,18 @@ export function PayInvoiceCard({
 
               <div className="mt-3 space-y-2.5">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">1. What Happened</div>
+                  <div className="text-xs font-semibold text-rose-700">Why Settlement Was Blocked</div>
                   <p className="mt-0.5 text-sm font-bold text-rose-950">{quote.blockedHeadline}</p>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                    2. Your Money Stays Safe
+                  <div className="text-xs font-semibold text-rose-700">
+                    Your Funds Remain Safe
                   </div>
                   <p className="mt-0.5 leading-relaxed text-rose-900">{quote.blockedGuidance}</p>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                    3. Next Step — Switch to a Safe Settlement Token
+                  <div className="text-xs font-semibold text-rose-700">
+                    Switch to a Verified Settlement Asset
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button
@@ -196,50 +196,52 @@ export function PayInvoiceCard({
 
             {quote.reference && <PayVerifyStatusBox reference={quote.reference} />}
 
-            <div className="mt-4 flex w-full flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void copy(quote.solanaPayUri, "pay-uri")}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
-                {isCopied("pay-uri") ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                    Copied URI
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">Copy URI</span>
-                    <span className="hidden sm:inline">Copy Pay URI</span>
-                  </>
-                )}
-              </button>
-
-              {shareInvoiceUrl && (
+            <div className="mt-4 w-full space-y-2">
+              <div className={shareInvoiceUrl ? "grid grid-cols-2 gap-2" : "flex w-full"}>
                 <button
                   type="button"
-                  data-testid="copy-invoice-link-btn"
-                  onClick={() => void copy(shareInvoiceUrl, "pay-link")}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  onClick={() => void copy(quote.solanaPayUri, "pay-uri")}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
-                  {isCopied("pay-link") ? (
+                  {isCopied("pay-uri") ? (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      Copied Link
+                      Copied URI
                     </>
                   ) : (
                     <>
-                      <Link2 className="h-3.5 w-3.5 shrink-0" />
-                      Copy Invoice Link
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">Copy URI</span>
+                      <span className="hidden sm:inline">Copy Pay URI</span>
                     </>
                   )}
                 </button>
-              )}
+
+                {shareInvoiceUrl && (
+                  <button
+                    type="button"
+                    data-testid="copy-invoice-link-btn"
+                    onClick={() => void copy(shareInvoiceUrl, "pay-link")}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    {isCopied("pay-link") ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        Copied Link
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>Copy Invoice Link</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
 
               <a
                 href={quote.solanaPayUri}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 sm:px-4"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
               >
                 Open Wallet <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </a>

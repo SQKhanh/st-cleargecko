@@ -144,7 +144,7 @@ export function TwoSidedSwapForm({
     <div data-testid="two-sided-swap-form" className="mt-4 space-y-3">
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <span className="text-xs font-semibold text-slate-700">
             From Token ({data?.inputSide.symbol ?? "Input"})
           </span>
           <div className="flex items-center gap-2">

@@ -45,10 +45,10 @@ export function WalletDigestAndPnl({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div
           data-tour="wallet-digest"
-          className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-8"
+          className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:col-span-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
               {report.hygieneScore === null ? (
                 <ShieldCheck className="h-4 w-4 text-slate-400" />
               ) : report.hygieneScore >= 75 ? (
@@ -104,28 +104,28 @@ export function WalletDigestAndPnl({
               {allocation.safePct > 0 && (
                 <div
                   data-segment="safe"
-                  className="flex-none shrink-0 bg-emerald-500 transition-all"
+                  className="flex-none shrink-0 bg-emerald-500 transition-[width] duration-200"
                   style={{ width: `${allocation.safePct}%` }}
                 />
               )}
               {allocation.cautionPct > 0 && (
                 <div
                   data-segment="caution"
-                  className="flex-none shrink-0 bg-amber-400 transition-all"
+                  className="flex-none shrink-0 bg-amber-400 transition-[width] duration-200"
                   style={{ width: `${allocation.cautionPct}%` }}
                 />
               )}
               {allocation.unverifiedPct > 0 && (
                 <div
                   data-segment="risk"
-                  className="flex-none shrink-0 bg-rose-500 transition-all"
+                  className="flex-none shrink-0 bg-rose-500 transition-[width] duration-200"
                   style={{ width: `${allocation.unverifiedPct}%` }}
                 />
               )}
               {(allocation.uninspectedPct ?? 0) > 0 && (
                 <div
                   data-segment="uninspected"
-                  className="flex-none shrink-0 bg-slate-300 transition-all"
+                  className="flex-none shrink-0 bg-slate-300 transition-[width] duration-200"
                   style={{ width: `${allocation.uninspectedPct}%` }}
                 />
               )}
@@ -139,7 +139,7 @@ export function WalletDigestAndPnl({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] lg:col-span-4">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:col-span-4">
           <div>
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
               <span>Paper Value vs Instant Cash-Out</span>
@@ -229,7 +229,7 @@ export function WalletDigestAndPnl({
           ) : (
             <div className="mt-3 space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                <div className="rounded-[10px] bg-slate-50 px-4 py-3">
                   <div className="text-[11px] font-medium text-slate-500">Total Realized PnL</div>
                   <div
                     className={`mt-0.5 text-lg font-bold tabular-nums ${
@@ -244,7 +244,7 @@ export function WalletDigestAndPnl({
                     </div>
                   )}
                 </div>
-                <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                <div className="rounded-[10px] bg-slate-50 px-4 py-3">
                   <div className="text-[11px] font-medium text-slate-500">Historical Unrealized PnL</div>
                   <div
                     className={`mt-0.5 text-lg font-bold tabular-nums ${
@@ -258,7 +258,7 @@ export function WalletDigestAndPnl({
                     (not just active SOL balance).
                   </div>
                 </div>
-                <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                <div className="rounded-[10px] bg-slate-50 px-4 py-3">
                   <div className="text-[11px] font-medium text-slate-500">Historical Tokens Traded</div>
                   <div className="mt-0.5 text-lg font-bold text-slate-900 tabular-nums">
                     {report.pnl.totalTokensTraded.toLocaleString("en-US")}
@@ -269,7 +269,7 @@ export function WalletDigestAndPnl({
 
               {report.pnl.topTokenStats.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-xs font-semibold text-slate-500">
                     Top Realized Movers:
                   </span>
                   {report.pnl.topTokenStats.slice(0, 4).map((t) => (
@@ -277,7 +277,7 @@ export function WalletDigestAndPnl({
                       key={t.address}
                       type="button"
                       onClick={() => onInspectToken(t.address)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs transition hover:bg-white"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs transition hover:bg-white"
                     >
                       <span className="font-semibold text-slate-800">{t.symbol}</span>
                       <span

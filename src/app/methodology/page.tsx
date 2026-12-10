@@ -59,7 +59,7 @@ export default async function MethodologyPage({
   ];
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F7F8F7] text-slate-900">
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
           <Link
@@ -78,12 +78,12 @@ export default async function MethodologyPage({
       </header>
 
       <main className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-        <section className="max-w-full overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+        <section className="max-w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
             <Database className="h-3.5 w-3.5" />
             Zero Mock Data · 100% Verifiable Scoring
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight">
+          <h1 className="mt-3 text-2xl font-bold tracking-[-0.025em] sm:text-3xl">
             How ClearGecko Scores Solana Tokens (0–100)
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -93,50 +93,47 @@ export default async function MethodologyPage({
             fabricated.
           </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-              <div className="text-xs font-bold text-emerald-800">75 – 100</div>
-              <div className="mt-0.5 text-sm font-bold text-emerald-950">
-                SAFE TO SWAP
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+              <div className="flex items-center justify-between">
+                <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">SAFE TO SWAP</span>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">75 – 100</span>
               </div>
-              <p className="mt-1 text-xs text-emerald-800">
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
                 Controls locked (or verified issuer), healthy pool liquidity, and low swap impact.
               </p>
             </div>
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-              <div className="text-xs font-bold text-amber-800">45 – 74</div>
-              <div className="mt-0.5 text-sm font-bold text-amber-950">
-                PROCEED WITH CAUTION
+            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+              <div className="flex items-center justify-between">
+                <span className="rounded-md bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">CAUTION</span>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">45 – 74</span>
               </div>
-              <p className="mt-1 text-xs text-amber-800">
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
                 Moderate liquidity, concentrated holders, or elevated slippage — size small.
               </p>
             </div>
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4">
-              <div className="text-xs font-bold text-rose-800">0 – 44</div>
-              <div className="mt-0.5 text-sm font-bold text-rose-950">
-                HIGH RUG RISK
+            <div className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 p-4">
+              <div className="flex items-center justify-between">
+                <span className="rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">HIGH RUG RISK</span>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">0 – 44</span>
               </div>
-              <p className="mt-1 text-xs text-rose-800">
+              <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
                 Active freeze/mint authority, lookalike spoof ticker, or ultra-thin exit liquidity.
               </p>
             </div>
           </div>
         </section>
 
-        <section className="space-y-3">
+        <section className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           {pillars.map((p) => (
-            <div
-              key={p.name}
-              className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
-            >
+            <div key={p.name} className="p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900">{p.name}</h2>
-                <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-bold text-slate-800">
+                <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 tabular-nums">
                   Max {p.weight}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                 {p.details}
               </p>
               <div className="mt-2 text-[11px] font-semibold text-emerald-700">

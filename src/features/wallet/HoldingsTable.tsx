@@ -36,7 +36,7 @@ export function HoldingsTable({
   const dustThresholdStr = formatFiatValue(0.05, currency, report.fiatRates);
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-slate-900">
@@ -46,7 +46,7 @@ export function HoldingsTable({
           </h3>
           <ExplainTip term="airdrop_dust" />
 
-          <div className="ml-1 flex rounded-full bg-slate-100 p-0.5 text-[11px] font-semibold">
+          <div className="ml-1 flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
             {(
               [
                 ["ALL", "All"],
@@ -58,8 +58,8 @@ export function HoldingsTable({
                 key={key}
                 type="button"
                 onClick={() => setRiskFilter(key)}
-                className={`min-h-[44px] rounded-full px-3 py-1.5 transition sm:min-h-0 sm:px-2.5 sm:py-0.5 ${
-                  riskFilter === key ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                className={`min-h-[44px] rounded-md px-3 py-1.5 transition sm:min-h-0 sm:px-2.5 sm:py-0.5 ${
+                  riskFilter === key ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {label}
@@ -73,7 +73,7 @@ export function HoldingsTable({
             <button
               type="button"
               onClick={() => setHideDust((v) => !v)}
-              className={`min-h-[44px] rounded-full border px-3 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:py-1 ${
+              className={`min-h-[44px] rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:py-1 ${
                 hideDust
                   ? "border-slate-900 bg-slate-900 text-white"
                   : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"

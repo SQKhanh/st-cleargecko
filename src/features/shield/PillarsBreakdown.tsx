@@ -108,7 +108,7 @@ export function PillarsBreakdown({ report, currency }: PillarsBreakdownProps) {
                     {pillar.title}
                     {tipTerm && <ExplainTip term={tipTerm} />}
                   </span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ${badgeCls}`}>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ring-1 ${badgeCls}`}>
                     {pillar.score}/{pillar.maxScore}
                   </span>
                 </div>

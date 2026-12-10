@@ -1,6 +1,6 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v12.2 Complete UX Contract (48/48 Header-Rect & 0px Overflow Parity, Strict Pay URL Guard, Dynamic Modal Verdict, Ctrl+K Palette & JSON Receipt)`  
+> **Document Status:** `ClearGecko v13.0 Flagship UX Contract (ANTI_SLOP_DESIGN.md: Plus Jakarta Sans, Unified Hero Verdict Stage + DEX Flow Bar, Interactive Chart HUD, Market Radar Ledger & 48/48 0px Parity)`  
 > **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode across `320×568` iPhone SE, `390×844` Mobile, `1024×768` Tablet (`xl:flex-nowrap`), and `1440×900` Desktop with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `<= 24` buttons on initial `Shield Check` (`4` clean Header tabs: `Shield Check / Market Radar / Pay With Token / My Wallet`), guaranteed `100%`-normalized allocation bars (`0px` green width when `safePct <= 0`), square `1:1` Solana Pay QR on `320px`, `8`-decimal micro-BTC precision + `JPY`/`SGD`, instant crisp `ThemeToggle` SVG SSR icons, and live `document.title` sync.*
 
 ---

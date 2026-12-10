@@ -86,14 +86,14 @@ export function PayView({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6 lg:col-span-7">
+      <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6 lg:col-span-7">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
             <QrCode className="h-3.5 w-3.5" />
             Solana Pay · Multi-Currency Checkout
             <ExplainTip term="solana_pay" />
           </span>
-          <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">Pay With Any Token</h2>
+          <h2 className="mt-2.5 text-xl font-bold tracking-[-0.02em] text-slate-900">Pay With Any Token</h2>
           <p className="mt-1 text-sm text-slate-500">
             Pricing in <strong>{activeCurrencyCfg.code} ({activeCurrencyCfg.symbol})</strong> — switch currencies
             anytime via the top header bar. Buyers pay in any safe token while ClearGecko blocks rug/frozen assets.
@@ -103,8 +103,8 @@ export function PayView({
         <div className="mt-6 space-y-5">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                1. Checkout Amount ({activeCurrencyCfg.code})
+              <label className="block text-xs font-semibold text-slate-700">
+                Checkout Amount ({activeCurrencyCfg.code})
               </label>
               <span className="text-[11px] font-medium text-slate-400">
                 {activeCurrencyCfg.name} ({activeCurrencyCfg.symbol})
@@ -153,8 +153,8 @@ export function PayView({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  3. Recipient Wallet
+                <label className="block text-xs font-semibold text-slate-700">
+                  Recipient Wallet
                 </label>
                 {connectedWallet && (
                   <button
@@ -193,8 +193,8 @@ export function PayView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                4. Invoice Note (Optional)
+              <label className="block text-xs font-semibold text-slate-700">
+                Invoice Note (Optional)
               </label>
               <input
                 type="text"

@@ -149,7 +149,7 @@ export function StandardSwapForm({
   return (
     <>
       <div className="mt-4">
-        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
           <span>Select Trade Size ({FIAT_CONFIG[currency].code})</span>
           {!connectedWallet && (
             <button

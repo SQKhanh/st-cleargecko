@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { ANTI_FOUC_SCRIPT } from "@/infra/theme-script";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-jakarta",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
@@ -30,8 +32,6 @@ export const metadata: Metadata = {
   },
 };
 
-const DEFAULT_TITLE = "ClearGecko — Know Before You Swap on Solana";
-
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -40,12 +40,11 @@ export default async function RootLayout({
   // Reading headers opts SSR pages into middleware CSP nonce propagation while
   // ANTI_FOUC_SCRIPT is authorized statically via SHA-256 hash (0 React #418 DOM nonce mismatch).
   await headers();
-  void DEFAULT_TITLE;
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />

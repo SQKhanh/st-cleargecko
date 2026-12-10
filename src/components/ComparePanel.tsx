@@ -79,7 +79,7 @@ export function ComparePanel({
       : null;
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_6px_24px_rgba(15,23,42,0.06)] sm:p-6">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_10px_rgba(15,23,42,0.04)] sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2">
           <ArrowLeftRight className="h-4 w-4 text-slate-700" />
@@ -94,7 +94,7 @@ export function ComparePanel({
               key={c.mint}
               type="button"
               onClick={() => setTargetMint(c.mint)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 targetMint === c.mint
                   ? "bg-slate-900 text-white"
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -111,7 +111,7 @@ export function ComparePanel({
             type="button"
             data-testid="copy-compare-link-btn"
             onClick={() => void copy(compareLink, "compare-link")}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             {isCopied("compare-link") ? (
               <>

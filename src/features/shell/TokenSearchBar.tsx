@@ -161,24 +161,21 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
   return (
     <section
       data-tour="search-presets"
-      className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_2px_12px_rgba(15,23,42,0.04)] sm:p-6"
+      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:px-6 sm:py-5"
     >
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Check any Solana token in 2 seconds
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Paste a mint address or pick a live token below — verify creator locks, exit liquidity, whale share, and
-            tokenized stocks in plain English.
-          </p>
-        </div>
+      <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-slate-900 sm:text-xl">
+          Check any Solana token in seconds
+        </h1>
+        <p className="text-xs text-slate-500">
+          Creator controls, exit liquidity, holder share &amp; tokenized stocks — verified live.
+        </p>
       </div>
 
-      <div ref={searchWrapRef} className="relative mt-4">
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-2.5 sm:flex-row">
+      <div ref={searchWrapRef} className="relative mt-3">
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={query}
@@ -192,7 +189,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                 if (searchResults.length > 0) setDropdownOpen(true);
               }}
               placeholder="Paste mint or search token..."
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-10 pl-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-900 focus:bg-white"
+              className="w-full rounded-[10px] border border-slate-200 bg-slate-50/70 py-2.5 pr-10 pl-10 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white"
             />
             {query && (
               <button
@@ -215,7 +212,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
           <button
             type="submit"
             disabled={loadingMint}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
           >
             {loadingMint ? (
               <>

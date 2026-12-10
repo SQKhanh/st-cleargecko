@@ -87,24 +87,22 @@ export function QuarantineAndRentPanel({
       {report.quarantinedCount > 0 && (
         <div
           data-testid="quarantine-banner"
-          className="rounded-3xl border border-amber-200 bg-amber-50/75 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+          className="rounded-2xl border border-amber-300/70 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="rounded-xl bg-amber-100 p-2 text-amber-700">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold text-amber-950">Scam Airdrop Quarantined</h3>
-                  <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-900 tabular-nums">
+                  <h3 className="text-sm font-bold text-slate-900">Scam Airdrop Quarantined</h3>
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 tabular-nums">
                     {report.quarantinedCount} hidden ·{" "}
-                    {formatCompactFiat(report.quarantinedPaperUsd, currency, report.fiatRates)} fake paper value
+                    {formatCompactFiat(report.quarantinedPaperUsd, currency, report.fiatRates)} phantom value
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-amber-900/90">
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   ClearGecko detected unsellable phantom/spoof airdrops and excluded{" "}
-                  <strong>{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)}</strong> from
+                  <strong className="text-slate-900">{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)}</strong> from
                   your net worth and Wallet Hygiene Score so wash-LP tricks do not distort your real cash-out NAV.
                 </p>
               </div>
@@ -112,7 +110,7 @@ export function QuarantineAndRentPanel({
             <button
               type="button"
               onClick={() => setQuarantineOpen((v) => !v)}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100/60 sm:min-h-0"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
             >
               {quarantineOpen ? "Hide Details" : "Inspect Quarantined"}
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${quarantineOpen ? "rotate-180" : ""}`} />
@@ -120,28 +118,28 @@ export function QuarantineAndRentPanel({
           </div>
 
           {quarantineOpen && (
-            <div className="mt-3 divide-y divide-amber-200/70 rounded-2xl border border-amber-200/80 bg-white/90">
+            <div className="mt-3 divide-y divide-slate-100 rounded-[10px] border border-slate-200/80 bg-slate-50/50">
               {report.quarantinedHoldings.map((qh) => (
                 <button
                   key={qh.mint}
                   type="button"
                   onClick={() => onInspectToken(qh.mint)}
-                  className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-amber-50/50"
+                  className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-white"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold text-slate-900">
                         {qh.name} ({qh.symbol})
                       </span>
-                      <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                      <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
                         QUARANTINED
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-600">{qh.quarantineReason || qh.riskNote}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate-500">{qh.quarantineReason || qh.riskNote}</p>
                   </div>
                   <div className="text-right tabular-nums">
-                    <div className="text-xs font-bold text-slate-400 line-through">
-                      {formatFiatValue(qh.valueUsd, currency, report.fiatRates)}
+                    <div className="text-xs font-medium text-slate-400">
+                      Paper {formatFiatValue(qh.valueUsd, currency, report.fiatRates)}
                     </div>
                     <div className="text-[11px] font-semibold text-rose-700">
                       {formatFiatValue(0, currency, report.fiatRates)} real exit
@@ -157,7 +155,7 @@ export function QuarantineAndRentPanel({
       {rentSummary && rentSummary.emptyAccountCount > 0 && (
         <div
           data-testid="empty-ata-rent-panel"
-          className="rounded-3xl border border-emerald-200/90 bg-emerald-50/55 p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+          className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">

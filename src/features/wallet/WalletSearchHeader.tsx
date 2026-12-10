@@ -38,14 +38,14 @@ export function WalletSearchHeader({
   onUseConnectedWallet,
 }: WalletSearchHeaderProps) {
   return (
-    <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
             <Wallet className="h-3.5 w-3.5" />
             Weekly Wallet Safety Digest
           </span>
-          <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">Plain-English Wallet Check</h2>
+          <h2 className="mt-2.5 text-xl font-bold tracking-[-0.02em] text-slate-900">Plain-English Wallet Check</h2>
           <p className="mt-1 text-sm text-slate-500">
             Paste any Solana address (or use your connected wallet in the top bar) to verify true cash-out NAV,
             quarantined spoof airdrops, and reclaimable empty-account rent.

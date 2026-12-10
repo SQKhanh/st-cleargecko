@@ -30,8 +30,8 @@ export function SearchDropdown({
 
   if (results.length > 0) {
     return (
-      <div className="absolute right-0 left-0 z-20 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-        <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+      <div className="absolute right-0 left-0 z-20 mt-2 max-h-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+        <div className="px-3 py-1 text-[11px] font-semibold text-slate-400">
           Live CoinGecko Solana Matches
         </div>
         {results.map((item) => (

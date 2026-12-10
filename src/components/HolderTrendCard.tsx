@@ -106,7 +106,7 @@ export function HolderTrendCard({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-slate-700" />
+            <Users className="h-4 w-4 text-slate-600" />
             <h3 className="text-sm font-semibold text-slate-900">
               30-Day Holder Momentum ({symbol})
             </h3>
@@ -123,7 +123,7 @@ export function HolderTrendCard({
         <div className="flex items-center gap-2">
           {changePct30d !== null && delta30d !== null && (
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+              className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
                 growing
                   ? "bg-emerald-50 text-emerald-700"
                   : isStable
@@ -137,7 +137,7 @@ export function HolderTrendCard({
               {changePct30d.toFixed(1)}%)
             </span>
           )}
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+          <span className="rounded-md border border-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-500">
             CoinGecko 30D
           </span>
         </div>
@@ -191,14 +191,26 @@ export function HolderTrendCard({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle
-          cx={activePt.x}
-          cy={activePt.y}
-          r="4"
-          fill="var(--cg-bg-surface)"
-          stroke={stroke}
-          strokeWidth="2.2"
+        <line
+          x1={activePt.x}
+          y1={12}
+          x2={activePt.x}
+          y2={chart.height - 14}
+          stroke="var(--cg-chart-grid)"
+          strokeDasharray="3 3"
         />
+        {hoverIdx !== null && (
+          <rect
+            x={activePt.x - 3.5}
+            y={activePt.y - 3.5}
+            width={7}
+            height={7}
+            rx={2}
+            fill="var(--cg-bg-surface)"
+            stroke={stroke}
+            strokeWidth="2.2"
+          />
+        )}
         {chart.pts.map((pt, idx) => (
           <rect
             key={pt.point.timestamp}

@@ -498,7 +498,7 @@ describe("ClearGecko v12.2 Wave 2 Pure Logic & API Routes", () => {
       { commitSha: "abc123def456" }
     );
     expect(receipt.schema).toBe("cleargecko.audit.receipt.v1");
-    expect(receipt.version).toBe("12.2.0");
+    expect(receipt.version).toBe("13.0.0");
     expect(receipt.solanaSlot).toBe(311_222_333);
     expect(receipt.commitSha).toBe("abc123def456");
     expect(receipt.dataSources).toHaveLength(1);

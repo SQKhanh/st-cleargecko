@@ -115,7 +115,7 @@ export function TradeSimulator({
             Tests real Jupiter entry + immediate exit back to USDC to catch hidden fees or illiquid traps.
           </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+        <span className="rounded-md border border-slate-200/80 px-2 py-1 text-[11px] font-medium text-slate-500">
           Jupiter Live Round-Trip
         </span>
       </div>
@@ -167,14 +167,14 @@ export function TradeSimulator({
 
       {/* Live Simulation Result */}
       {sim && (
-        <div className={`mt-4 rounded-2xl border p-4 ${statusStyle.box}`}>
+        <div className={`mt-4 rounded-[10px] border p-4 ${statusStyle.box}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold">
               {statusStyle.icon}
               <span>{statusStyle.label}</span>
             </div>
             {sim.roundTripLossPct !== null && (
-              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${statusStyle.badge}`}>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums ${statusStyle.badge}`}>
                 -{sim.roundTripLossPct.toFixed(2)}% Round-Trip
               </span>
             )}
@@ -187,7 +187,7 @@ export function TradeSimulator({
             </p>
           )}
 
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/85 p-3 text-xs text-slate-800">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200/50 pt-3 text-xs text-slate-800">
             <div>
               <div className="text-[10px] text-slate-400">You Receive</div>
               <div className="font-bold tabular-nums">
@@ -219,7 +219,7 @@ export function TradeSimulator({
         {slippageTiers.map((tier) => (
           <div
             key={tier.usdAmount}
-            className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5"
+            className="rounded-[10px] border border-slate-200/80 bg-slate-50/70 px-3 py-2.5"
           >
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-500">

@@ -20,8 +20,8 @@ export function PayTokenSelector({
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-          2. Customer Payment Token
+        <label className="block text-xs font-semibold text-slate-700">
+          Payment Token
         </label>
         <div className="flex items-center gap-1">
           <button

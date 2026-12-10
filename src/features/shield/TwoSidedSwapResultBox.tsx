@@ -68,7 +68,7 @@ export function TwoSidedSwapResultBox({
               : "border-amber-200 bg-amber-50/60 text-amber-950";
           return (
             <div key={`${side.role}:${side.mint}`} className={`rounded-2xl border p-2.5 ${tone}`}>
-              <div className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
+              <div className="text-[11px] font-semibold opacity-75">
                 {side.role === "input" ? "From Side" : "To Side"}
               </div>
               <div className="mt-0.5 flex items-center justify-between font-bold">

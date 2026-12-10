@@ -56,16 +56,18 @@ export function DeepMarketExplorer({
           : newPools;
 
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6">
       <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Market Radar &amp; Deep Onchain Tape</h3>
+          <h3 className="text-base font-bold tracking-[-0.015em] text-slate-900">
+            Market Radar &amp; Live DEX Tape
+          </h3>
           <p className="text-xs text-slate-500">
-            Explore live Solana pools (CoinGecko Megafilter), top token holders, and the latest 300 DEX trades.
+            Solana pools curated via CoinGecko Megafilter, top holder concentration &amp; live 300-trade tape.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold">
+        <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
           {(
             [
               ["radar", "Live Market Radar"],
@@ -78,8 +80,8 @@ export function DeepMarketExplorer({
               type="button"
               aria-pressed={sectionTab === id}
               onClick={() => setSectionTab(id)}
-              className={`min-h-[44px] rounded-xl px-3 py-1.5 transition sm:min-h-0 ${
-                sectionTab === id ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+              className={`min-h-[44px] rounded-lg px-3 py-1.5 transition sm:min-h-0 ${
+                sectionTab === id ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               {label}
@@ -105,7 +107,7 @@ export function DeepMarketExplorer({
                 data-radar-tab={id}
                 aria-pressed={radarTab === id}
                 onClick={() => setRadarTab(id)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-1.5 sm:min-h-0 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-1.5 sm:min-h-0 ${
                   radarTab === id ? "cg-pill-active" : "cg-pill-inactive"
                 }`}
               >
@@ -115,11 +117,11 @@ export function DeepMarketExplorer({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="divide-y divide-slate-100 rounded-[10px] border border-slate-200/80">
             {activeRadarItems.slice(0, 6).map((item) => (
               <div
                 key={`${radarTab}-${item.poolAddress || item.mint}`}
-                className="flex flex-col gap-2.5 rounded-2xl border border-slate-200/75 bg-slate-50/50 p-3.5 transition hover:bg-white sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                className="flex flex-col gap-2.5 px-4 py-3 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
               >
                 <div className="flex items-start justify-between gap-2 sm:min-w-0 sm:flex-1 sm:items-center">
                   <button
@@ -129,9 +131,9 @@ export function DeepMarketExplorer({
                   >
                     <TokenAvatar imageUrl={item.imageUrl} symbol={item.symbol} size="md" />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-slate-900">{item.symbol}</span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
                           {item.dex}
                         </span>
                       </div>
@@ -162,7 +164,7 @@ export function DeepMarketExplorer({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-slate-200/60 pt-2 sm:border-t-0 sm:pt-0">
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 sm:border-t-0 sm:pt-0">
                   <div className="text-xs text-slate-500 tabular-nums sm:hidden">
                     {item.reserveUsd > 0 ? (
                       <>
@@ -196,7 +198,7 @@ export function DeepMarketExplorer({
                     <button
                       type="button"
                       onClick={() => onStartCompare(item.mint)}
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white sm:min-h-0"
                     >
                       <ArrowLeftRight className="h-3 w-3" />
                       Compare

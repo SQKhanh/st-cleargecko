@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v12.2 Complete Production Release Lock (Wave 2 + Bug Bounty #8 Surgical Polish)`  
-> **Remediation Progress:** `v12.0` (`ef9ac73`) -> `v12.1` (`00f638b`) -> `v12.2` completes **4/4** Production features + all Bug Bounty #8 fixes (`<= 7.5s` shared Jupiter deadline, `48/48` Header-Rect zero-clip across `320..1440px`, ticker-aware Compare deep-links, strict zero-QR invalid Pay deep-links, verdict-dynamic `SwapPreviewModal`, exact `totalRiskyCount` + numeric CSV safety, and `APP_VERSION` SSOT) without adding any 5th tab.
+> **Document Status:** `ClearGecko v13.0 Complete Flagship Production Release Lock (Anti-Slop Visual Craft + Wave 2 + Bug Bounty #8)`  
+> **Evolution:** `v12.2` (`50d7eb9`) -> `v13.0` elevates visual craft via `ANTI_SLOP_DESIGN.md`: Plus Jakarta Sans typography, semantic Alabaster/Obsidian surfaces without pastel card-in-card clutter, Above-the-Fold Hero Verdict Stage w/ live DEX Flow Bar, interactive crosshair OHLCV HUD + `price-chart.math.ts`, Market Radar ledger layout, and zero regression across all `INV-01..INV-34`.
 
 ---
 

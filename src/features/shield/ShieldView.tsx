@@ -73,10 +73,10 @@ export function ShieldView({
       )}
 
       {report.spoofWarning && (
-        <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 text-xs text-rose-950 shadow-xs">
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 text-xs text-rose-950">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
           <div>
-            <div className="font-bold uppercase tracking-wider text-rose-700">
+            <div className="text-sm font-bold text-rose-800">
               Verified Ticker Impersonation Alert
             </div>
             <p className="mt-1 text-sm font-medium leading-relaxed">{report.spoofWarning}</p>
@@ -153,13 +153,13 @@ export function ShieldView({
       </div>
 
       {/* Zone 3: Track-1 Beginner Accordion enclosing 6-Point Breakdown, Token-2022 Extensions & Provenance */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <button
           type="button"
           data-testid="technical-details-toggle"
           aria-expanded={technicalOpen}
           onClick={() => setTechnicalOpen((v) => !v)}
-          className="flex min-h-[52px] w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-slate-50/80 sm:px-6"
+          className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-left transition hover:bg-slate-50 sm:px-6"
         >
           <div>
             <div className="text-sm font-semibold text-slate-900">
@@ -169,7 +169,7 @@ export function ShieldView({
               6-Pillar Audit ({report.pillars.length} scores), Token-2022 extensions ({report.onchain.extensions.length}), LP status &amp; Verify Live Sources
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700">
             {technicalOpen ? (
               <>
                 Hide Details <ChevronUp className="h-3.5 w-3.5" />
