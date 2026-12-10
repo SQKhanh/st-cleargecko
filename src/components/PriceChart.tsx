@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
+import { safeFetchJson } from "@/lib/fetch-json";
 
 interface PriceChartProps {
   poolAddress: string | null;
@@ -34,37 +35,42 @@ export function PriceChart({
   });
   const [loadingTf, setLoadingTf] = useState<boolean>(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const tfAbortRef = useRef<AbortController | null>(null);
   const gradId = useId();
 
   useEffect(() => {
+    tfAbortRef.current?.abort();
     setTimeframe("48h");
     setHoverIdx(null);
     setCacheByTf({ "48h": candles });
+    setLoadingTf(false);
+    return () => tfAbortRef.current?.abort();
   }, [poolAddress, candles]);
 
   const selectTimeframe = async (tf: Timeframe) => {
     setTimeframe(tf);
     setHoverIdx(null);
     if (cacheByTf[tf] || !poolAddress) return;
+    tfAbortRef.current?.abort();
+    const controller = new AbortController();
+    tfAbortRef.current = controller;
     setLoadingTf(true);
     try {
       const sideParam = isQuoteToken ? "&tokenSide=quote" : "";
       const mintParam = mint ? `&mint=${encodeURIComponent(mint)}` : "";
       const expParam =
         expectedPrice && expectedPrice > 0 ? `&expectedPrice=${expectedPrice}` : "";
-      const res = await fetch(
-        `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}${mintParam}${sideParam}${expParam}`
+      const json = await safeFetchJson<{ candles?: OhlcvCandle[] }>(
+        `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}${mintParam}${sideParam}${expParam}`,
+        { signal: controller.signal }
       );
-      if (res.ok) {
-        const json = (await res.json()) as { candles?: OhlcvCandle[] };
-        if (Array.isArray(json.candles)) {
-          setCacheByTf((prev) => ({ ...prev, [tf]: json.candles }));
-        }
+      if (Array.isArray(json.candles)) {
+        setCacheByTf((prev) => ({ ...prev, [tf]: json.candles }));
       }
     } catch {
-      // keep fallback gracefully
+      // keep fallback gracefully on abort or transient failure
     } finally {
-      setLoadingTf(false);
+      if (!controller.signal.aborted) setLoadingTf(false);
     }
   };
 
@@ -181,7 +187,7 @@ export function PriceChart({
               {formatFiatValue(activePt.candle.close, currency, fiatRates)}
             </span>
             <span className="ml-2 text-slate-400">
-              Vol: {formatCompactFiat(activePt.candle.volume, currency, fiatRates)}
+              Candle Vol ({currency.toUpperCase()}): {formatCompactFiat(activePt.candle.volume, currency, fiatRates)}
             </span>
           </p>
         </div>

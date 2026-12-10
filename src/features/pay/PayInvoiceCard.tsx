@@ -24,6 +24,7 @@ interface PayInvoiceCardProps {
   quote: PayQuoteResult | null;
   error: string | null;
   errorKind?: "amount" | "address" | "token" | null;
+  onRetry?: () => void;
   onSwitchToken: (mint: string) => void;
 }
 
@@ -32,6 +33,7 @@ export function PayInvoiceCard({
   quote,
   error,
   errorKind,
+  onRetry,
   onSwitchToken,
 }: PayInvoiceCardProps) {
   const { copy, isCopied } = useClipboardFeedback();
@@ -70,9 +72,18 @@ export function PayInvoiceCard({
           <p className="mt-2 leading-relaxed">{error}</p>
           <p className="mt-1.5 text-[11px] text-rose-800/90">
             {errorKind === "amount"
-              ? "Please enter a numeric amount between 0.01 and 100,000,000 before ClearGecko generates a QR code."
+              ? "Please enter a numeric amount between 0.01 and 1,000,000,000 before ClearGecko generates a QR code."
               : "Your funds remain untouched — ClearGecko refuses to generate a Solana Pay QR unless both destination wallet and token check pass safely."}
           </p>
+          {onRetry && errorKind === "token" && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-3 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-900 hover:bg-rose-100"
+            >
+              Retry Live Check
+            </button>
+          )}
         </div>
       ) : quote ? (
         quote.safetyBlocked ? (

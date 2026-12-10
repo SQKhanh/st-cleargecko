@@ -8,6 +8,7 @@ import {
   formatSignedCompactFiat,
 } from "@/domain/format/fiat";
 import type { FiatCurrency, WalletSafetyReport } from "@/domain/types";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { HoldingsTable } from "./HoldingsTable";
 import { QuarantineAndRentPanel } from "./QuarantineAndRentPanel";
 import { WalletDigestAndPnl } from "./WalletDigestAndPnl";
@@ -35,26 +36,33 @@ export function WalletView({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const reqIdRef = useRef(0);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => scanAbortRef.current?.abort(), []);
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
     if (!clean) {
+      setReport(null);
       setError("Please enter a valid Solana wallet address.");
       return;
     }
+    scanAbortRef.current?.abort();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
     const reqId = ++reqIdRef.current;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/wallet/${encodeURIComponent(clean)}`);
-      const json = await res.json();
+      const json = await safeFetchJson<WalletSafetyReport>(
+        `/api/wallet/${encodeURIComponent(clean)}`,
+        { signal: controller.signal }
+      );
       if (reqId !== reqIdRef.current) return;
-      if (!res.ok) {
-        throw new Error(json.error || "Failed to scan wallet.");
-      }
-      setReport(json as WalletSafetyReport);
+      setReport(json);
     } catch (e) {
-      if (reqId !== reqIdRef.current) return;
+      if (controller.signal.aborted || reqId !== reqIdRef.current) return;
+      setReport(null);
       setError(e instanceof Error ? e.message : "Wallet scan failed.");
     } finally {
       if (reqId === reqIdRef.current) setLoading(false);
@@ -68,8 +76,12 @@ export function WalletView({
   }, [initialWalletAddress, connectedWallet, scanWallet]);
 
   const allocation = useMemo(() => {
-    if (!report || report.totalValueUsd <= 0) {
-      return { safePct: 100, cautionPct: 0, unverifiedPct: 0 };
+    if (!report || report.totalValueUsd <= 0 || report.hygieneVerdict === "EMPTY_WALLET") {
+      return {
+        safePct: report?.hygieneVerdict === "EMPTY_WALLET" ? 0 : 100,
+        cautionPct: 0,
+        unverifiedPct: 0,
+      };
     }
     const safeUsd = report.holdings
       .filter((h) => h.riskTag === "SAFE")
@@ -142,11 +154,27 @@ export function WalletView({
         connectedWallet={connectedWallet}
         onAddressChange={setAddress}
         onSelectAndScan={handleSelectAndScan}
+        onRetry={() => void scanWallet(address)}
         onUseConnectedWallet={() => connectedWallet && handleSelectAndScan(connectedWallet)}
       />
 
       {report && (
         <div className="space-y-6">
+          {report.degradedSources && report.degradedSources.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/75 px-4 py-3 text-xs text-amber-950">
+              <strong>Partial Data Fallback:</strong> {report.degradedSources.join(", ")} timed out — primary balance safety checks remain active.
+            </div>
+          )}
+
+          {report.hygieneVerdict === "EMPTY_WALLET" && (
+            <div
+              data-testid="empty-wallet-banner"
+              className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3.5 text-xs text-slate-700"
+            >
+              <strong>Empty Solana Wallet:</strong> 0 SOL and 0 active token accounts detected — neutral status (no hygiene penalty or false risk alerts).
+            </div>
+          )}
+
           <WalletDigestAndPnl
             report={report}
             currency={currency}
@@ -162,6 +190,26 @@ export function WalletView({
             onInspectToken={onInspectToken}
             onSignAndSendTx={onSignAndSendTx}
           />
+
+          {report.walletCoverage && (
+            <div
+              data-testid="wallet-coverage-bar"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-5 py-3 text-xs text-slate-600"
+            >
+              <span>
+                <strong>Wallet Scan Coverage:</strong> Inspected Top{" "}
+                <strong>{report.walletCoverage.inspectedCount}</strong> of{" "}
+                <strong>{report.walletCoverage.totalCount}</strong> accounts
+              </span>
+              <span className="font-semibold text-slate-800 tabular-nums">
+                {report.walletCoverage.inspectedValuePct.toFixed(1)}% of portfolio value
+                {report.walletCoverage.uninspectedCount > 0
+                  ? ` (${report.walletCoverage.uninspectedCount} long-tail dust/minor accounts excluded)`
+                  : ""}
+              </span>
+            </div>
+          )}
+
           <HoldingsTable report={report} currency={currency} onInspectToken={onInspectToken} />
         </div>
       )}

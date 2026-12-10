@@ -6,18 +6,14 @@ import { ExplainTipProvider } from "@/components/ExplainTip";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
+import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { PayView } from "@/features/pay/PayView";
+import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
 import { ShieldView } from "@/features/shield/ShieldView";
 import { WalletView } from "@/features/wallet/WalletView";
 import { useWalletSession } from "@/hooks/useWalletSession";
-import {
-  buildWatchlistEntryFromReport,
-  loadWatchlist,
-  saveWatchlist,
-  syncWatchlistWithReport,
-  toggleWatchlistItem,
-  type WatchlistItem,
-} from "@/lib/watchlist";
+import { useWatchlistState } from "@/hooks/useWatchlistState";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { AppFooter } from "./AppFooter";
 import { AppHeader, type AppMode } from "./AppHeader";
 import { type PresetItem, TokenSearchBar } from "./TokenSearchBar";
@@ -70,7 +66,12 @@ export function ClearGeckoShell({
   const [appOrigin, setAppOrigin] = useState<string>(initialOrigin);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourHintDismissed, setTourHintDismissed] = useState(false);
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
+
+  const {
+    watchlist,
+    handleToggleWatchlist,
+    handleRemoveWatchlistMint,
+  } = useWatchlistState(report);
 
   const {
     connectedWallet,
@@ -82,11 +83,12 @@ export function ClearGeckoShell({
   } = useWalletSession();
 
   const latestReqRef = useRef(0);
+  const shieldAbortRef = useRef<AbortController | null>(null);
+  const lastRequestedMintRef = useRef<string>(initialMint || BONK_MINT);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     setAppOrigin(window.location.origin);
-    setWatchlist(loadWatchlist());
     try {
       if (window.localStorage.getItem("cleargecko_tour_seen") === "1") {
         setTourHintDismissed(true);
@@ -94,31 +96,29 @@ export function ClearGeckoShell({
     } catch {
       // ignore storage errors
     }
+    return () => {
+      shieldAbortRef.current?.abort();
+    };
   }, []);
-
-  useEffect(() => {
-    if (!report) return;
-    setWatchlist((prev) => {
-      const { next, changed } = syncWatchlistWithReport(prev, report);
-      if (!changed) return prev;
-      saveWatchlist(next);
-      return next;
-    });
-  }, [report]);
 
   const loadTokenReport = useCallback(async (mint: string, pushHistory = true) => {
     const clean = mint.trim();
     if (!clean) return;
+    lastRequestedMintRef.current = clean;
+    shieldAbortRef.current?.abort();
+    const controller = new AbortController();
+    shieldAbortRef.current = controller;
+
     const reqId = ++latestReqRef.current;
     setMode("shield");
     setLoadingMint(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/shield/${encodeURIComponent(clean)}`);
-      const json = await res.json();
+      const loaded = await safeFetchJson<TokenShieldReport>(
+        `/api/shield/${encodeURIComponent(clean)}`,
+        { signal: controller.signal }
+      );
       if (reqId !== latestReqRef.current) return;
-      if (!res.ok) throw new Error(json.error || "Could not analyze token.");
-      const loaded = json as TokenShieldReport;
       setReport(loaded);
       if (pushHistory && typeof window !== "undefined") {
         const targetPath = `/shield/${loaded.mint}`;
@@ -127,7 +127,8 @@ export function ClearGeckoShell({
         }
       }
     } catch (e) {
-      if (reqId !== latestReqRef.current) return;
+      if (controller.signal.aborted || reqId !== latestReqRef.current) return;
+      setReport(null);
       setErrorMsg(e instanceof Error ? e.message : "Failed to inspect token.");
     } finally {
       if (reqId === latestReqRef.current) setLoadingMint(false);
@@ -137,7 +138,7 @@ export function ClearGeckoShell({
   useEffect(() => {
     const onPopState = () => {
       const match = window.location.pathname.match(/^\/shield\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
-      if (match?.[1]) void loadTokenReport(match[1], false);
+      if (match?.[1] && isValidSolanaAddress(match[1])) void loadTokenReport(match[1], false);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -145,48 +146,26 @@ export function ClearGeckoShell({
 
   useEffect(() => {
     if (!initialReport) void loadTokenReport(initialMint || BONK_MINT, false);
-    if (initialTrending.length === 0) {
-      fetch("/api/discover")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (!d) return;
-          if (Array.isArray(d.presets) && d.presets.length > 0) setPresets(d.presets);
-          if (Array.isArray(d.trending)) setTrending(d.trending);
-          if (Array.isArray(d.newPools)) setNewPools(d.newPools);
-          if (Array.isArray(d.safest)) setSafest(d.safest);
-          if (Array.isArray(d.rwa)) setRwa(d.rwa);
-        })
-        .catch(() => {});
-    }
+    if (initialTrending.length > 0) return;
+
+    const controller = new AbortController();
+    safeFetchJson<{
+      presets?: PresetItem[];
+      trending?: DiscoveryPoolItem[];
+      newPools?: DiscoveryPoolItem[];
+      safest?: DiscoveryPoolItem[];
+      rwa?: DiscoveryPoolItem[];
+    }>("/api/discover", { signal: controller.signal })
+      .then((d) => {
+        if (Array.isArray(d.presets) && d.presets.length > 0) setPresets(d.presets);
+        if (Array.isArray(d.trending)) setTrending(d.trending);
+        if (Array.isArray(d.newPools)) setNewPools(d.newPools);
+        if (Array.isArray(d.safest)) setSafest(d.safest);
+        if (Array.isArray(d.rwa)) setRwa(d.rwa);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, [initialReport, initialTrending.length, initialMint, loadTokenReport]);
-
-  const handleToggleWatchlist = useCallback((target: TokenShieldReport) => {
-    setWatchlist((prev) => {
-      const { next } = toggleWatchlistItem(prev, buildWatchlistEntryFromReport(target));
-      saveWatchlist(next);
-      return next;
-    });
-  }, []);
-
-  const handleRefreshWatchlistPrices = useCallback(
-    (prices: Record<string, { priceUsd: number; priceChange24hPct: number | null }>) => {
-      setWatchlist((prev) => {
-        let changed = false;
-        const next = prev.map((item) => {
-          const fresh = prices[item.mint];
-          if (!fresh || (fresh.priceUsd === item.priceUsd && fresh.priceChange24hPct === item.priceChange24hPct)) {
-            return item;
-          }
-          changed = true;
-          return { ...item, priceUsd: fresh.priceUsd, priceChange24hPct: fresh.priceChange24hPct };
-        });
-        if (!changed) return prev;
-        saveWatchlist(next);
-        return next;
-      });
-    },
-    []
-  );
 
   const dismissTourHint = () => {
     setTourHintDismissed(true);
@@ -195,6 +174,10 @@ export function ClearGeckoShell({
     } catch {
       // ignore
     }
+  };
+
+  const handleRetryLast = () => {
+    void loadTokenReport(lastRequestedMintRef.current || BONK_MINT, false);
   };
 
   return (
@@ -234,14 +217,8 @@ export function ClearGeckoShell({
                 onDismissError={() => setErrorMsg(null)}
                 onSetError={setErrorMsg}
                 onSelectMint={(m) => void loadTokenReport(m)}
-                onRemoveWatchlistMint={(mint) => {
-                  setWatchlist((prev) => {
-                    const next = prev.filter((item) => item.mint !== mint);
-                    saveWatchlist(next);
-                    return next;
-                  });
-                }}
-                onRefreshWatchlistPrices={handleRefreshWatchlistPrices}
+                onRetry={handleRetryLast}
+                onRemoveWatchlistMint={handleRemoveWatchlistMint}
                 onOpenTour={() => {
                   setTourOpen(true);
                   dismissTourHint();
@@ -256,6 +233,8 @@ export function ClearGeckoShell({
                     Loading live CoinGecko, Solana RPC &amp; Jupiter data...
                   </div>
                 </div>
+              ) : !report && errorMsg ? (
+                <ShieldErrorCard message={errorMsg} onRetry={handleRetryLast} />
               ) : report ? (
                 <div className={loadingMint ? "opacity-60 transition-opacity" : ""}>
                   <ShieldView

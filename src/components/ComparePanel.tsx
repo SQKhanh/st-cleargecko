@@ -6,6 +6,7 @@ import { BONK_MINT, CORE_PRESET_TOKENS, JUP_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { TokenAvatar } from "./TokenAvatar";
 
 interface ComparePanelProps {
@@ -31,6 +32,7 @@ export function ComparePanel({
   const [targetMint, setTargetMint] = useState<string>(defaultTarget);
   const [secondary, setSecondary] = useState<TokenShieldReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [customQuery, setCustomQuery] = useState<string>("");
   const [matches, setMatches] = useState<SearchResultItem[]>([]);
 
@@ -41,19 +43,25 @@ export function ComparePanel({
   }, [initialCompareMint, primary.mint]);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
-    fetch(`/api/shield/${encodeURIComponent(targetMint)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json: TokenShieldReport | null) => {
-        if (active && json) setSecondary(json);
+    setLoadError(null);
+    safeFetchJson<TokenShieldReport>(`/api/shield/${encodeURIComponent(targetMint)}`, {
+      signal: controller.signal,
+    })
+      .then((json) => {
+        if (!controller.signal.aborted) setSecondary(json);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setSecondary(null);
+          setLoadError(e instanceof Error ? e.message : "Failed to load comparison token.");
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [targetMint]);
 
   useEffect(() => {
@@ -62,18 +70,24 @@ export function ComparePanel({
       setMatches([]);
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/search?q=${encodeURIComponent(clean)}`);
-        if (r.ok) {
-          const j = (await r.json()) as { results?: SearchResultItem[] };
+        const j = await safeFetchJson<{ results?: SearchResultItem[] }>(
+          `/api/search?q=${encodeURIComponent(clean)}`,
+          { signal: controller.signal }
+        );
+        if (!controller.signal.aborted) {
           setMatches((j.results || []).filter((x) => x.mint !== primary.mint).slice(0, 4));
         }
       } catch {
-        // ignore transient errors
+        // ignore transient/aborted errors
       }
     }, 260);
-    return () => clearTimeout(timer);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [customQuery, primary.mint]);
 
   const handleArbitrarySubmit = (e: React.FormEvent) => {
@@ -246,12 +260,12 @@ export function ComparePanel({
                   <td className="py-2.5 px-4">
                     {primary.holders.top10Pct !== null
                       ? `${primary.holders.top10Pct.toFixed(1)}%`
-                      : "Indexing"}
+                      : "Unverified"}
                   </td>
                   <td className="py-2.5 pl-4">
                     {secondary.holders.top10Pct !== null
                       ? `${secondary.holders.top10Pct.toFixed(1)}%`
-                      : "Indexing"}
+                      : "Unverified"}
                   </td>
                 </tr>
                 <tr>
@@ -270,6 +284,17 @@ export function ComparePanel({
               </tbody>
             </table>
           </div>
+        </div>
+      ) : loadError ? (
+        <div className="flex flex-col items-center gap-2 py-6 text-center text-xs text-rose-700">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setTargetMint((m) => (m === primary.mint ? BONK_MINT : `${m}`))}
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 font-semibold text-rose-800 hover:bg-rose-100"
+          >
+            Dismiss Error
+          </button>
         </div>
       ) : (
         <div className="py-8 text-center text-xs text-slate-400">

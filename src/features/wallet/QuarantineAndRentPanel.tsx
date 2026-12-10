@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronDown, Coins, Copy, ExternalLink, Loader2, ShieldAl
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, SimulatePreFlightResult, WalletSafetyReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
+import { safeFetchJson } from "@/lib/fetch-json";
 
 interface EmptyAtaReclaimPlan {
   walletAddress: string;
@@ -49,14 +50,12 @@ export function QuarantineAndRentPanel({
     setSimulating(true);
     setReclaimError(null);
     try {
-      const res = await fetch("/api/wallet/reclaim", {
+      const json = await safeFetchJson<EmptyAtaReclaimPlan>("/api/wallet/reclaim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ walletAddress: report.walletAddress }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Unable to simulate empty account reclaim.");
-      setReclaimPlan(json as EmptyAtaReclaimPlan);
+      setReclaimPlan(json);
     } catch (e) {
       setReclaimError(e instanceof Error ? e.message : "Simulation failed.");
     } finally {
@@ -217,48 +216,57 @@ export function QuarantineAndRentPanel({
                 </p>
               )}
 
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void copy(reclaimPlan.transactionBase64, "reclaim-b64")}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  {isCopied("reclaim-b64") ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      Copied Unsigned Tx
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Unsigned CloseAccount Tx
-                    </>
-                  )}
-                </button>
-
-                {canSignThisWallet && (
+              {reclaimPlan.preflight.ok ? (
+                <div className="mt-2.5 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={sending}
-                    onClick={() => void handleSignReclaim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                    onClick={() => void copy(reclaimPlan.transactionBase64, "reclaim-b64")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wallet className="h-3.5 w-3.5" />}
-                    {sending ? "Confirm in Wallet..." : "Sign & Reclaim SOL"}
+                    {isCopied("reclaim-b64") ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Copied Unsigned Tx
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy Unsigned CloseAccount Tx
+                      </>
+                    )}
                   </button>
-                )}
 
-                {txSig && (
-                  <a
-                    href={`https://solscan.io/tx/${txSig}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:underline"
-                  >
-                    Confirmed {txSig.slice(0, 6)}... <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
+                  {canSignThisWallet && (
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void handleSignReclaim()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wallet className="h-3.5 w-3.5" />}
+                      {sending ? "Confirm in Wallet..." : "Sign & Reclaim SOL"}
+                    </button>
+                  )}
+
+                  {txSig && (
+                    <a
+                      href={`https://solscan.io/tx/${txSig}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:underline"
+                    >
+                      Confirmed {txSig.slice(0, 6)}... <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <div
+                  data-testid="reclaim-revert-block"
+                  className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-900"
+                >
+                  Blocked for Gas Safety: On-chain simulation failed — Copy &amp; Sign are disabled so you never waste gas on a reverting CloseAccount transaction.
+                </div>
+              )}
             </div>
           )}
         </div>

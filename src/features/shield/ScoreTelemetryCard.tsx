@@ -113,14 +113,17 @@ export function ScoreTelemetryCard({
         )}
       </div>
 
-      {report.hardCapApplied && (
-        <div
-          data-testid="hard-cap-note"
-          className="rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-amber-900"
-        >
-          Raw {report.hardCapApplied.rawScore}/100 → capped ≤{report.hardCapApplied.maxScore}:{" "}
-          <strong>{report.hardCapApplied.reason}</strong>
-        </div>
+      {(report.hardCaps && report.hardCaps.length > 0 ? report.hardCaps : report.hardCapApplied ? [report.hardCapApplied] : []).map(
+        (cap, idx) => (
+          <div
+            key={cap.code}
+            data-testid={idx === 0 ? "hard-cap-note" : `hard-cap-note-${cap.code}`}
+            className="rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-amber-900"
+          >
+            Raw {cap.rawScore}/100 → capped ≤{cap.maxScore}:{" "}
+            <strong>{cap.reason}</strong>
+          </div>
+        )
       )}
 
       {report.priceDivergenceWarning && (

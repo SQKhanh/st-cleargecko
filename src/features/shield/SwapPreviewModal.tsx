@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Loader2, ShieldCheck, Wallet, X, Zap } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, ArrowUpRight, ShieldCheck, Wallet, X, Zap } from "lucide-react";
 import { DEFAULT_SAMPLE_WALLET } from "@/domain/constants";
-import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
 import type {
   FiatCurrency,
   RoundTripSimulation,
@@ -11,6 +10,8 @@ import type {
   TokenShieldReport,
 } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
+import { safeFetchJson } from "@/lib/fetch-json";
+import { SwapQuoteSummaryBox } from "./SwapQuoteSummaryBox";
 import { SwapTxReceiptBox, type BuiltTxReceipt } from "./SwapTxReceiptBox";
 
 interface SwapPreviewModalProps {
@@ -33,6 +34,8 @@ export function SwapPreviewModal(props: SwapPreviewModalProps) {
   } = props;
   const [usdAmount, setUsdAmount] = useState<number>(initialUsdAmount);
   const [sim, setSim] = useState<RoundTripSimulation | null>(null);
+  const [simErr, setSimErr] = useState<string | null>(null);
+  const [simNonce, setSimNonce] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
   const [signing, setSigning] = useState<boolean>(false);
   const [sendingWalletTx, setSendingWalletTx] = useState<boolean>(false);
@@ -69,22 +72,29 @@ export function SwapPreviewModal(props: SwapPreviewModalProps) {
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
+    const controller = new AbortController();
     setLoading(true);
-    fetch(
-      `/api/simulate?mint=${encodeURIComponent(report.mint)}&usd=${usdAmount}&decimals=${report.decimals}&symbol=${encodeURIComponent(report.symbol)}&reserve=${Math.round(report.totalReserveUsd)}`
+    setSimErr(null);
+    safeFetchJson<RoundTripSimulation>(
+      `/api/simulate?mint=${encodeURIComponent(report.mint)}&usd=${usdAmount}&decimals=${report.decimals}&symbol=${encodeURIComponent(report.symbol)}&reserve=${Math.round(report.totalReserveUsd)}`,
+      { signal: controller.signal }
     )
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: RoundTripSimulation | null) => {
-        if (active && j) setSim(j);
+      .then((j) => {
+        if (!controller.signal.aborted) setSim(j);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setSim(null);
+          setSimErr(e instanceof Error ? e.message : "Failed to fetch live quote.");
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, [open, usdAmount, report.mint, report.decimals, report.symbol, report.totalReserveUsd]);
+    return () => controller.abort();
+  }, [open, usdAmount, report.mint, report.decimals, report.symbol, report.totalReserveUsd, simNonce]);
+
+  const retryQuote = useCallback(() => setSimNonce((n) => n + 1), []);
 
   if (!open) return null;
 
@@ -99,15 +109,7 @@ export function SwapPreviewModal(props: SwapPreviewModalProps) {
       const account = connectedWallet || DEFAULT_SAMPLE_WALLET;
       const dryRun = !connectedWallet;
       const confirmFlag = report.verdict === "HIGH_RUG_RISK" ? "&confirmRisk=true" : "";
-      const res = await fetch(
-        `/api/actions/shield/${encodeURIComponent(report.mint)}?amount=${usdAmount}${confirmFlag}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ account }),
-        }
-      );
-      const json = (await res.json()) as {
+      const json = await safeFetchJson<{
         transaction?: string;
         message?: string;
         meta?: {
@@ -118,8 +120,12 @@ export function SwapPreviewModal(props: SwapPreviewModalProps) {
           txBytes?: number;
           preflight?: SimulatePreFlightResult | null;
         };
-      };
-      if (!res.ok || !json.transaction) {
+      }>(`/api/actions/shield/${encodeURIComponent(report.mint)}?amount=${usdAmount}${confirmFlag}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account }),
+      });
+      if (!json.transaction) {
         throw new Error(json.message || "Could not prepare Jupiter swap transaction.");
       }
 
@@ -223,48 +229,15 @@ export function SwapPreviewModal(props: SwapPreviewModalProps) {
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 text-xs">
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-4 text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Fetching live Jupiter execution quote...
-            </div>
-          ) : sim ? (
-            <div className="space-y-2.5 tabular-nums">
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">You Pay</span>
-                <span className="text-right font-bold text-slate-900">
-                  {formatFiatValue(usdAmount, currency, report.fiatRates)}
-                  {currency !== "usd" ? ` ($${usdAmount.toFixed(2)} USDC)` : " USDC"}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Estimated Receive</span>
-                <span className="font-bold text-slate-900">
-                  {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, report.symbol) : "No route"}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Instant Cash-Out Back</span>
-                <span className={`font-bold ${sim.status === "healthy" ? "text-emerald-700" : sim.status === "caution" ? "text-amber-700" : "text-rose-700"}`}>
-                  {sim.sellBackUsd !== null ? `${formatFiatValue(sim.sellBackUsd, currency, report.fiatRates)} (-${sim.roundTripLossPct?.toFixed(2)}%)` : "Exit unavailable"}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-slate-200/70 pt-2">
-                <span className="text-slate-500">Best DEX Route</span>
-                <span className="font-semibold text-slate-800">{sim.routeBuy || "Unavailable"}</span>
-              </div>
-              {report.mevSlippageGuide && (
-                <div className="flex items-start justify-between gap-2 pt-0.5 text-[11px]">
-                  <span className="text-slate-500">MEV Safe Slippage</span>
-                  <span className={`text-right font-semibold ${report.mevSlippageGuide.sandwichWarning ? "text-amber-700" : "text-emerald-700"}`}>
-                    {(report.mevSlippageGuide.recommendedBps / 100).toFixed(1)}% max ({report.mevSlippageGuide.recommendedBps} bps){report.mevSlippageGuide.sandwichWarning ? " · Split swaps" : ""}
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : null}
-        </div>
+        <SwapQuoteSummaryBox
+          loading={loading}
+          sim={sim}
+          simErr={simErr}
+          usdAmount={usdAmount}
+          currency={currency}
+          report={report}
+          onRetry={retryQuote}
+        />
 
         {txReceipt && (
           <SwapTxReceiptBox

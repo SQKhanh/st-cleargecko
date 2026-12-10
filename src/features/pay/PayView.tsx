@@ -20,6 +20,7 @@ import {
   splitAddressHighlight,
 } from "@/domain/validation/poisoning";
 import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { safeFetchJson } from "@/lib/fetch-json";
 import { PayInvoiceCard } from "./PayInvoiceCard";
 import { PayTokenSelector } from "./PayTokenSelector";
 
@@ -52,6 +53,7 @@ export function PayView({
     Boolean(initialPayMint && !PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint))
   );
   const latestQuoteReqRef = useRef<number>(0);
+  const quoteAbortRef = useRef<AbortController | null>(null);
 
   const updatePayTokenMint = useCallback(
     (nextMint: string) => {
@@ -66,13 +68,17 @@ export function PayView({
   }, [currency]);
 
   useEffect(() => {
-    if (initialPayMint) {
+    if (initialPayMint && initialPayMint !== payTokenMint) {
       setPayTokenMint(initialPayMint);
       if (!PAY_TOKEN_OPTIONS.some((opt) => opt.mint === initialPayMint)) {
         setShowCustomMint(true);
       }
     }
-  }, [initialPayMint]);
+  }, [initialPayMint, payTokenMint]);
+
+  useEffect(() => {
+    return () => quoteAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (connectedWallet && recipient === DEFAULT_DEMO_MERCHANT) {
@@ -82,21 +88,21 @@ export function PayView({
 
   const fetchQuote = useCallback(async () => {
     const num = Number(fiatAmount);
-    if (!fiatAmount.trim() || !Number.isFinite(num) || num <= 0) {
+    if (!fiatAmount.trim() || !Number.isFinite(num) || num < 0.01) {
       setQuote(null);
       setErrorKind("amount");
-      setError("Enter a valid positive payment amount greater than 0.");
+      setError("Enter a valid positive payment amount of at least 0.01.");
       return;
     }
-    if (num > 100_000_000) {
+    if (num > 1_000_000_000) {
       setQuote(null);
       setErrorKind("amount");
-      setError("Payment amount exceeds the 100,000,000 safety limit per invoice.");
+      setError("Payment amount exceeds the 1,000,000,000 safety limit per invoice.");
       return;
     }
     const cleanRecipient = recipient.trim();
     const guardErr = !isValidSolanaAddress(cleanRecipient)
-      ? "Enter a valid Solana recipient address (32–44 Base58 chars). ClearGecko never defaults away an empty or mistyped destination."
+      ? "Enter a valid 32-byte Solana recipient address. ClearGecko never defaults away an empty or mistyped destination."
       : isDisallowedPayRecipient(cleanRecipient);
     if (guardErr) {
       setQuote(null);
@@ -105,14 +111,18 @@ export function PayView({
       return;
     }
 
+    quoteAbortRef.current?.abort();
+    const controller = new AbortController();
+    quoteAbortRef.current = controller;
     const reqId = ++latestQuoteReqRef.current;
     setLoading(true);
     setError(null);
     setErrorKind(null);
     try {
-      const res = await fetch("/api/pay/quote", {
+      const json = await safeFetchJson<PayQuoteResult>("/api/pay/quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           fiatCurrency: currency,
           fiatAmount: num,
@@ -121,17 +131,15 @@ export function PayView({
           memoNote: memoNote.trim(),
         }),
       });
-      const json = await res.json();
       if (reqId !== latestQuoteReqRef.current) return;
-      if (!res.ok) throw new Error(json.error || "Unable to compute Solana Pay quote.");
-      setQuote(json as PayQuoteResult);
+      setQuote(json);
     } catch (e) {
-      if (reqId !== latestQuoteReqRef.current) return;
+      if (controller.signal.aborted || reqId !== latestQuoteReqRef.current) return;
       setQuote(null);
       const msg = e instanceof Error ? e.message : "Quote error.";
       setError(msg);
       setErrorKind(
-        /amount|0\.01|exceed/i.test(msg)
+        /amount|0\.01|exceed|smallest units/i.test(msg)
           ? "amount"
           : /recipient|destination|address/i.test(msg)
             ? "address"
@@ -306,6 +314,7 @@ export function PayView({
         quote={quote}
         error={error}
         errorKind={errorKind}
+        onRetry={() => void fetchQuote()}
         onSwitchToken={updatePayTokenMint}
       />
     </div>

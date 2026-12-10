@@ -5,16 +5,12 @@ import { AlertCircle, Compass, Loader2, Search, X } from "lucide-react";
 import { DEFAULT_FIAT_RATES } from "@/domain/constants";
 import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
+import { safeFetchJson } from "@/lib/fetch-json";
 import type { WatchlistItem } from "@/lib/watchlist";
 import { SearchDropdown } from "./SearchDropdown";
-import { WatchlistBar } from "./WatchlistBar";
+import { type PresetItem, TokenPresetsBar } from "./TokenPresetsBar";
 
-export interface PresetItem {
-  id: string;
-  label: string;
-  tag: string;
-  mint: string;
-}
+export type { PresetItem };
 
 interface TokenSearchBarProps {
   currency: FiatCurrency;
@@ -27,8 +23,8 @@ interface TokenSearchBarProps {
   onDismissError: () => void;
   onSetError: (msg: string | null) => void;
   onSelectMint: (mint: string) => void;
+  onRetry?: () => void;
   onRemoveWatchlistMint: (mint: string) => void;
-  onRefreshWatchlistPrices: (prices: Record<string, { priceUsd: number; priceChange24hPct: number | null }>) => void;
   onOpenTour: () => void;
   onDismissTourHint: () => void;
 }
@@ -36,8 +32,8 @@ interface TokenSearchBarProps {
 export function TokenSearchBar(props: TokenSearchBarProps) {
   const {
     currency, report, loadingMint, presets, watchlist, errorMsg, tourHintDismissed,
-    onDismissError, onSetError, onSelectMint, onRemoveWatchlistMint,
-    onRefreshWatchlistPrices, onOpenTour, onDismissTourHint,
+    onDismissError, onSetError, onSelectMint, onRetry, onRemoveWatchlistMint,
+    onOpenTour, onDismissTourHint,
   } = props;
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResultItem[]>([]);
@@ -45,23 +41,20 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const suppressedDropdownQueryRef = useRef("");
-  const syncedMintsKeyRef = useRef("");
-
-  const watchlistMintsKey = watchlist.map((w) => w.mint).join(",");
+  const lastSyncedReportMintRef = useRef<string | null>(report?.mint ?? null);
+  const submitAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!watchlistMintsKey || syncedMintsKeyRef.current === watchlistMintsKey) return;
-    syncedMintsKeyRef.current = watchlistMintsKey;
-    fetch(`/api/prices?mints=${encodeURIComponent(watchlistMintsKey)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.prices) onRefreshWatchlistPrices(d.prices);
-      })
-      .catch(() => {});
-  }, [watchlistMintsKey, onRefreshWatchlistPrices]);
+    if (!report?.mint || report.mint === lastSyncedReportMintRef.current) return;
+    lastSyncedReportMintRef.current = report.mint;
+    suppressedDropdownQueryRef.current = report.symbol;
+    setQuery(report.symbol);
+    setDropdownOpen(false);
+  }, [report?.mint, report?.symbol]);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     const trimmed = query.trim();
     if (trimmed.length < 2 || isValidSolanaAddress(trimmed)) {
       setSearchResults([]);
@@ -74,16 +67,16 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
     const handle = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-        if (!cancelled && res.ok) {
-          const json = (await res.json()) as { results?: SearchResultItem[] };
-          if (!cancelled && suppressedDropdownQueryRef.current !== trimmed) {
-            setSearchResults(json.results || []);
-            setDropdownOpen(true);
-          }
+        const json = await safeFetchJson<{ results?: SearchResultItem[] }>(
+          `/api/search?q=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (!cancelled && suppressedDropdownQueryRef.current !== trimmed) {
+          setSearchResults(json.results || []);
+          setDropdownOpen(true);
         }
       } catch {
-        // ignore transient search errors
+        // ignore aborted or transient search errors
       } finally {
         if (!cancelled) setSearching(false);
       }
@@ -91,6 +84,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
 
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(handle);
     };
   }, [query]);
@@ -123,14 +117,15 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       onSelectMint(searchResults[0].mint);
       return;
     }
+    submitAbortRef.current?.abort();
+    const controller = new AbortController();
+    submitAbortRef.current = controller;
     setSearching(true);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-      const json = (await res.json()) as { results?: SearchResultItem[]; error?: string };
-      if (!res.ok) {
-        onSetError(json.error || `Search failed for "${trimmed}".`);
-        return;
-      }
+      const json = await safeFetchJson<{ results?: SearchResultItem[]; error?: string }>(
+        `/api/search?q=${encodeURIComponent(trimmed)}`,
+        { signal: controller.signal }
+      );
       if (json.results && json.results.length > 0) {
         onSelectMint(json.results[0].mint);
       } else {
@@ -138,8 +133,14 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
           `No Solana token found matching "${trimmed}". Check the ticker spelling or paste a valid 32–44 character Solana mint address.`
         );
       }
-    } catch {
-      onSetError("Unable to reach search service right now. Please try again.");
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        onSetError(
+          err instanceof Error
+            ? err.message
+            : "Unable to reach search service right now. Please try again."
+        );
+      }
     } finally {
       setSearching(false);
     }
@@ -253,64 +254,46 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       {errorMsg && (
         <div
           role="alert"
-          className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>{errorMsg}</span>
           </div>
-          <button
-            type="button"
-            aria-label="Dismiss search error"
-            onClick={onDismissError}
-            className="rounded-full p-1 text-rose-600 hover:bg-rose-100"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+              >
+                Retry
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss search error"
+              onClick={onDismissError}
+              className="rounded-full p-1 text-rose-600 hover:bg-rose-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <span className="mr-0.5 text-xs font-medium text-slate-400">Instant Demo:</span>
-        {presets.map((p) => {
-          const isActive = report?.mint === p.mint;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setSearchResults([]);
-                setDropdownOpen(false);
-                onSelectMint(p.mint);
-              }}
-              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                isActive
-                  ? "border-slate-900 bg-slate-900 text-white shadow-xs"
-                  : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white"
-              }`}
-            >
-              <span className="max-w-[100px] truncate">{p.label}</span>
-              <span className={`text-[10px] font-normal ${isActive ? "text-slate-300" : "text-slate-400"}`}>
-                · {p.tag}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <WatchlistBar
-        watchlist={watchlist}
+      <TokenPresetsBar
+        presets={presets}
         activeMint={report?.mint ?? null}
+        watchlist={watchlist}
         currency={currency}
         fiatRates={activeRates}
         onSelectMint={(mint) => {
-          setQuery("");
           setSearchResults([]);
           setDropdownOpen(false);
           onSelectMint(mint);
         }}
-        onRemoveMint={onRemoveWatchlistMint}
+        onRemoveWatchlistMint={onRemoveWatchlistMint}
       />
     </section>
   );

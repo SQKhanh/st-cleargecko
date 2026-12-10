@@ -1,24 +1,24 @@
-# ClearGecko v9.1 — Know Before You Swap on Solana
+# ClearGecko v10.0 — Know Before You Swap on Solana
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
 > **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
 > **Track:** **Long Tail: Consumer Apps with CoinGecko Data** (`$3,000 USDC` Track #1)  
-> *Wise/Stripe-Grade Protection Layer for Solana: Instant Cash-Out Reality Check, Dual Light/Obsidian Dark Theme (`WCAG 2.1 AA`, Zero-Flash Switch, `>= 44px` Mobile Tap Targets), MEV Safe-Slippage Guard (`30–300 bps`), Offline Transaction Instruction Intent Decoder, Full Token-2022 (`Pausable` / `ScaledUiAmount` / `TransferHook`) & LP Burn/Lock Parity, New-Launch `< 24h` Pool Safety Cap (`<= 64/100`), Single-Source Shield/Blink/Pay/OHLCV Parity (`INV-13..INV-16`), Executable/System-Program Pay Recipient Block, Empty-ATA Rent Reclamation (`CloseAccount` Only), Anti-Spoof $171M Quarantine, Address Poisoning Vanity Screen, 30D `$100` Counterfactual, and Guarded Solana Pay QR (`#FFFFFF` Quiet Zone).*
+> *Wise/Stripe-Grade Production-Hardened Solana Protection Layer: 1-Click Beginner Technical Accordion, Instant Cash-Out Reality Check, Strict Nonce CSP + Origin Allowlist (`INV-19`), Multi-RPC Retry & Graceful Partial Degradation (`INV-20`), Exact 32-Byte Base58 + Unicode NFKC/Bidi Spoof Defense (`INV-17..18`), Regulated/Canonical Blue-Chip Parity (`USDS`/`cbBTC`/`wETH`/`PYUSD` 8-extension display + `BERN` high-fee cap), Empty-Wallet Neutral State + Top-25 Coverage, `CloseAccount` Revert Copy-Tx Lock, Dual Light/Obsidian Dark Theme, and Guarded Multi-Currency Solana Pay QR.*
 
-![ClearGecko v9.1 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
+![ClearGecko v10.0 Desktop Shield Check](docs/screenshots/01-shield-check-desktop.png)
 
 ---
 
-## Architecture & Engineering Spec Docs (`ClearGecko v9.1`)
+## Architecture & Engineering Spec Docs (`ClearGecko v10.0`)
 
 | Spec Document | Purpose |
 |---|---|
 | [docs/01-PRD.md](docs/01-PRD.md) | Product Requirements, Consumer Personas, Tiered Scope & North Star KPIs |
 | [docs/02-THEORY-AND-BENCHMARK.md](docs/02-THEORY-AND-BENCHMARK.md) | Token-2022 Threat Model, MEV Sandwich Telemetry, Gigerenzer Natural Frequencies, Address Poisoning & WCAG Dark Mode |
-| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Pluggable `CacheStore` & Invariants `INV-01..INV-16` |
-| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Calm 4-Zone Disclosure Contract, Semantic Light/Dark Tokens (`anti-FOUC`), QR White Quiet Zone & Mobile `>= 44px` Touch Rules |
-| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, Deep Health Checks (`/api/health?mode=deep`, `version: 9.1.0`, `commitSha`) & Failure Playbook |
+| [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md) | 5-Layer Clean Architecture (`domain` → `adapters` / `infra` → `services` → `features`), Isolated Caches & Invariants `INV-01..INV-22` |
+| [docs/04-UX-CONTRACT.md](docs/04-UX-CONTRACT.md) | Beginner-First Accordion UX, Semantic Light/Dark Tokens (`anti-FOUC`), QR White Quiet Zone & Mobile `>= 44px` Touch Rules |
+| [docs/05-OPERATIONS-RUNBOOK.md](docs/05-OPERATIONS-RUNBOOK.md) | CoinGecko Analyst Quota Math, CDN Cacheability, Multi-RPC Resilience & Deep Health (`/api/health?mode=deep`, `version: 10.0.0`) |
 | [docs/06-EXECUTION-PLAN.md](docs/06-EXECUTION-PLAN.md) | Atomic Spec-Driven Plan enforced by `npm run check:arch` (`<= 300` LOC/file + `depcruise`) |
 
 ---

@@ -61,15 +61,29 @@ export function PillarsBreakdown({ report, currency }: PillarsBreakdownProps) {
         </div>
       )}
 
-      {report.hardCapApplied && (
+      {(report.hardCaps && report.hardCaps.length > 0
+        ? report.hardCaps
+        : report.hardCapApplied
+          ? [report.hardCapApplied]
+          : []
+      ).length > 0 && (
         <div
           data-testid="pillar-hard-cap-banner"
-          className="mb-4 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-2.5 text-xs text-amber-950"
+          className="mb-4 space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/75 px-4 py-2.5 text-xs text-amber-950"
         >
-          <strong>
-            Raw Pillar Sum: {report.hardCapApplied.rawScore}/100 → Hard-Capped to {report.score}/100
-          </strong>{" "}
-          <span>(Reason: {report.hardCapApplied.reason})</span>
+          {(report.hardCaps && report.hardCaps.length > 0
+            ? report.hardCaps
+            : report.hardCapApplied
+              ? [report.hardCapApplied]
+              : []
+          ).map((cap) => (
+            <div key={cap.code}>
+              <strong>
+                Raw {cap.rawScore}/100 → Cap ≤{cap.maxScore} [{cap.code}]:
+              </strong>{" "}
+              <span>{cap.reason}</span>
+            </div>
+          ))}
         </div>
       )}
 

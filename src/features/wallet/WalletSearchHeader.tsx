@@ -16,6 +16,7 @@ interface WalletSearchHeaderProps {
   connectedWallet: string | null;
   onAddressChange: (next: string) => void;
   onSelectAndScan: (addr: string) => void;
+  onRetry?: () => void;
   onUseConnectedWallet: () => void;
 }
 
@@ -33,6 +34,7 @@ export function WalletSearchHeader({
   connectedWallet,
   onAddressChange,
   onSelectAndScan,
+  onRetry,
   onUseConnectedWallet,
 }: WalletSearchHeaderProps) {
   return (
@@ -109,9 +111,21 @@ export function WalletSearchHeader({
       </form>
 
       {error && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              data-testid="wallet-retry-btn"
+              onClick={onRetry}
+              className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-900 hover:bg-rose-100"
+            >
+              Retry Scan
+            </button>
+          )}
         </div>
       )}
     </div>
