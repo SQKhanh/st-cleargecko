@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert/strict";
+import { PublicKey } from "@solana/web3.js";
 
 const base = (process.argv[2] || "http://127.0.0.1:3001").replace(/\/+$/, "");
 
@@ -22,18 +23,26 @@ async function main() {
   const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
   const revbtc = "5ak8nkhs2wNGCPPEiDfbm73LzBHEXWC6ZvgsUKiFpump";
   const two = "7jHGjfwer6d7eMjvPuHJdxpRxsQk7TDZ7BxVyHEFpump";
+  const usds = "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA";
+  const cbbtc = "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij";
+  const weth = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
+  const pyusd = "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+  const bern = "CKfatsPMUf8SkiURsDXs7eK6GWb4Jsd6UDbs7twMCWxo";
   const bonkPool = "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9";
   const sampleWallet = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
   const rugWallet = "2bFsDxjvowTmknymHx4y4rriLnW1EYhvmFcLm9jftLeW";
   const traderWallet = "AW4jYyLFbstpitrYET5o5KMfvHcXGAJG5ZrEkUaUtyyK";
   const spoofEthWallet = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4";
 
-  await check("GET / (SSR auto-loaded BONK, security headers & zero 'localhost')", async () => {
+  await check("GET / (SSR auto-loaded BONK, CSP nonce & security headers)", async () => {
     const r = await fetch(`${base}/`);
     assert.equal(r.status, 200);
     assert.equal(r.headers.get("x-content-type-options"), "nosniff");
     assert.equal(r.headers.get("x-frame-options"), "DENY");
     assert.equal(r.headers.get("x-powered-by"), null, "X-Powered-By must be disabled");
+    const csp = r.headers.get("content-security-policy") || "";
+    assert.ok(csp.includes("default-src 'self'"), "Expected strict Content-Security-Policy");
+    assert.ok(csp.includes("'nonce-"), "Expected cryptographic nonce in script-src");
     const html = await r.text();
     assert.ok(html.includes("ClearGecko"));
     assert.ok(html.includes("Bonk"));
@@ -48,12 +57,14 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v9.1.0 shallow + commitSha + deep non-secret probe)", async () => {
+  await check("GET /api/health (v10.0.0 shallow + rate headers + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
+    assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
+    assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "9.1.0");
+    assert.equal(j.version, "10.0.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -189,9 +200,55 @@ async function main() {
     assert.equal(j.pillars.length, 6);
   });
 
-  await check("GET /api/shield/invalid returns 400", async () => {
-    const r = await fetch(`${base}/api/shield/not-a-solana-mint`);
-    assert.equal(r.status, 400);
+  await check("GET /api/shield/invalid & malformed 23-byte Base58 return 400", async () => {
+    for (const bad of ["not-a-solana-mint", "22222222222222222222222222222222", "66666666666666666666666666666666"]) {
+      const r = await fetch(`${base}/api/shield/${bad}`);
+      assert.equal(r.status, 400, `Expected 400 for invalid key ${bad}`);
+    }
+  });
+
+  await check("v10.0 DOMAIN TRUTH: USDS, cbBTC & wETH score >= 75 SAFE_TO_SWAP with honest ACTIVE issuer", async () => {
+    for (const [mint, sym] of [
+      [usds, "USDS"],
+      [cbbtc, "cbBTC"],
+      [weth, "wETH"],
+    ]) {
+      const r = await fetch(`${base}/api/shield/${mint}`);
+      assert.equal(r.status, 200, `Expected 200 for ${sym}`);
+      assert.ok((r.headers.get("cache-control") || "").includes("s-maxage="), "Expected CDN s-maxage on shield GET");
+      const j = await r.json();
+      assert.ok(j.score >= 75, `Expected ${sym} >= 75 SAFE_TO_SWAP, got ${j.score} (${j.hardCapApplied?.reason || ""})`);
+    }
+  });
+
+  await check("v10.0 TOKEN-2022 PARITY: PYUSD surfaces ALL 8 detected extensions", async () => {
+    const r = await fetch(`${base}/api/shield/${pyusd}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    const cp = j.pillars.find((p) => p.id === "creator_control");
+    const extVal = cp?.metrics?.find((m) => m.label === "Extensions & Fees")?.value || "";
+    assert.ok(extVal.includes("8 active:"), `Expected PYUSD '8 active:' extensions, got '${extVal}'`);
+  });
+
+  await check("v10.0 HIGH EXIT FEE TRAP: BERN enforces hardCaps[] <= 48 (never SAFE TO SWAP)", async () => {
+    const r = await fetch(`${base}/api/shield/${bern}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.ok(j.score <= 48, `Expected BERN <= 48 due to transfer fee/exit loss, got ${j.score}`);
+    assert.notEqual(j.verdict, "SAFE_TO_SWAP");
+    assert.ok(Array.isArray(j.hardCaps) && j.hardCaps.length >= 1, "Expected hardCaps[] populated for BERN");
+  });
+
+  await check("v10.0 EMPTY WALLET & 23-BYTE WALLET GUARD", async () => {
+    const badRes = await fetch(`${base}/api/wallet/66666666666666666666666666666666`);
+    assert.equal(badRes.status, 400);
+
+    const emptyPk = new PublicKey(new Uint8Array(32).fill(42)).toBase58();
+    const r = await fetch(`${base}/api/wallet/${emptyPk}`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.hygieneScore, null);
+    assert.equal(j.hygieneVerdict, "EMPTY_WALLET");
   });
 
   let dynamicNewMint = "";
@@ -344,8 +401,8 @@ async function main() {
     assert.ok(j.qrDataUrl.startsWith("data:image/png;base64,"));
   });
 
-  await check("RED-TEAM: POST /api/pay/quote rejects negative/zero/huge amounts cleanly (400)", async () => {
-    for (const badAmt of [-50, 0, 999999999999]) {
+  await check("RED-TEAM: POST /api/pay/quote rejects tiny/negative/zero/huge amounts cleanly (400)", async () => {
+    for (const badAmt of [-50, 0, 0.005, 9999999999999]) {
       const r = await fetch(`${base}/api/pay/quote`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -353,6 +410,21 @@ async function main() {
       });
       assert.equal(r.status, 400, `Expected 400 for amount=${badAmt}`);
     }
+    const rBig = await fetch(`${base}/api/pay/quote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memoNote: "x".repeat(17_000) }),
+    });
+    assert.equal(rBig.status, 413, "Expected 413 for > 16KB POST body");
+  });
+
+  await check("GET /api/actions/shield/[BONK] rejects spoofed x-forwarded-host", async () => {
+    const r = await fetch(`${base}/api/actions/shield/${bonk}`, {
+      headers: { "x-forwarded-host": "evil.attacker.com", "x-forwarded-proto": "https" },
+    });
+    assert.equal(r.status, 200);
+    const text = await r.text();
+    assert.equal(text.includes("evil.attacker.com"), false, "Blink payload MUST ignore spoofed forwarded host");
   });
 
   await check("GET /actions.json + /.well-known/actions.json + CORS/Action headers", async () => {

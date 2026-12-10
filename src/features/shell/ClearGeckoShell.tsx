@@ -180,6 +180,11 @@ export function ClearGeckoShell({
     void loadTokenReport(lastRequestedMintRef.current || BONK_MINT, false);
   };
 
+  const handleSearchError = useCallback((msg: string | null, clearStaleReport = false) => {
+    setErrorMsg(msg);
+    if (msg && clearStaleReport) setReport(null);
+  }, []);
+
   return (
     <ExplainTipProvider>
       <div className="flex min-h-screen flex-col">
@@ -215,7 +220,7 @@ export function ClearGeckoShell({
                 errorMsg={errorMsg}
                 tourHintDismissed={tourHintDismissed}
                 onDismissError={() => setErrorMsg(null)}
-                onSetError={setErrorMsg}
+                onSetError={handleSearchError}
                 onSelectMint={(m) => void loadTokenReport(m)}
                 onRetry={handleRetryLast}
                 onRemoveWatchlistMint={handleRemoveWatchlistMint}

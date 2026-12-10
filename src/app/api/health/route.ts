@@ -49,7 +49,7 @@ export async function GET(req: Request) {
   if (mode !== "deep") {
     return NextResponse.json(
       { ok: true, mode: "shallow", ...basePayload },
-      { status: 200, headers: { "Cache-Control": "no-store" } }
+      { status: 200, headers: { "Cache-Control": "no-store", ...rateHeaders } }
     );
   }
 
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
           jupiter: { ok: jup.ok, ms: jup.ms },
         },
       },
-      { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } }
+      { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store", ...rateHeaders } }
     );
   } catch (err) {
     trace.finish({ status: 500, error: err });
@@ -85,7 +85,7 @@ export async function GET(req: Request) {
         ...basePayload,
         error: sanitizePublicError(err, "Health probe failed"),
       },
-      { status: 500, headers: { "Cache-Control": "no-store" } }
+      { status: 500, headers: { "Cache-Control": "no-store", ...rateHeaders } }
     );
   }
 }

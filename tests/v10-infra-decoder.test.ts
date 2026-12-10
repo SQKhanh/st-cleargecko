@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import { Blockhash, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
+import { ANTI_FOUC_SCRIPT, ANTI_FOUC_SCRIPT_CSP_HASH } from "@/infra/theme-script";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeSolanaTransactionIntent, inspectPayRecipientAccount, isSolanaExecutableAccount } from "@/adapters/solana";
 import { SPL_TOKEN_PROGRAM } from "@/domain/constants";
@@ -171,5 +173,8 @@ describe("ClearGecko v10.0 Infra Security, Cache & Tx Decoder (Slice 2)", () => 
     expect(xferIntent?.hasDangerousAuthorityOp).toBe(false);
     expect(xferIntent?.plainEnglishSummary).toContain("0.5000 SOL transfer");
     expect(xferIntent?.plainEnglishSummary).toContain("1 token transfer");
+
+    const digest = crypto.createHash("sha256").update(ANTI_FOUC_SCRIPT, "utf8").digest("base64");
+    expect(`'sha256-${digest}'`).toBe(ANTI_FOUC_SCRIPT_CSP_HASH);
   });
 });

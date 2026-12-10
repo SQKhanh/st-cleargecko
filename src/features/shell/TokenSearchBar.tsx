@@ -21,7 +21,7 @@ interface TokenSearchBarProps {
   errorMsg: string | null;
   tourHintDismissed: boolean;
   onDismissError: () => void;
-  onSetError: (msg: string | null) => void;
+  onSetError: (msg: string | null, clearStaleReport?: boolean) => void;
   onSelectMint: (mint: string) => void;
   onRetry?: () => void;
   onRemoveWatchlistMint: (mint: string) => void;
@@ -113,6 +113,10 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       onSelectMint(trimmed);
       return;
     }
+    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed)) {
+      onSetError("Invalid Solana token mint address (must decode to 32 bytes).", true);
+      return;
+    }
     if (searchResults.length > 0) {
       onSelectMint(searchResults[0].mint);
       return;
@@ -130,7 +134,8 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         onSelectMint(json.results[0].mint);
       } else {
         onSetError(
-          `No Solana token found matching "${trimmed}". Check the ticker spelling or paste a valid 32–44 character Solana mint address.`
+          `No Solana token found matching "${trimmed}". Check the ticker spelling or paste a valid 32–44 character Solana mint address.`,
+          true
         );
       }
     } catch (err) {
@@ -138,7 +143,8 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         onSetError(
           err instanceof Error
             ? err.message
-            : "Unable to reach search service right now. Please try again."
+            : "Unable to reach search service right now. Please try again.",
+          true
         );
       }
     } finally {

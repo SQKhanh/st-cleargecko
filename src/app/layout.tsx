@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { ANTI_FOUC_SCRIPT } from "@/infra/theme-script";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,26 +30,17 @@ export const metadata: Metadata = {
   },
 };
 
-const ANTI_FOUC_SCRIPT = `
-try {
-  var t = window.localStorage.getItem("cleargecko_theme");
-  var isDark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  if (isDark) {
-    document.documentElement.classList.add("dark");
-    document.documentElement.style.colorScheme = "dark";
-  } else {
-    document.documentElement.style.colorScheme = "light";
-  }
-} catch (e) {}
-`.trim();
+const DEFAULT_TITLE = "ClearGecko — Know Before You Swap on Solana";
 
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const hdrs = await headers();
-  const nonce = hdrs.get("x-nonce") || undefined;
+  // Reading headers opts SSR pages into middleware CSP nonce propagation while
+  // ANTI_FOUC_SCRIPT is authorized statically via SHA-256 hash (0 React #418 DOM nonce mismatch).
+  await headers();
+  void DEFAULT_TITLE;
   return (
     <html
       lang="en"
@@ -56,7 +48,7 @@ export default async function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased">
         {children}
