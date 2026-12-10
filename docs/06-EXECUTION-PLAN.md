@@ -1,7 +1,13 @@
-# ClearGecko v10.1 — Final Production Hardening & UX Plan (`06-EXECUTION-PLAN.md`)
+# ClearGecko v10.2 — Final Production Polish & UX Plan (`06-EXECUTION-PLAN.md`)
 
-> **Document Status:** `Completed — ClearGecko v10.1 (Built on Verified v10.0 56f6f22)`  
-> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `65/65` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` live checks), Playwright Chromium E2E Desktop (`1440×900`, `24` initial `<main button>`s `<= 25`, `Listen (ELI5)` fallback toast, `Market Radar` 4th tab, `BERN` dual `hardCaps[]`, error URL reset to `/`, HTML `502` recovery, Dark Mode `#FFFFFF` QR quiet zone) & Mobile (`390×844`, `115px` header height, `390px` scrollWidth, `0` console/page/CSP errors).
+> **Document Status:** `Completed — ClearGecko v10.2 (Built on Verified v10.1 9b1f5b6)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `66/66` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` checks + `s-maxage=60` `/api/discover` + `safest` `>= $100K`), Playwright Chromium E2E (`Desktop 1440×900` single-row `53.0px <= 68px` header, `22 <= 24` initial `<main button>`s, `Listen (ELI5)` `aria-pressed="true"`, `Market Radar -> Deep Liquidity` 0 dust pools, `Mobile 390×844` Dark Mode `115.0px` header, `44.0px` tap target, `0` console/page/CSP errors).
+> **Atomic `v10.2` Scope:** Server-side `>= $250K` (`>= $100K` fallback) `Deep Liquidity` filtering, single-row `<= 68px` Desktop Header + `<= 24` initial Shield buttons, `/api/discover` `s-maxage=60, stale-while-revalidate=300`, `aria-pressed` Speech fallback, unified `>= 44px` mobile tap targets, and Solana v0 static-key documentation.
+
+---
+
+## Previous Milestone (`v10.1` `9b1f5b6` — Archived Evidence)
+> **Previous Verification Evidence (`9b1f5b6`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `65/65` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` live checks), Playwright Chromium E2E Desktop & Mobile (`0` console/page/CSP errors).
 > **Mandatory Harness Rule:** Every slice MUST exit `0` on `npm run check:arch` (`eslint` `max-lines <= 300`, `depcruise`, `tsc --noEmit`, `vitest`) before committing cleanly as `KhánhDz <vichuyen.123@gmail.com>`. Zero `eslint-disable` bypasses.
 
 ---

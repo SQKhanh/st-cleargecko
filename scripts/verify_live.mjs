@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v10.1.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v10.2.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "10.1.0");
+    assert.equal(j.version, "10.2.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -259,9 +259,13 @@ async function main() {
   });
 
   let dynamicNewMint = "";
-  await check("GET /api/discover (6 presets + trending + safest + rwa + newPools)", async () => {
+  await check("GET /api/discover (6 presets + trending + Deep Liquidity >= $100K + rwa + newPools)", async () => {
     const r = await fetch(`${base}/api/discover`);
     assert.equal(r.status, 200);
+    assert.ok(
+      (r.headers.get("cache-control") || "").includes("s-maxage=60"),
+      "Expected CDN s-maxage=60 on /api/discover"
+    );
     const j = await r.json();
     assert.equal(j.presets.length, 6);
     assert.ok(j.trending.length > 0);
@@ -271,6 +275,10 @@ async function main() {
     assert.equal(seenNewMints.size, j.newPools.length, "Fresh Launches MUST NOT contain duplicate mints");
     assert.equal(seenNewSyms.size, j.newPools.length, "Fresh Launches MUST NOT contain duplicate symbols");
     assert.ok(j.safest.length > 0);
+    assert.ok(
+      j.safest.every((p) => p.reserveUsd >= 100_000),
+      `Deep Liquidity MUST exclude sub-$100K dust pools, got min=${Math.min(...j.safest.map((p) => p.reserveUsd))}`
+    );
     assert.ok(j.rwa.length > 0);
     dynamicNewMint = j.presets[5].mint;
   });

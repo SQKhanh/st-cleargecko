@@ -184,7 +184,7 @@ export default async function MethodologyPage({
 
         <footer className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">
           <CoinGeckoAttribution compact />
-          <Link href="/" className="font-semibold text-emerald-700 hover:underline">
+          <Link href="/" className="inline-flex min-h-[44px] items-center font-semibold text-emerald-700 hover:underline sm:min-h-0">
             Return to Live Scanner →
           </Link>
         </footer>

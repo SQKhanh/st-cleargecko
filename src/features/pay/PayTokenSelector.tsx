@@ -27,7 +27,7 @@ export function PayTokenSelector({
           <button
             type="button"
             onClick={onToggleCustomMint}
-            className="inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
+            className="inline-flex min-h-[44px] items-center text-xs font-semibold text-emerald-700 hover:underline sm:min-h-0"
           >
             {showCustomMint ? "Hide custom mint" : "Or paste another mint ▾"}
           </button>
@@ -42,7 +42,7 @@ export function PayTokenSelector({
               key={opt.mint}
               type="button"
               onClick={() => onSelectMint(opt.mint)}
-              className={`rounded-xl border px-3 py-2.5 text-left transition ${
+              className={`min-h-[44px] rounded-xl border px-3 py-2.5 text-left transition sm:min-h-0 ${
                 active
                   ? "border-slate-900 bg-slate-900 text-white shadow-xs"
                   : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"

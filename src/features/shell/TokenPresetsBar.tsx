@@ -35,14 +35,14 @@ export function TokenPresetsBar({
     <>
       <div className="mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span className="mr-0.5 text-xs font-medium text-slate-400">Instant Demo:</span>
-        {presets.map((p) => {
+        {presets.slice(0, 5).map((p) => {
           const isActive = activeMint === p.mint;
           return (
             <button
               key={p.id}
               type="button"
               onClick={() => onSelectMint(p.mint)}
-              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold transition sm:min-h-0 ${
                 isActive
                   ? "border-slate-900 bg-slate-900 text-white shadow-xs"
                   : "border-slate-200 bg-slate-50/80 text-slate-700 hover:border-slate-300 hover:bg-white"

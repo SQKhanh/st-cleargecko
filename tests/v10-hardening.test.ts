@@ -19,6 +19,7 @@ import {
 import { computeShieldScore } from "@/domain/scoring/safety-caps";
 import { detectSpoofSymbol, hasHomoglyphChars } from "@/domain/scoring/spoof-quarantine";
 import type { ShieldScoringInput } from "@/domain/scoring/creator-pillar";
+import { dedupeAndPrioritizeDiscoveryPools } from "@/domain/validation/market-sanity";
 import { decodeBase58Bytes, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { normalizeTickerForSpoofCheck } from "@/domain/validation/text";
 
@@ -299,5 +300,32 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
     expect(bern200.score).toBeLessThanOrEqual(38);
     expect(bern200.hardCaps.some((c) => c.code === "HIGH_ROUND_TRIP_LOSS_10PCT")).toBe(true);
     expect(bern200.hardCaps.some((c) => c.code === "HIGH_TRANSFER_FEE")).toBe(true);
+  });
+
+  it("MAJOR #1: Deep Liquidity strictly filters >= $250K (fallback >= $100K) and drops $0.02 dust pools", () => {
+    const primaryRes = dedupeAndPrioritizeDiscoveryPools(
+      [
+        { mint: "Strn1111111111111111111111111111111111111111", symbol: "STRN", reserveUsd: 0.0239, volume24hUsd: 80_000 },
+        { mint: "Acr11111111111111111111111111111111111111111", symbol: "ACR", reserveUsd: 0.006, volume24hUsd: 60_000 },
+        { mint: "Thin1111111111111111111111111111111111111111", symbol: "THIN", reserveUsd: 85_000, volume24hUsd: 200_000 },
+        { mint: "Mid11111111111111111111111111111111111111111", symbol: "MID", reserveUsd: 350_000, volume24hUsd: 400_000 },
+        { mint: SOL_MINT, symbol: "SOL", reserveUsd: 1_450_000, volume24hUsd: 900_000 },
+      ],
+      "safest"
+    );
+    expect(primaryRes.length).toBe(2);
+    expect(primaryRes.every((p) => p.reserveUsd >= 250_000)).toBe(true);
+    expect(primaryRes.every((p) => p.reserveUsd >= 100_000)).toBe(true);
+    expect(primaryRes[0].symbol).toBe("SOL");
+
+    const fallbackRes = dedupeAndPrioritizeDiscoveryPools(
+      [
+        { mint: "Dust1111111111111111111111111111111111111111", symbol: "DUST", reserveUsd: 0.02, volume24hUsd: 50_000 },
+        { mint: "Med11111111111111111111111111111111111111111", symbol: "MED", reserveUsd: 140_000, volume24hUsd: 90_000 },
+      ],
+      "safest"
+    );
+    expect(fallbackRes.length).toBe(1);
+    expect(fallbackRes.every((p) => p.reserveUsd >= 100_000)).toBe(true);
   });
 });

@@ -119,6 +119,7 @@ export function decodeSolanaTransactionIntent(serializedBase64: string): Decoded
     const compiled = vtx.message.compiledInstructions;
     instructionCount = compiled.length;
     for (const ix of compiled) {
+      // Per Solana v0 runtime spec, instruction programIdIndex can ONLY reference staticAccountKeys, never ALT lookups.
       const progId =
         ix.programIdIndex >= 0 && ix.programIdIndex < keys.length
           ? keys[ix.programIdIndex]?.toBase58()

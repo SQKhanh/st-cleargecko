@@ -165,6 +165,16 @@ export function dedupeAndPrioritizeDiscoveryPools<
       if (b.reserveUsd !== a.reserveUsd) return b.reserveUsd - a.reserveUsd;
       return b.volume24hUsd - a.volume24hUsd;
     });
+  } else if (kind === "safest") {
+    const primary = deduped.filter((item) => item.reserveUsd >= 250_000);
+    const qualified =
+      primary.length >= 2
+        ? primary
+        : deduped.filter((item) => item.reserveUsd >= 100_000);
+    deduped = [...qualified].sort((a, b) => {
+      if (b.reserveUsd !== a.reserveUsd) return b.reserveUsd - a.reserveUsd;
+      return b.volume24hUsd - a.volume24hUsd;
+    });
   }
 
   return deduped;

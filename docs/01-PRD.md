@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v10.1 Final Production Hardening & Spec-Driven Release Lock`  
-> **Remediation Progress:** `v10.0` (`56f6f22`) -> `v10.1` closes 100% of Red-Team #3 & Judge Round #5 findings (`CG-V10-01`, `CG-V10-02`, fail-closed RPC `401`/`403`, Upstash + anti-eviction rate limiting with `X-RateLimit-Reset` + Redis `stale:` recovery, always-visible `SpeechBriefButton` fallback, `<= 25` initial Shield buttons via 4th `Market Radar` tab, `404` URL cleanup, dual `BERN` `hardCaps[]`, and `0` legacy `src/lib/` shims).
+> **Document Status:** `ClearGecko v10.2 Final Release Lock`  
+> **Remediation Progress:** `v10.1` (`9b1f5b6`) -> `v10.2` closes Round #6 (`[MAJOR #1]` server-side `>= $250K / >= $100K` Deep Liquidity filter, `[MINOR #1]` single-row `<= 68px` Desktop Header + `<= 24` initial Shield buttons, `[MINOR #2]` `s-maxage=60, stale-while-revalidate=300` on `/api/discover`, `[MINOR #3]` `aria-pressed` Speech toast + `>= 44px` unified Mobile touch targets + Solana v0 spec doc comment).
 
 ---
 

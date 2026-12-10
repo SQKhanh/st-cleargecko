@@ -1,7 +1,7 @@
 # Architecture Constitution, Invariants & Refactor Blueprint (`03-ARCHITECTURE.md`)
 
-> **Document Status:** `ClearGecko v10.1 Production-Hardened Clean Architecture`  
-> **Baseline (`56f6f22`):** `v10.0` (`139` modules `<= 300` LOC, `0` `depcruise` violations, `61/61` Vitest tests) -> `v10.1` removes all legacy `src/lib/` shims (`0` legacy shims remaining).
+> **Document Status:** `ClearGecko v10.2 Production-Hardened Clean Architecture`  
+> **Baseline (`9b1f5b6`):** `v10.1` (`131` modules `<= 300` LOC, `0` `depcruise` violations, `65/65` Vitest tests) -> `v10.2` locks Deep Liquidity `>= $250K` (`>= $100K` fallback) + `/api/discover` `s-maxage=60`.
 
 ### `ClearGecko v10.1` Final Remediation Invariants (`INV-23` .. `INV-25`)
 - **`INV-23` (`CG-V10-01` Unconditional Canonical Ticker Spoof Lock & `BERN` Dual Caps):** `normalizeTickerForSpoofCheck` strips ALL non-`[A-Z0-9]` punctuation/symbols (`$USDC`, `USDC.`, `U.S.D.C`, `_USDC_` -> `USDC`). `detectSpoofSymbol` ALWAYS flags & caps canonical protected symbol impersonation (`!coingeckoCoinId && canonicalMint !== mint`) REGARDLESS of `totalReserveUsd` (`$500K` LP carveout eliminated). High-fee Token-2022 tokens (`transferFeeBps >= 200`, e.g. `BERN`) ALWAYS surface BOTH `HIGH_TRANSFER_FEE` and `HIGH_ROUND_TRIP_LOSS_10PCT` independently in `hardCaps[]`.

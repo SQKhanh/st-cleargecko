@@ -114,8 +114,8 @@ export function SpeechBriefButton({
       <button
         type="button"
         onClick={toggleSpeech}
-        aria-pressed={speaking}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+        aria-pressed={speaking || Boolean(fallbackNote)}
+        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:px-2.5 sm:py-1 ${
           speaking
             ? "border-emerald-600 bg-emerald-600 text-white"
             : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"

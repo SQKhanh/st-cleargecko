@@ -16,7 +16,7 @@ interface TradeSimulatorProps {
   fiatRates: Record<FiatCurrency, number>;
 }
 
-const PRESET_AMOUNTS = [50, 250, 1000, 5000];
+const PRESET_AMOUNTS = [50, 250, 1000];
 
 export function TradeSimulator({
   mint,
@@ -129,7 +129,7 @@ export function TradeSimulator({
                 key={amt}
                 type="button"
                 onClick={() => void runSimulation(amt)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold tabular-nums transition ${
+                className={`min-h-[44px] rounded-xl px-3 py-1.5 text-xs font-semibold tabular-nums transition sm:min-h-0 ${
                   usdAmount === amt
                     ? "bg-slate-900 text-white shadow-xs"
                     : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"

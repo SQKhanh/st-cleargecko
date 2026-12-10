@@ -19,14 +19,14 @@ export function AppFooter({ activeMint }: AppFooterProps) {
             <span className="text-slate-300">·</span>
             <Link
               href={activeMint ? `/methodology?mint=${encodeURIComponent(activeMint)}` : "/methodology"}
-              className="font-semibold text-slate-700 underline-offset-4 hover:text-emerald-700 hover:underline"
+              className="inline-flex min-h-[44px] items-center font-semibold text-slate-700 underline-offset-4 hover:text-emerald-700 hover:underline sm:min-h-0"
             >
               Scoring Methodology
             </Link>
           </div>
         </div>
         <div className="border-t border-slate-100 pt-2.5 text-[11px] text-slate-400">
-          ClearGecko v10.1 · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
+          ClearGecko v10.2 · CoinGecko &amp; GeckoTerminal provide live market and on-chain data; 0–100 Shield Scores are computed independently · 0% hidden fee.
         </div>
       </div>
     </footer>

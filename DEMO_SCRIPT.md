@@ -1,4 +1,4 @@
-# ClearGecko v10.1 — Video Demo Scripts & Social Launch Kit
+# ClearGecko v10.2 — Video Demo Scripts & Social Launch Kit
 
 ---
 
@@ -8,9 +8,9 @@
 **Setup Before Recording:** Open live deployment URL (`https://st-cleargecko.vercel.app`) at `1440×900`.
 
 ### 0:00 – 0:30 | Hook, 2-Second Verdict, Dark Theme Toggle, `30D What-If` & Pre-Sign Tx Decoder (`BONK`)
-- **Visual:** Land on **ClearGecko v10.1**. `BONK` loads immediately with **`SAFE TO SWAP`**, **`$250 Cash-Out`**, **`30D What-If ($100 -> ...)`**, 1-click **Beginner Technical Accordion** (hiding jargon until expanded), and toggle **Dark Mode** 1-tap in header (`#0B0F17` Obsidian Slate) + **`Save Receipt PNG`**. Click **`Preview Safe Swap`** -> **`Build Blink Swap Tx`** -> highlight **`MEV Safe Slippage`**, **`RPC simulateTransaction Pre-Flight`**, and **`Intent Decoder`** (`0 SetAuthority/Assign/Approve/Burn ops`).
+- **Visual:** Land on **ClearGecko v10.2**. `BONK` loads immediately with **`SAFE TO SWAP`**, **`$250 Cash-Out`**, **`30D What-If ($100 -> ...)`**, 1-click **Beginner Technical Accordion** (hiding jargon until expanded), and toggle **Dark Mode** 1-tap in header (`#0B0F17` Obsidian Slate) + **`Save Receipt PNG`**. Click **`Preview Safe Swap`** -> **`Build Blink Swap Tx`** -> highlight **`MEV Safe Slippage`**, **`RPC simulateTransaction Pre-Flight`**, and **`Intent Decoder`** (`0 SetAuthority/Assign/Approve/Burn ops`).
 - **Voiceover:**
-  > *"Most Solana tools bury newcomers in raw mint flags and still fail the Wise/Stripe consumer question: if I swap $250 now, how much real cash comes back without getting MEV-sandwiched? **ClearGecko v10.1** gives a calm beginner-first verdict in Daylight or Obsidian Dark Mode, isolates technical developer telemetry behind 1 click, recommends MEV-safe slippage, and simulates + decodes every instruction before you ever sign."*
+  > *"Most Solana tools bury newcomers in raw mint flags and still fail the Wise/Stripe consumer question: if I swap $250 now, how much real cash comes back without getting MEV-sandwiched? **ClearGecko v10.2** gives a calm beginner-first verdict in Daylight or Obsidian Dark Mode, isolates technical developer telemetry behind 1 click, recommends MEV-safe slippage, and simulates + decodes every instruction before you ever sign."*
 
 ### 0:30 – 1:15 | Hard Safety Gates Against Dead Rugs (`LIBRA`) & Guarded Solana Pay
 - **Visual:**
@@ -41,9 +41,9 @@
 **Thời lượng mục tiêu:** `1:45 – 1:55` (dưới 2 phút)
 
 ### 0:00 – 0:30 | Khởi đầu kiểu Wise, Dark Mode, `30D What-If` & Giải mã Tx Trước Ký (`BONK`)
-- **Hình ảnh:** Mở **ClearGecko v10.1** tải sẵn `BONK` (`SAFE TO SWAP`, **`30D What-If`**, cụm **Technical & Developer Details** thu gọn cho người mới), bật nút đổi **Light / Obsidian Dark Mode** ngay trên Header, bấm **`Save Receipt PNG`**, mở **`Swap`** -> **`Build Blink Swap Tx`** hiện rõ **`MEV Safe Slippage`**, **`RPC simulateTransaction Pre-Flight`** và **`Intent Decoder`**.
+- **Hình ảnh:** Mở **ClearGecko v10.2** tải sẵn `BONK` (`SAFE TO SWAP`, **`30D What-If`**, cụm **Technical & Developer Details** thu gọn cho người mới), bật nút đổi **Light / Obsidian Dark Mode** ngay trên Header, bấm **`Save Receipt PNG`**, mở **`Swap`** -> **`Build Blink Swap Tx`** hiện rõ **`MEV Safe Slippage`**, **`RPC simulateTransaction Pre-Flight`** và **`Intent Decoder`**.
 - **Lời thoại:**
-  > *"Người mới trên Solana không thiếu công cụ soi flag — họ thiếu một lớp bảo vệ kiểu Wise/Stripe giúp biết rõ bỏ $250 rút ra được bao nhiêu tiền thật và có bị kẹp MEV sandwich hay không. Đây là **ClearGecko v10.1** với giao diện Sáng/Tối chuẩn WCAG, thu gọn chi tiết kỹ thuật trong 1 chạm, gợi ý slippage chống bot và mô phỏng + giải mã từng lệnh trước khi ký."*
+  > *"Người mới trên Solana không thiếu công cụ soi flag — họ thiếu một lớp bảo vệ kiểu Wise/Stripe giúp biết rõ bỏ $250 rút ra được bao nhiêu tiền thật và có bị kẹp MEV sandwich hay không. Đây là **ClearGecko v10.2** với giao diện Sáng/Tối chuẩn WCAG, thu gọn chi tiết kỹ thuật trong 1 chạm, gợi ý slippage chống bot và mô phỏng + giải mã từng lệnh trước khi ký."*
 
 ### 0:30 – 1:10 | Khiên Cứng Diệt Bẫy `LIBRA`, Chặn QR Thanh Toán & Cổ Phiếu `NVDAx`
 - **Hình ảnh:** Dán mint `LIBRA` -> chấm **`28/100 HIGH RUG RISK`**, khóa Swap; bấm **`Use in Solana Pay`** -> **`Solana Pay Blocked`** (cấm tạo QR, bấm 1 chạm đổi sang `BONK` thanh toán **`500,000 VND`**); chuyển nhanh sang **`NVDAx`** chỉ hộp trạng thái giờ mở cửa sàn Mỹ (`NYSE/Nasdaq`).

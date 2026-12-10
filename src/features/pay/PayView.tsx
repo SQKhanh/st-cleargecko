@@ -213,7 +213,7 @@ export function PayView({
                   key={amt}
                   type="button"
                   onClick={() => setFiatAmount(amt)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 tabular-nums transition hover:bg-slate-100"
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 tabular-nums transition hover:bg-slate-100 sm:min-h-0 sm:px-3 sm:py-1"
                 >
                   {Number(amt).toLocaleString("en-US")} {activeCurrencyCfg.code}
                 </button>
@@ -238,7 +238,7 @@ export function PayView({
                   <button
                     type="button"
                     onClick={() => setRecipient(connectedWallet)}
-                    className="text-xs font-semibold text-emerald-700 hover:underline"
+                    className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-emerald-700 hover:underline sm:min-h-0"
                   >
                     Use mine
                   </button>

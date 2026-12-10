@@ -31,27 +31,24 @@ export function AppHeader({
 }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-3 py-1.5 sm:gap-3 sm:px-6 sm:py-3">
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-3 py-1.5 sm:gap-2.5 sm:px-6 sm:py-2 lg:flex-nowrap">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 shadow-xs sm:h-9 sm:w-9">
             <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] font-bold tracking-tight text-slate-900 sm:text-base">
-                ClearGecko
-              </span>
-              <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 lg:inline-block">
-                Solana Mainnet · Live
-              </span>
-            </div>
-            <p className="hidden text-[11px] text-slate-500 xl:block">Know before you swap — in plain English</p>
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-bold tracking-tight text-slate-900 sm:text-base">
+              ClearGecko
+            </span>
+            <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 xl:inline-block">
+              Solana Mainnet · Live
+            </span>
           </div>
         </div>
 
         <nav
           aria-label="Primary sections"
-          className="order-3 flex w-full items-center gap-1 rounded-xl bg-slate-100/90 p-1 sm:order-2 sm:w-auto sm:rounded-2xl"
+          className="order-3 flex w-full shrink-0 items-center gap-1 rounded-xl bg-slate-100/90 p-1 sm:order-2 sm:w-auto sm:rounded-2xl lg:order-2"
         >
           <button
             type="button"
@@ -99,7 +96,7 @@ export function AppHeader({
           </button>
         </nav>
 
-        <div className="order-2 flex items-center gap-1 sm:order-3 sm:gap-2">
+        <div className="order-2 flex shrink-0 items-center gap-1 sm:order-3 sm:gap-1.5">
           <ThemeToggle />
           <button
             type="button"
