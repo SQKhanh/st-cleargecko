@@ -1,6 +1,6 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v10.2 Single-Row Desktop Header (<= 68px), <= 24 Initial Shield Controls & Unified Mobile Touch Contract`  
+> **Document Status:** `ClearGecko v10.3 Single-Row Desktop Header (<= 68px), <= 24 Shield Controls & Unified Mobile Touch Contract`  
 > **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode on `390×844` Mobile with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `<= 25` buttons on initial `Shield Check` (`4` clean Header tabs: `Shield Check / Market Radar / Pay With Token / My Wallet`), guaranteed `[data-testid="speech-fallback-toast"]` voice feedback, `>= 44px` touch ergonomics, and strict CSP compliance.*
 
 ---

@@ -17,7 +17,7 @@ export function CoinGeckoAttribution({ compact = false }: CoinGeckoAttributionPr
         target="_blank"
         rel="noreferrer"
         aria-label="Data powered by CoinGecko API"
-        className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:min-h-0"
       >
         <span>Data powered by</span>
         <img
@@ -37,7 +37,7 @@ export function CoinGeckoAttribution({ compact = false }: CoinGeckoAttributionPr
         target="_blank"
         rel="noreferrer"
         aria-label="On-chain DEX data by GeckoTerminal"
-        className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:min-h-0"
       >
         <span>On-chain data by</span>
         <img

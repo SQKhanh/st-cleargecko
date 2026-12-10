@@ -64,7 +64,7 @@ export function WalletDigestAndPnl({
               <button
                 type="button"
                 onClick={() => void copyWeeklyDigest()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
               >
                 {isCopied("digest") ? (
                   <>

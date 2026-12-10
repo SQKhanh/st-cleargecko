@@ -1,8 +1,13 @@
-# ClearGecko v10.2 — Final Production Polish & UX Plan (`06-EXECUTION-PLAN.md`)
+# ClearGecko v10.3 — Final Round #8 Lock (`06-EXECUTION-PLAN.md`)
 
-> **Document Status:** `Completed — ClearGecko v10.2 (Built on Verified v10.1 9b1f5b6)`  
-> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `66/66` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` checks + `s-maxage=60` `/api/discover` + `safest` `>= $100K`), Playwright Chromium E2E (`Desktop 1440×900` single-row `53.0px <= 68px` header, `22 <= 24` initial `<main button>`s, `Listen (ELI5)` `aria-pressed="true"`, `Market Radar -> Deep Liquidity` 0 dust pools, `Mobile 390×844` Dark Mode `115.0px` header, `44.0px` tap target, `0` console/page/CSP errors).
-> **Atomic `v10.2` Scope:** Server-side `>= $250K` (`>= $100K` fallback) `Deep Liquidity` filtering, single-row `<= 68px` Desktop Header + `<= 24` initial Shield buttons, `/api/discover` `s-maxage=60, stale-while-revalidate=300`, `aria-pressed` Speech fallback, unified `>= 44px` mobile tap targets, and Solana v0 static-key documentation.
+> **Document Status:** `Completed — ClearGecko v10.3 (Built on Verified v10.2 db85343)`  
+> **Verification Evidence (`Post Final Edit`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `67/67` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` checks incl. `USDC ~$1.00`, `safest >= $100K`, `|change| <= 5000%`, `s-maxage=60`), Playwright Chromium E2E (`Desktop 1440×900` `53.0px` 1-row header, `21` cold / `23` watchlist-active `<main button>`s `<= 24`, `USDC $0.9991`, `0` anomalies, clean `EMPTY_WALLET` copy; `Mobile 390×844` Dark Mode `115.0px` header, `44.0px` tap targets, `0` console/page/CSP errors).
+> **Atomic `v10.3` Scope:** `parseIncludedTokens` paired `quote_token_price_usd` fix (never attach SOL `$59+` price onto `USDC`), exclude `> 5000%` spike / young `< 48h` `pumpswap` anomalies from `Deep Liquidity`, clean `EMPTY_WALLET` copy without false liquidity claim, unified `>= 44px` tap targets on Wallet/Chart/Footer links, and `<= 24` `<main button>` ceiling including active Watchlist.
+
+---
+
+## Previous Milestone (`v10.2` `db85343` — Archived Evidence)
+> **Previous Verification Evidence (`db85343`):** `npm run check:arch` (`exit 0`: `131` modules, `451` deps, `0` violations, `0` tsc errors, `10/10` suites / `66/66` Vitest), `npm run build` (`exit 0`, `21` routes + `34.5 kB` CSP Middleware), `npm run test:live` (`exit 0`: `36/36` checks + `s-maxage=60` `/api/discover` + `safest >= $100K`), Playwright Chromium E2E (`53.0px` Desktop header, `22` main buttons, `0` console/page/CSP errors).
 
 ---
 

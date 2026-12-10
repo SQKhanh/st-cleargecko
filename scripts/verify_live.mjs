@@ -57,7 +57,7 @@ async function main() {
     assert.ok(html.includes("Zero Mock Data"));
   });
 
-  await check("GET /api/health (v10.2.0 shallow + rate reset header + deep non-secret probe)", async () => {
+  await check("GET /api/health (v10.3.0 shallow + rate reset header + deep non-secret probe)", async () => {
     const r = await fetch(`${base}/api/health`);
     assert.equal(r.status, 200);
     assert.ok(r.headers.get("x-ratelimit-limit"), "Expected X-RateLimit-Limit header");
@@ -65,7 +65,7 @@ async function main() {
     assert.equal(r.headers.get("cache-control"), "no-store");
     const j = await r.json();
     assert.equal(j.ok, true);
-    assert.equal(j.version, "10.2.0");
+    assert.equal(j.version, "10.3.0");
     assert.ok(typeof j.commitSha === "string" && j.commitSha.length > 0);
     assert.equal(j.coingeckoConfigured, true);
 
@@ -279,6 +279,14 @@ async function main() {
       j.safest.every((p) => p.reserveUsd >= 100_000),
       `Deep Liquidity MUST exclude sub-$100K dust pools, got min=${Math.min(...j.safest.map((p) => p.reserveUsd))}`
     );
+    assert.ok(
+      j.safest.every((p) => p.priceChange24hPct === null || Math.abs(p.priceChange24hPct) <= 5000),
+      "Deep Liquidity MUST exclude anomalous >5000% spike pools"
+    );
+    const usdcRow = j.safest.find((p) => p.mint === usdc);
+    if (usdcRow) {
+      assert.ok(usdcRow.priceUsd >= 0.8 && usdcRow.priceUsd <= 1.2, `Deep Liquidity USDC MUST be ~$1.00, got $${usdcRow.priceUsd}`);
+    }
     assert.ok(j.rwa.length > 0);
     dynamicNewMint = j.presets[5].mint;
   });

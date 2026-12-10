@@ -19,6 +19,13 @@ interface DeepMarketExplorerProps {
   onInspectWallet?: (address: string) => void;
 }
 
+function formatPctChange(pct: number): string {
+  if (!Number.isFinite(pct)) return "0.0%";
+  if (pct > 9999) return "> +9,999%";
+  if (pct < -9999) return "< -9,999%";
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
+}
+
 export function DeepMarketExplorer({
   report,
   currency,
@@ -149,8 +156,7 @@ export function DeepMarketExplorer({
                           item.priceChange24hPct >= 0 ? "text-emerald-600" : "text-rose-600"
                         }`}
                       >
-                        {item.priceChange24hPct >= 0 ? "+" : ""}
-                        {item.priceChange24hPct.toFixed(1)}%
+                        {formatPctChange(item.priceChange24hPct)}
                       </div>
                     )}
                   </div>
@@ -181,8 +187,7 @@ export function DeepMarketExplorer({
                           item.priceChange24hPct >= 0 ? "text-emerald-600" : "text-rose-600"
                         }`}
                       >
-                        {item.priceChange24hPct >= 0 ? "+" : ""}
-                        {item.priceChange24hPct.toFixed(1)}%
+                        {formatPctChange(item.priceChange24hPct)}
                       </div>
                     )}
                   </div>

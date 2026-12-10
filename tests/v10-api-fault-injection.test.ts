@@ -320,6 +320,6 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
 
     const healthRes = await healthGet(new Request("http://localhost:3001/api/health"));
     const healthJson = await healthRes.json();
-    expect(healthJson.version).toBe("10.2.0");
+    expect(healthJson.version).toBe("10.3.0");
   });
 });

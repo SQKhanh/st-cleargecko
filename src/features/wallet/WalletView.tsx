@@ -102,6 +102,15 @@ export function WalletView({
 
   const localizedDigestLines = useMemo(() => {
     if (!report) return [];
+    if (report.hygieneVerdict === "EMPTY_WALLET") {
+      const emptyCount = report.emptyAtaSummary?.emptyAccountCount ?? 0;
+      return [
+        "No SOL or SPL token balances were found in this wallet address.",
+        emptyCount > 0
+          ? `${emptyCount} empty token account${emptyCount === 1 ? "" : "s"} hold reclaimable SOL rent.`
+          : "0 reclaimable empty token accounts waiting to close.",
+      ];
+    }
     const paperStr = formatFiatValue(report.totalValueUsd, currency, report.fiatRates);
     const cashOutStr = formatFiatValue(report.realCashOutUsd, currency, report.fiatRates);
     const usdNote =

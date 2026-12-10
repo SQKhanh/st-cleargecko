@@ -36,7 +36,13 @@ interface RawPoolListPayload {
   included?: PoolIncludedToken[];
 }
 
-function parseIncludedTokens(
+const STABLE_POOL_MINTS = new Set<string>([
+  USDC_MINT,
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA",
+]);
+
+export function parseIncludedTokens(
   raw: RawPoolListPayload | null,
   limit?: number
 ): {
@@ -73,6 +79,7 @@ function parseIncludedTokens(
     const baseId = pool.relationships?.base_token?.data?.id || "";
     const quoteId = pool.relationships?.quote_token?.data?.id || "";
     const targetId = baseId === solId || baseId === usdcId ? quoteId || baseId : baseId;
+    const isQuoteTarget = Boolean(quoteId && targetId === quoteId);
     const tok = tokenMap.get(targetId);
     const mint = tok?.address || targetId.replace(/^solana_/, "");
     if (!mint || seenMints.has(mint)) continue;
@@ -84,6 +91,21 @@ function parseIncludedTokens(
     const pc = (a.price_change_percentage as Record<string, unknown> | undefined) || {};
     const createdAt = typeof a.pool_created_at === "string" ? a.pool_created_at : null;
 
+    const rawPrice = isQuoteTarget
+      ? parseNum(a.quote_token_price_usd, 0)
+      : parseNum(a.base_token_price_usd, 0);
+    const isMajorStable = STABLE_POOL_MINTS.has(mint);
+    const priceUsd =
+      isMajorStable && (rawPrice <= 0 || Math.abs(rawPrice - 1) > 0.25)
+        ? 1
+        : rawPrice;
+    const rawChangePct = parseNullableNum(pc.h24);
+    const priceChange24hPct = isMajorStable
+      ? 0
+      : isQuoteTarget
+        ? null
+        : rawChangePct;
+
     rows.push({
       mint,
       poolAddress: String(a.address || ""),
@@ -91,8 +113,8 @@ function parseIncludedTokens(
       symbol: sym,
       imageUrl: typeof tok?.image_url === "string" ? tok.image_url : null,
       dex: String(pool.relationships?.dex?.data?.id || "solana"),
-      priceUsd: parseNum(a.base_token_price_usd, 0),
-      priceChange24hPct: parseNullableNum(pc.h24),
+      priceUsd,
+      priceChange24hPct,
       reserveUsd: parseNum(a.reserve_in_usd, 0),
       volume24hUsd: parseNum(vol.h24, 0),
       createdAt,

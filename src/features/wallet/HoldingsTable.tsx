@@ -52,7 +52,7 @@ export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTabl
                 key={key}
                 type="button"
                 onClick={() => setRiskFilter(key)}
-                className={`rounded-full px-2.5 py-0.5 transition ${
+                className={`min-h-[44px] rounded-full px-3 py-1.5 transition sm:min-h-0 sm:px-2.5 sm:py-0.5 ${
                   riskFilter === key ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -67,7 +67,7 @@ export function HoldingsTable({ report, currency, onInspectToken }: HoldingsTabl
             <button
               type="button"
               onClick={() => setHideDust((v) => !v)}
-              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+              className={`min-h-[44px] rounded-full border px-3 py-1.5 text-[11px] font-semibold transition sm:min-h-0 sm:py-1 ${
                 hideDust
                   ? "border-slate-900 bg-slate-900 text-white"
                   : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"

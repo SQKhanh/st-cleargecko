@@ -112,7 +112,7 @@ export function QuarantineAndRentPanel({
             <button
               type="button"
               onClick={() => setQuarantineOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100/60"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100/60 sm:min-h-0"
             >
               {quarantineOpen ? "Hide Details" : "Inspect Quarantined"}
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${quarantineOpen ? "rotate-180" : ""}`} />
@@ -183,7 +183,7 @@ export function QuarantineAndRentPanel({
               type="button"
               disabled={simulating}
               onClick={() => void handleSimulateClose()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 sm:min-h-0"
             >
               {simulating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />}
               {simulating ? "Simulating RPC..." : `Simulate CloseAccount (Max 8)`}

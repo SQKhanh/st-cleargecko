@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PublicKey } from "@solana/web3.js";
+import { parseIncludedTokens } from "@/adapters/coingecko";
 import {
   BERN_MINT,
   CBBTC_MINT,
@@ -327,5 +328,81 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
     );
     expect(fallbackRes.length).toBe(1);
     expect(fallbackRes.every((p) => p.reserveUsd >= 100_000)).toBe(true);
+  });
+
+  it("ROUND #8 MAJOR #1 & MINOR #1: parseIncludedTokens reads quote_token_price_usd on SOL/USDC & filters +2660435847% pumpswap anomalies", () => {
+    const parsed = parseIncludedTokens({
+      data: [
+        {
+          attributes: {
+            address: "PoolSolUsdc111111111111111111111111111111111",
+            name: "SOL / USDC",
+            base_token_price_usd: "59.65",
+            quote_token_price_usd: "1.00",
+            reserve_in_usd: "14360000",
+            volume_usd: { h24: "25000000" },
+            price_change_percentage: { h24: "-1.8" },
+            pool_created_at: new Date(Date.now() - 200 * 86_400_000).toISOString(),
+          },
+          relationships: {
+            base_token: { data: { id: `solana_${SOL_MINT}` } },
+            quote_token: { data: { id: `solana_${USDC_MINT}` } },
+            dex: { data: { id: "orca" } },
+          },
+        },
+      ],
+      included: [
+        {
+          id: `solana_${SOL_MINT}`,
+          type: "token",
+          attributes: { address: SOL_MINT, symbol: "SOL", name: "Solana" },
+        },
+        {
+          id: `solana_${USDC_MINT}`,
+          type: "token",
+          attributes: { address: USDC_MINT, symbol: "USDC", name: "USD Coin" },
+        },
+      ],
+    });
+    expect(parsed.length).toBe(1);
+    expect(parsed[0].symbol).toBe("USDC");
+    expect(parsed[0].priceUsd).toBe(1);
+    expect(parsed[0].priceChange24hPct).toBe(0);
+
+    const safest = dedupeAndPrioritizeDiscoveryPools(
+      [
+        {
+          mint: USDC_MINT,
+          symbol: "USDC",
+          dex: "orca",
+          reserveUsd: 14_360_000,
+          volume24hUsd: 25_000_000,
+          ageHours: 5000,
+          priceChange24hPct: 0,
+        },
+        {
+          mint: "Starknet111111111111111111111111111111111111",
+          symbol: "Starknet",
+          dex: "pumpswap",
+          reserveUsd: 5_780_000,
+          volume24hUsd: 2_000_000,
+          ageHours: 16,
+          priceChange24hPct: 2_660_435_847.13,
+        },
+        {
+          mint: SOL_MINT,
+          symbol: "SOL",
+          dex: "orca",
+          reserveUsd: 9_500_000,
+          volume24hUsd: 18_000_000,
+          ageHours: 4000,
+          priceChange24hPct: -1.4,
+        },
+      ],
+      "safest"
+    );
+    expect(safest.some((p) => p.symbol === "Starknet")).toBe(false);
+    expect(safest.length).toBe(2);
+    expect(safest.every((p) => p.reserveUsd >= 250_000)).toBe(true);
   });
 });

@@ -16,7 +16,7 @@ interface TradeSimulatorProps {
   fiatRates: Record<FiatCurrency, number>;
 }
 
-const PRESET_AMOUNTS = [50, 250, 1000];
+const PRESET_AMOUNTS = [250, 1000];
 
 export function TradeSimulator({
   mint,

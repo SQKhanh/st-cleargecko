@@ -130,7 +130,15 @@ export function resolveEffectiveLiquidityAndVolume(params: {
  * retaining the highest-liquidity pool and sorting live LP pools ahead of $0 bonding-curve pools.
  */
 export function dedupeAndPrioritizeDiscoveryPools<
-  T extends { mint: string; symbol: string; reserveUsd: number; volume24hUsd: number }
+  T extends {
+    mint: string;
+    symbol: string;
+    reserveUsd: number;
+    volume24hUsd: number;
+    dex?: string;
+    ageHours?: number | null;
+    priceChange24hPct?: number | null;
+  }
 >(items: T[], kind: "trending" | "new" | "safest" | "rwa"): T[] {
   const byMint = new Map<string, T>();
   for (const item of items) {
@@ -166,11 +174,29 @@ export function dedupeAndPrioritizeDiscoveryPools<
       return b.volume24hUsd - a.volume24hUsd;
     });
   } else if (kind === "safest") {
-    const primary = deduped.filter((item) => item.reserveUsd >= 250_000);
+    const isSanePool = (item: T): boolean => {
+      if (
+        item.priceChange24hPct !== null &&
+        item.priceChange24hPct !== undefined &&
+        Math.abs(item.priceChange24hPct) > 5_000
+      ) {
+        return false;
+      }
+      if (
+        typeof item.dex === "string" &&
+        /pumpswap|pump-fun/i.test(item.dex) &&
+        (item.ageHours ?? 0) < 48
+      ) {
+        return false;
+      }
+      return true;
+    };
+    const sane = deduped.filter(isSanePool);
+    const primary = sane.filter((item) => item.reserveUsd >= 250_000);
     const qualified =
       primary.length >= 2
         ? primary
-        : deduped.filter((item) => item.reserveUsd >= 100_000);
+        : sane.filter((item) => item.reserveUsd >= 100_000);
     deduped = [...qualified].sort((a, b) => {
       if (b.reserveUsd !== a.reserveUsd) return b.reserveUsd - a.reserveUsd;
       return b.volume24hUsd - a.volume24hUsd;

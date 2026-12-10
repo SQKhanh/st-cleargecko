@@ -199,7 +199,7 @@ export function PriceChart({
                 key={tf}
                 type="button"
                 onClick={() => void selectTimeframe(tf)}
-                className={`rounded-lg px-2.5 py-1 uppercase transition ${
+                className={`min-h-[44px] rounded-lg px-2.5 py-1 uppercase transition sm:min-h-0 ${
                   timeframe === tf
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-500 hover:text-slate-900"

@@ -1,7 +1,7 @@
 # ClearGecko — Product Requirements Document (`01-PRD.md`)
 
-> **Document Status:** `ClearGecko v10.2 Final Release Lock`  
-> **Remediation Progress:** `v10.1` (`9b1f5b6`) -> `v10.2` closes Round #6 (`[MAJOR #1]` server-side `>= $250K / >= $100K` Deep Liquidity filter, `[MINOR #1]` single-row `<= 68px` Desktop Header + `<= 24` initial Shield buttons, `[MINOR #2]` `s-maxage=60, stale-while-revalidate=300` on `/api/discover`, `[MINOR #3]` `aria-pressed` Speech toast + `>= 44px` unified Mobile touch targets + Solana v0 spec doc comment).
+> **Document Status:** `ClearGecko v10.3 Final Release Lock`  
+> **Remediation Progress:** `v10.2` (`db85343`) -> `v10.3` closes Round #7 (`[MAJOR #1]` `quote_token_price_usd` paired price fix preventing `$59.65` SOL price leak onto `USDC`, `[MINOR #1]` exclusion of `+2660435847%` & young `< 48h` `pumpswap` anomalies from `Deep Liquidity` + accurate `EMPTY_WALLET` messaging, `[MINOR #2]` unified `>= 44px` tap targets across Wallet/Chart/Footer links & `<= 24` Shield `<main button>`s even with active Watchlist).
 
 ---
 

@@ -219,8 +219,7 @@ export async function buildWalletSafetyReport(
     },
     plainEnglishDigest: isEmptyWallet
       ? [
-          "Empty wallet detected: 0 SOL and 0 active token balances held on Solana Mainnet.",
-          "No active rug exposure or illiquid token traps found on this address.",
+          "No SOL or SPL token balances were found in this wallet address.",
           emptyAtaSummary.emptyAccountCount > 0
             ? `${emptyAtaSummary.emptyAccountCount} empty token account(s) hold reclaimable SOL rent.`
             : "0 reclaimable empty token accounts waiting to close.",
