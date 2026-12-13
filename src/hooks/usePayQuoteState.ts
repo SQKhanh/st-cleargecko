@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   DEFAULT_DEMO_MERCHANT,
   PAY_TOKEN_OPTIONS,
@@ -51,7 +51,6 @@ export function usePayQuoteState(params: {
     )
   );
 
-  const latestQuoteReqRef = useRef<number>(0);
   const quoteAbortRef = useRef<AbortController | null>(null);
 
   const updatePayTokenMint = useCallback(
@@ -100,7 +99,7 @@ export function usePayQuoteState(params: {
     }
   }, [initialPayMint, payTokenMint]);
 
-  useEffect(() => () => quoteAbortRef.current?.abort(), []);
+
 
   useEffect(() => {
     if (connectedWallet && recipient === DEFAULT_DEMO_MERCHANT && !initialPayConfig?.recipient) {
@@ -156,7 +155,7 @@ export function usePayQuoteState(params: {
     quoteAbortRef.current?.abort();
     const controller = new AbortController();
     quoteAbortRef.current = controller;
-    const reqId = ++latestQuoteReqRef.current;
+    setQuote(null);
     setLoading(true);
     setError(null);
     setErrorKind(null);
@@ -174,10 +173,10 @@ export function usePayQuoteState(params: {
           splitCount,
         }),
       });
-      if (reqId !== latestQuoteReqRef.current) return;
+      if (controller.signal.aborted) return;
       setQuote(json);
     } catch (e) {
-      if (controller.signal.aborted || reqId !== latestQuoteReqRef.current) return;
+      if (controller.signal.aborted) return;
       setQuote(null);
       const msg = e instanceof Error ? e.message : "Quote error.";
       setError(msg);
@@ -189,14 +188,22 @@ export function usePayQuoteState(params: {
             : "token"
       );
     } finally {
-      if (reqId === latestQuoteReqRef.current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [currency, deepLinkLockReason, fiatAmount, payTokenMint, recipient, memoNote, splitCount]);
 
-  useEffect(() => {
+  // Never leave a scannable QR for the previous recipient or amount during debounce.
+  useLayoutEffect(() => {
+    setQuote(null);
+    setLoading(false);
+    setError(deepLinkLockReason);
+    setErrorKind(null);
     const t = setTimeout(() => void fetchQuote(), 250);
-    return () => clearTimeout(t);
-  }, [fetchQuote]);
+    return () => {
+      clearTimeout(t);
+      quoteAbortRef.current?.abort();
+    };
+  }, [fetchQuote, deepLinkLockReason]);
 
   return {
     fiatAmount,

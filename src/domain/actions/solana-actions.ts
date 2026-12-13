@@ -55,8 +55,8 @@ export function buildShieldActionGetPayload(
     isPaused: report.onchain.isPaused,
     regulatedAsset: getRegulatedAssetByMint(report.mint),
   });
-  const mintStatus = authDisplay.mintShort;
-  const freezeStatus = authDisplay.freezeShort;
+  const mintStatus = report.onchain.rpcVerified === false ? "Unverified" : authDisplay.mintShort;
+  const freezeStatus = report.onchain.rpcVerified === false ? "Unverified" : authDisplay.freezeShort;
   const oldestAge = report.topPools.reduce<number | null>(
     (acc, p) => (p.ageHours !== null ? Math.max(acc ?? 0, p.ageHours) : acc),
     null
@@ -69,7 +69,7 @@ export function buildShieldActionGetPayload(
   const impactText =
     impact250?.available && impact250.priceImpactPct !== null
       ? `${impact250.priceImpactPct.toFixed(2)}%`
-      : "No route";
+      : impact250 && !impact250.available ? "No route" : "Unverified";
   const rtLoss = report.roundTrip250?.roundTripLossPct;
   const rtText =
     rtLoss !== null && rtLoss !== undefined ? ` | $250 Round-Trip Loss: ${rtLoss.toFixed(1)}%` : "";
@@ -85,7 +85,7 @@ export function buildShieldActionGetPayload(
       ? "WARNING HIGH RUG RISK"
       : report.verdict === "PROCEED_WITH_CAUTION"
         ? "CAUTION"
-        : "SAFE TO SWAP";
+        : "LOWER RISK";
 
   const description = [
     `${report.plainEnglishBullets[0] || ""}`,

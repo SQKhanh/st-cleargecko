@@ -126,11 +126,15 @@ export function PayView({
               </div>
               <input
                 type="text"
+                aria-label="Solana recipient public key"
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Solana recipient public key..."
                 className="cg-code mt-1.5 w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
               />
+              {recipient.trim() === DEFAULT_DEMO_MERCHANT && (
+                <p className="cg-ink-warn mt-1 text-xs">Sample recipient. Replace this address before paying. The QR can send real funds.</p>
+              )}
               {poisoningMatch && addrParts && (
                 <div data-testid="poisoning-warning" className="cg-tone-caution mt-2 rounded-md border p-2.5 text-[11px]">
                   <div className="font-bold">Possible Address Poisoning Lookalike!</div>
@@ -150,6 +154,7 @@ export function PayView({
                 type="text"
                 value={memoNote}
                 onChange={(e) => setMemoNote(e.target.value)}
+                aria-label="Invoice note"
                 placeholder="e.g. Matcha Latte, Invoice #42"
                 className="mt-1.5 w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
               />

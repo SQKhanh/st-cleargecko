@@ -90,7 +90,7 @@ export async function fetchJupiterQuote(
 
   const totalBudgetMs = Math.max(400, options?.timeoutMs ?? 2500);
   const key = `jup:q:${inputMint}:${outputMint}:${amtStr}:${slippageBps}`;
-  const { data } = await cachedFetch<RawJupiterQuote | null>(key, 30_000, async () => {
+  const { data, staleServed } = await cachedFetch<RawJupiterQuote | null>(key, 30_000, async () => {
     const deadlineAt = Date.now() + totalBudgetMs;
     let transientErr: unknown = null;
     for (let i = 0; i < JUP_QUOTE_ENDPOINTS.length; i++) {
@@ -109,7 +109,14 @@ export async function fetchJupiterQuote(
           cache: "no-store",
           signal: scoped.signal,
         });
-        if (res.ok) return (await res.json()) as RawJupiterQuote;
+        if (res.ok) {
+          const quote = (await res.json()) as RawJupiterQuote;
+          if (quote.inputMint !== inputMint || quote.outputMint !== outputMint ||
+              quote.inAmount !== amtStr || !/^\d+$/.test(quote.outAmount) || !Number.isFinite(Number(quote.outAmount))) {
+            throw new JupiterUpstreamError(503, "Jupiter returned an inconsistent quote.");
+          }
+          return quote;
+        }
         if (res.status === 400 || res.status === 404) return null;
         transientErr = new JupiterUpstreamError(res.status, `Jupiter quote error (${res.status})`);
       } catch (err) {
@@ -126,6 +133,7 @@ export async function fetchJupiterQuote(
     return null;
   });
 
+  if (staleServed) throw new JupiterUpstreamError(503, "Jupiter quote expired.");
   return data;
 }
 

@@ -43,7 +43,7 @@ export function scoreLiquidityDepth(input: ShieldScoringInput): ShieldPillar {
     plainSummary: lowLpLockRisk
       ? `${formatCompactUsd(input.totalReserveUsd)} pool depth (${formatAgeHours(maxAgeHours)} old), but only ${bestLockedPct.toFixed(0)}% LP burned/locked — creator could withdraw pool liquidity.`
       : input.totalReserveUsd >= 100_000
-        ? `Healthy ${formatCompactUsd(input.totalReserveUsd)} pool depth across ${input.pools.length || 1} market(s), oldest pool ${formatAgeHours(maxAgeHours)}.`
+        ? `${formatCompactUsd(input.totalReserveUsd)} in liquidity. Oldest known pool age is ${formatAgeHours(maxAgeHours)}.`
         : input.totalReserveUsd >= 15_000
           ? `Moderate ${formatCompactUsd(input.totalReserveUsd)} liquidity (${formatAgeHours(maxAgeHours)} old) — avoid large single swaps.`
           : `Very thin liquidity (${formatCompactUsd(input.totalReserveUsd)}) — high risk of price crash or stuck exit.`,
@@ -83,8 +83,8 @@ export function scoreWhaleConcentration(
       status = score >= 11 ? "pass" : score >= 6 ? "warn" : "fail";
       summary =
         score >= 11
-          ? `Top 10 wallets hold ${input.top10Pct.toFixed(1)}% of supply, showing healthy distribution across ${input.holdersCount ? input.holdersCount.toLocaleString("en-US") : "many"} holders.`
-          : `Concentrated ownership: top 10 wallets control ${input.top10Pct.toFixed(1)}% of supply${input.top1Pct ? ` (largest wallet holds ${input.top1Pct.toFixed(1)}%)` : ""}.`;
+          ? `The 10 largest accounts hold ${input.top10Pct.toFixed(1)}% of supply, showing healthy distribution across ${input.holdersCount ? input.holdersCount.toLocaleString("en-US") : "many"} holders.`
+          : `The 10 largest accounts hold ${input.top10Pct.toFixed(1)}% of supply${input.top1Pct ? ` (largest account holds ${input.top1Pct.toFixed(1)}%)` : ""}.`;
     }
   }
   return {
@@ -129,9 +129,9 @@ export function scoreTradePressure(
   }
   const plainSummary =
     isRegulatedEntity && input.trades.sampleCount > 0
-      ? `Balanced institutional liquidity flow across ${input.trades.sampleCount} DEX trade orders (${input.trades.buyRatioPct}% buy count · ${formatCompactUsd(input.trades.buyVolumeUsd)} buy vol vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sell vol).`
+      ? `Balanced institutional liquidity flow across ${input.trades.sampleCount} DEX trade orders (${input.trades.buyRatioPct}% buy count · ${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
       : input.trades.sampleCount > 0
-        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trade orders were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} buy vol vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sell vol).`
+        ? `${input.trades.buyRatioPct}% of the last ${input.trades.sampleCount} DEX trade orders were buys (${formatCompactUsd(input.trades.buyVolumeUsd)} bought vs ${formatCompactUsd(input.trades.sellVolumeUsd)} sold).`
         : "No recent swap trades detected on Solana DEX pools.";
   return {
     id: "trade_pressure",
@@ -150,7 +150,7 @@ export function scoreTradePressure(
 
 export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: boolean) {
   const tier50 = input.slippageTiers.find((t) => t.usdAmount === 50);
-  const tier250 = input.slippageTiers.find((t) => t.usdAmount === 250) || input.slippageTiers[0];
+  const tier250 = input.slippageTiers.find((t) => t.usdAmount === 250);
   const rtLoss = input.roundTrip250?.roundTripLossPct ?? null;
   const severeExitLoss =
     !isRegulatedEntity &&
@@ -170,7 +170,10 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
     score = 2;
     status = "fail";
     summary = `High Exit Friction Trap: $250 buy -> sell loses ${rtLoss.toFixed(1)}% due to Token-2022 transfer tax or thin pool depth.`;
-  } else if (tier250 && tier250.available) {
+  } else if (!tier250) {
+    status = "warn";
+    summary = "The buy and sell check is incomplete. Retry before relying on this estimate.";
+  } else if (tier250.available) {
     const impact = tier250.priceImpactPct ?? 0;
     if (!isRegulatedEntity && rtLoss !== null && rtLoss >= 5) {
       score = 6;
@@ -179,7 +182,7 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
     } else if (impact <= 0.5) {
       score = 15;
       status = "pass";
-      summary = `Buying $250 settles cleanly via ${tier250.routeSummary || "Jupiter"} with only ${impact.toFixed(2)}% price impact.`;
+      summary = `Jupiter estimated a $250 buy via ${tier250.routeSummary || "Jupiter"} with only ${impact.toFixed(2)}% price impact.`;
     } else if (impact <= 2.5) {
       score = 10;
       status = "warn";
@@ -191,19 +194,23 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
       summary = `Extreme slippage collapse: buying $250 loses ${impact.toFixed(1)}% to illiquid pools.`;
     }
   }
+  if (tier250?.available && input.roundTrip250 === null && status === "pass") {
+    status = "warn";
+    summary = "Jupiter returned a buy estimate only. Selling back is unverified.";
+  }
   return {
     severeExitLoss,
     tier250,
     pillar: {
       id: "swap_slippage" as const,
-      title: "Real Swap Execution",
+      title: "Estimated swap cost",
       plainSummary: summary,
       score,
       maxScore: 15,
       status,
       sourceLabel: "Jupiter Quote API",
       metrics: [
-        { label: "$250 price impact", value: tier250?.available && tier250.priceImpactPct !== null ? `${tier250.priceImpactPct.toFixed(2)}%` : "No route", highlight: status },
+        { label: "$250 price impact", value: tier250?.available && tier250.priceImpactPct !== null ? `${tier250.priceImpactPct.toFixed(2)}%` : !tier250 || tier250.available ? "Unverified" : "No route", highlight: status },
         { label: "Best DEX route", value: tier250?.routeSummary || "Unavailable" },
       ],
     },

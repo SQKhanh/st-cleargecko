@@ -48,9 +48,13 @@ export function ScoreTelemetryCard({ report, currency }: ScoreTelemetryCardProps
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-slate-500">Live Spot Price</div>
+          <div className="text-xs font-medium text-slate-500">Spot price</div>
           <div data-testid="live-price-value" className="break-words text-2xl font-bold tracking-[-0.02em] text-slate-900 tabular-nums">
-            {formatFiatValue(report.priceUsd, currency, report.fiatRates)}
+            {Number.isFinite(report.priceUsd) && report.priceUsd > 0 ? (
+              formatFiatValue(report.priceUsd, currency, report.fiatRates)
+            ) : (
+              <span className="text-lg font-semibold text-rose-600">Price unavailable</span>
+            )}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
             {report.priceChange24hPct !== null && (
@@ -63,7 +67,7 @@ export function ScoreTelemetryCard({ report, currency }: ScoreTelemetryCardProps
                 {report.priceChange24hPct.toFixed(2)}% (24h)
               </span>
             )}
-            {currency !== "usd" && (
+            {currency !== "usd" && Number.isFinite(report.priceUsd) && report.priceUsd > 0 && (
               <span className="text-[11px] text-slate-400">{formatFiatValue(report.priceUsd, "usd", report.fiatRates)} USD</span>
             )}
           </div>
@@ -89,28 +93,6 @@ export function ScoreTelemetryCard({ report, currency }: ScoreTelemetryCardProps
         </div>
       </div>
 
-      <div className="cg-inset flex items-center justify-between px-3 py-2 text-xs tabular-nums">
-        <span title="Simulated immediate entry + instant swap back to USDC via Jupiter" className="cursor-help font-medium text-slate-600 underline decoration-dotted underline-offset-2">
-          {formatFiatValue(250, currency, report.fiatRates)} Cash-Out
-        </span>
-        {report.roundTrip250?.sellable && report.roundTrip250.sellBackUsd !== null ? (
-          <span
-            className={`font-bold ${
-              (report.roundTrip250.roundTripLossPct ?? 0) <= 1.2
-                ? "text-emerald-700"
-                : (report.roundTrip250.roundTripLossPct ?? 0) <= 5
-                  ? "cg-ink-warn"
-                  : "text-rose-600"
-            }`}
-          >
-            {formatFiatValue(report.roundTrip250.sellBackUsd, currency, report.fiatRates)} (-
-            {(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)
-          </span>
-        ) : (
-          <span className="font-bold text-rose-600">No Exit Route</span>
-        )}
-      </div>
-
       {report.coinProfile?.change30dPct !== null &&
         report.coinProfile?.change30dPct !== undefined &&
         Number.isFinite(report.coinProfile.change30dPct) && (
@@ -124,15 +106,18 @@ export function ScoreTelemetryCard({ report, currency }: ScoreTelemetryCardProps
           </div>
         )}
 
-      {caps.map((cap, idx) => (
-        <div
-          key={cap.code}
-          data-testid={idx === 0 ? "hard-cap-note" : `hard-cap-note-${cap.code}`}
-          className="cg-tone-caution rounded-md border px-2.5 py-1.5 text-[11px] leading-snug"
-        >
-          Raw {cap.rawScore}/100 → capped ≤{cap.maxScore}: <strong>{cap.reason}</strong>
-        </div>
-      ))}
+      {caps.length > 0 && (
+        <details className="text-xs text-slate-700">
+          <summary className="cursor-pointer py-1 font-semibold">
+            Score limits applied from {caps[0].rawScore} to {report.score}
+          </summary>
+          {caps.map((cap, idx) => (
+            <p key={cap.code} data-testid={idx === 0 ? "hard-cap-note" : `hard-cap-note-${cap.code}`} className="mt-1">
+              Limit {cap.maxScore}/100. {cap.reason}
+            </p>
+          ))}
+        </details>
+      )}
 
       {report.priceDivergenceWarning && (
         <div data-testid="price-divergence-note" className="cg-tone-risk rounded-md border px-2.5 py-1.5 text-[11px] leading-snug">

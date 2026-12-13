@@ -85,19 +85,19 @@ export function QuarantineAndRentPanel({
   return (
     <div className="space-y-4">
       {report.quarantinedCount > 0 && (
-        <div data-testid="quarantine-banner" className="cg-surface p-4 sm:p-5">
+        <div id="excluded-assets" data-testid="quarantine-banner" className="cg-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <ShieldAlert className="cg-ink-warn mt-0.5 h-5 w-5 shrink-0" />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">Scam Airdrop Quarantined</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Excluded assets</h3>
                   <span className="cg-tone-caution rounded border px-2 py-0.5 text-xs font-semibold tabular-nums">
                     {report.quarantinedCount} hidden · {formatCompactFiat(report.quarantinedPaperUsd, currency, report.fiatRates)} phantom
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  ClearGecko detected unsellable phantom/spoof airdrops and excluded{" "}
+                  ClearGecko excluded{" "}
                   <strong className="text-slate-900">{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)}</strong> from net worth and hygiene scoring.
                 </p>
               </div>

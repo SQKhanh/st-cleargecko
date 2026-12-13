@@ -49,15 +49,17 @@ export function WalletView({
 
   const scanWallet = useCallback(async (target: string) => {
     const clean = target.trim();
+    scanAbortRef.current?.abort();
+    const reqId = ++reqIdRef.current;
     if (!clean) {
+      setLoading(false);
       setReport(null);
       setError("Please enter a valid Solana wallet address.");
       return;
     }
-    scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
-    const reqId = ++reqIdRef.current;
+    setReport(null);
     setLoading(true);
     setError(null);
     try {
@@ -66,6 +68,7 @@ export function WalletView({
         { signal: controller.signal }
       );
       if (reqId !== reqIdRef.current) return;
+      if (json.walletAddress !== clean) throw new Error("Wallet mismatch. Please retry.");
       setReport(json);
     } catch (e) {
       if (controller.signal.aborted || reqId !== reqIdRef.current) return;
@@ -130,17 +133,12 @@ export function WalletView({
           : "0 reclaimable empty token accounts waiting to close.",
       ];
     }
+    if (report.hygieneVerdict === "UNVALUED") return report.plainEnglishDigest;
     const paperStr = formatFiatValue(report.totalValueUsd, currency, report.fiatRates);
     const cashOutStr = formatFiatValue(report.realCashOutUsd, currency, report.fiatRates);
-    const usdNote =
-      currency !== "usd"
-        ? ` ($${report.totalValueUsd.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })} USD)`
-        : "";
-
-    const line1 = `Your wallet holds ${report.holdingsCount} assets across SPL/Token-2022 + SOL worth ${paperStr}${usdNote}; live Jupiter quotes show ${cashOutStr} instant cash-out (${report.liquidityHaircutPct.toFixed(1)}% liquidity haircut).`;
+    const line1 = report.missingQuoteCount
+      ? `Listed value is ${paperStr}. Resale estimate incomplete. Retry to check missing quotes.`
+      : `The assets counted here total ${paperStr} at listed prices. Estimated resale value is ${cashOutStr} before network fees.`;
 
     const dustThresholdStr = formatFiatValue(0.05, currency, report.fiatRates);
     const flaggedFiatStr = formatCompactFiat(report.materialFlaggedUsd, currency, report.fiatRates);
@@ -148,30 +146,24 @@ export function WalletView({
       report.flaggedCount === 0
         ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
         : report.materialFlaggedCount === 0
-          ? `${report.safeSharePct.toFixed(1)}% of your real portfolio value sits in verified safe assets. ${report.dustFlaggedCount} item(s) are harmless < ${dustThresholdStr} spam/airdrop dust — safe to ignore.`
-          : `${report.materialFlaggedCount} token(s) worth ${flaggedFiatStr} show thin exit liquidity, spoofed names, or active creator authority${
+          ? `${report.safeSharePct.toFixed(1)}% of inspected value is lower risk. Small balances flagged: ${report.dustFlaggedCount} below ${dustThresholdStr} each.`
+          : `Review ${report.materialFlaggedCount} ${report.materialFlaggedCount === 1 ? "token" : "tokens"} worth ${flaggedFiatStr} for liquidity, identity or missing checks.${
               report.dustFlaggedCount > 0
-                ? ` (plus ${report.dustFlaggedCount} < ${dustThresholdStr} dust item(s))`
+                ? ` Another ${report.dustFlaggedCount} small ${report.dustFlaggedCount === 1 ? "balance is" : "balances are"} below ${dustThresholdStr} each.`
                 : ""
-            } — tap any row below to inspect.`;
-    const line2 =
-      report.quarantinedCount > 0
-        ? `${baseLine2} Also quarantined ${report.quarantinedCount} fake/unsellable phantom airdrop(s) (${formatCompactFiat(report.quarantinedPaperUsd, currency, report.fiatRates)} fake paper value excluded from your clean net worth).`
-        : baseLine2;
-
-    const line3 =
-      report.pnl &&
-      (report.pnl.totalRealizedPnlUsd !== 0 || report.pnl.totalUnrealizedPnlUsd !== 0)
+            }`;
+    const line3 = !report.pnl ? "CoinGecko trading history is unavailable." :
+      report.pnl.totalTokensTraded > 0
         ? `CoinGecko historical DEX PnL across ${report.pnl.totalTokensTraded.toLocaleString("en-US")} traded tokens: ${formatSignedCompactFiat(report.pnl.totalRealizedPnlUsd, currency, report.fiatRates)} realized.`
-        : "No realized DEX trading PnL recorded on CoinGecko for this wallet address yet.";
+        : "CoinGecko has no indexed swaps for this address.";
 
-    return [line1, line2, line3];
+    return [line1, baseLine2, line3];
   }, [report, currency]);
 
   const handleSelectAndScan = (nextAddr: string) => {
     setAddress(nextAddr);
-    onWalletAddressChange?.(nextAddr);
-    void scanWallet(nextAddr);
+    if (nextAddr.trim()) onWalletAddressChange?.(nextAddr);
+    if (!onWalletAddressChange || nextAddr === initialWalletAddress || !nextAddr.trim()) void scanWallet(nextAddr);
   };
 
   return (
@@ -187,11 +179,12 @@ export function WalletView({
         onUseConnectedWallet={() => connectedWallet && handleSelectAndScan(connectedWallet)}
       />
 
-      {report && (
-        <div className={loading ? "pointer-events-none space-y-3.5 opacity-55 transition-opacity duration-150" : "space-y-3.5"}>
+      {loading && <p role="status" className="text-sm text-slate-600">Checking balances and resale estimates…</p>}
+      {report && report.walletAddress === address.trim() && (
+        <div className="space-y-3.5">
           {report.degradedSources && report.degradedSources.length > 0 && (
             <div className="cg-tone-caution rounded-lg border px-4 py-2.5 text-xs">
-              <strong>Partial Data Fallback:</strong> {report.degradedSources.join(", ")} timed out — primary balance safety checks remain active.
+              <strong>Incomplete checks.</strong> {report.degradedSources.join(", ")} unavailable. Scan again to retry.
             </div>
           )}
 

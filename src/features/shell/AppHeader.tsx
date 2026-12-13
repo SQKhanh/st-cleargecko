@@ -35,11 +35,11 @@ export function AppHeader({
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 px-2.5 py-1.5 sm:gap-2.5 sm:px-6 sm:py-2 xl:flex-nowrap">
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-900 text-emerald-400">
+          <div className="flex h-8 w-8 shrink-0 items-center max-[360px]:hidden justify-center rounded-md bg-slate-900 text-emerald-400">
             <ShieldCheck className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden text-[13px] font-bold tracking-tight text-slate-900 min-[360px]:inline sm:text-base">
+            <span className="text-[11px] font-bold tracking-tight text-slate-900 min-[360px]:text-[13px] sm:text-base">
               ClearGecko
             </span>
             <span className="cg-tone-safe hidden rounded border px-1.5 py-0.5 text-[10px] font-semibold min-[1400px]:inline-block">

@@ -53,7 +53,7 @@ const UNKNOWN_MINT_SEC: OnchainMintSecurity = {
 export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMintSecurity> {
   if (!isValidSolanaAddress(mint)) return UNKNOWN_MINT_SEC;
 
-  const { data } = await cachedFetch<OnchainMintSecurity>(`rpc:mint:${mint}`, 60_000, async () => {
+  const { data, staleServed } = await cachedFetch<OnchainMintSecurity>(`rpc:mint:${mint}`, 60_000, async () => {
     const result = await rpcCall<{
       context?: { slot?: number };
       value?: {
@@ -141,6 +141,7 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
     };
   });
 
+  if (staleServed) throw new Error("Solana mint check expired.");
   return data;
 }
 

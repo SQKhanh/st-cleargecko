@@ -5,7 +5,7 @@ import { AlertTriangle, ChevronDown, ChevronUp, ShieldAlert } from "lucide-react
 import { ComparePanel } from "@/components/ComparePanel";
 import { HolderTrendCard } from "@/components/HolderTrendCard";
 import { PriceChart } from "@/components/PriceChart";
-import { TradeSimulator } from "@/components/TradeSimulator";
+import { MarketContext } from "./MarketContext";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { PillarsBreakdown } from "./PillarsBreakdown";
 import { SafeExecutionPanel } from "./SafeExecutionPanel";
@@ -73,8 +73,8 @@ export function ShieldView({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <strong>Partial Live Data Fallback:</strong> Could not reach{" "}
-            <span className="font-semibold">{report.degradedSources.join(", ")}</span> within timeout — available verified checks stay active.
+            <strong>Missing data from</strong>{" "}
+            <span className="font-semibold">{report.degradedSources.join(", ")}</span>. Some checks are incomplete.
           </div>
         </div>
       )}
@@ -104,7 +104,7 @@ export function ShieldView({
 
       {/* Above-the-Fold 2-Column Asymmetric Command Stage */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        <div className="cg-surface space-y-3.5 p-4 sm:p-5 lg:col-span-8">
+        <div className="cg-surface min-w-0 space-y-3 p-3 sm:p-5 lg:col-span-8">
           <VerdictHeroCard
             embedded
             report={report}
@@ -127,36 +127,20 @@ export function ShieldView({
           />
         </div>
 
-        <aside className="cg-surface space-y-3.5 p-4 sm:p-5 lg:col-span-4">
-          <ScoreTelemetryCard report={report} currency={currency} />
-          <SafeExecutionPanel
-            embedded
-            report={report}
-            currency={currency}
-            appOrigin={appOrigin}
-            unlockHighRiskSwap={unlockHighRiskSwap}
-            onUnlockHighRiskChange={setUnlockHighRiskSwap}
-            onOpenSwapModal={handleOpenSwapModal}
-            onUseForPay={onUseForPay}
-          />
-        </aside>
-      </div>
-
-      {/* Companion Analytics Row */}
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-7">
-          <TradeSimulator
-            mint={report.mint}
-            symbol={report.symbol}
-            decimals={report.decimals}
-            totalReserveUsd={report.totalReserveUsd}
-            initialRoundTrip250={report.roundTrip250}
-            slippageTiers={report.slippageTiers}
-            currency={currency}
-            fiatRates={report.fiatRates}
-          />
-        </div>
-        <div className="lg:col-span-5">
+        <aside className="min-w-0 space-y-3.5 lg:col-span-4">
+          <div className="cg-surface space-y-3 p-3 sm:p-5">
+            <ScoreTelemetryCard report={report} currency={currency} />
+            <SafeExecutionPanel
+              embedded
+              report={report}
+              currency={currency}
+              appOrigin={appOrigin}
+              unlockHighRiskSwap={unlockHighRiskSwap}
+              onUnlockHighRiskChange={setUnlockHighRiskSwap}
+              onOpenSwapModal={handleOpenSwapModal}
+              onUseForPay={onUseForPay}
+            />
+          </div>
           <HolderTrendCard
             symbol={report.symbol}
             currentCount={report.holders.count}
@@ -164,8 +148,10 @@ export function ShieldView({
             changePct30d={report.holders.holders30dChangePct}
             points={report.holders.holdersChart30d}
           />
-        </div>
+        </aside>
       </div>
+
+      <MarketContext report={report} currency={currency} />
 
       {/* Track-1 Accordion: 6-Pillar Audit, Extensions & Provenance */}
       <div className="cg-surface">

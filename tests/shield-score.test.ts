@@ -614,3 +614,80 @@ describe("multi-currency Solana Pay calculations", () => {
     expect(rent.totalRentUsd).toBeCloseTo(0.611784, 4);
   });
 });
+
+describe("fail-safe scoring on unverified or missing critical data", () => {
+  it("never rates a non-regulated token SAFE_TO_SWAP when Solana RPC is unavailable (rpcVerified: false)", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      rpcVerified: false,
+      cgMintAuthorityFlag: null,
+      cgFreezeAuthorityFlag: null,
+    });
+    expect(out.score).toBeLessThanOrEqual(64);
+    expect(out.verdict).not.toBe("SAFE_TO_SWAP");
+    expect(out.hardCaps.some((c) => c.code === "UNVERIFIED_ONCHAIN_RPC")).toBe(true);
+    expect(out.pillars[0].status).toBe("warn");
+    expect(out.pillars[0].plainSummary).not.toContain("permanently locked");
+    expect(out.pillars[0].metrics[0].value).toContain("Unverified");
+    expect(out.pillars[0].metrics[1].value).toContain("Unverified");
+  });
+
+  it("still caps <= 64 when rpcVerified is false even if CoinGecko reports no mint/freeze flags", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      rpcVerified: false,
+      cgMintAuthorityFlag: "no",
+      cgFreezeAuthorityFlag: "no",
+    });
+    expect(out.score).toBeLessThanOrEqual(64);
+    expect(out.verdict).toBe("PROCEED_WITH_CAUTION");
+    expect(out.hardCaps.some((c) => c.code === "UNVERIFIED_ONCHAIN_RPC")).toBe(true);
+    expect(out.pillars[0].plainSummary).toContain("Token-2022 extensions could not be verified");
+  });
+
+  it("hard-caps non-regulated token at HIGH_RUG_RISK (<= 44) when live spot price is missing (priceUsd <= 0)", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      priceUsd: 0,
+    });
+    expect(out.score).toBeLessThanOrEqual(44);
+    expect(out.verdict).toBe("HIGH_RUG_RISK");
+    expect(out.hardCaps.some((c) => c.code === "MISSING_PRICE_SOURCE")).toBe(true);
+  });
+
+  it("never rates SAFE_TO_SWAP when Jupiter round-trip exit check failed (roundTrip250: null) or slippageTiers empty", () => {
+    const outNullRt = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      roundTrip250: null,
+    });
+    expect(outNullRt.score).toBeLessThanOrEqual(64);
+    expect(outNullRt.verdict).toBe("PROCEED_WITH_CAUTION");
+    expect(outNullRt.hardCaps.some((c) => c.code === "UNVERIFIED_EXIT_ROUTE")).toBe(true);
+
+    const outEmptyTiers = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      slippageTiers: [],
+    });
+    expect(outEmptyTiers.score).toBeLessThanOrEqual(64);
+    expect(outEmptyTiers.verdict).not.toBe("SAFE_TO_SWAP");
+    expect(outEmptyTiers.hardCaps.some((c) => c.code === "UNVERIFIED_EXIT_ROUTE")).toBe(true);
+  });
+
+  it("does not substitute a $50 tier for a missing $250 quote", () => {
+    const out = computeShieldScore({ ...BASE_SAFE_INPUT, slippageTiers: BASE_SAFE_INPUT.slippageTiers.filter(t => t.usdAmount !== 250) });
+    expect(out.hardCaps.map(cap => cap.code)).toContain("UNVERIFIED_EXIT_ROUTE");
+  });
+
+  it("keeps regulated stablecoin (USDC) exempt from unverified RPC/exit caps", () => {
+    const out = computeShieldScore({
+      ...BASE_SAFE_INPUT,
+      mint: USDC_MINT,
+      symbol: "USDC",
+      priceUsd: 1,
+      rpcVerified: false,
+      roundTrip250: null,
+    });
+    expect(out.score).toBeGreaterThanOrEqual(75);
+    expect(out.verdict).toBe("SAFE_TO_SWAP");
+  });
+});

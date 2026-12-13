@@ -20,6 +20,7 @@ export interface WalletHoldingRisk {
   exitImpactPct: number | null;
   quoteFeedDeltaUsd: number;
   sellable: boolean;
+  quoteUnavailable?: boolean;
   priceChange24hPct: number | null;
   riskTag: "SAFE" | "CAUTION" | "UNVERIFIED";
   riskNote: string;
@@ -73,6 +74,7 @@ export interface WalletSafetyReport {
   inspectedPaperUsd: number;
   uninspectedTailUsd: number;
   realCashOutUsd: number;
+  missingQuoteCount?: number;
   liquidityHaircutUsd: number;
   liquidityHaircutPct: number;
   feedDeltaUsd: number;

@@ -1,7 +1,6 @@
 # ClearGecko Consumer UX Contract & Dual-Theme System (`04-UX-CONTRACT.md`)
 
-> **Document Status:** `ClearGecko v13.2 Flagship UX Contract (0 AI-Slop Tells: Pixel-Aligned Mobile Hero, Clean OHLCV Y-Axis, Centered Currency Selector, Above-the-Fold CoinGecko Attribution & 48/48 0px Parity)`  
-> **North Star:** *Wise radical transparency + Stripe fail-closed recovery + Apple calm whitespace — usable by beginners on Light Mode or Obsidian Dark Mode across `320×568` iPhone SE, `390×844` Mobile, `1024×768` Tablet (`xl:flex-nowrap`), and `1440×900` Desktop with zero Alert Fatigue, progressive technical disclosure (`1-click Accordion`), `<= 24` buttons on initial `Shield Check` (`4` clean Header tabs: `Shield Check / Market Radar / Pay With Token / My Wallet`), guaranteed `100%`-normalized allocation bars (`0px` green width when `safePct <= 0`), square `1:1` Solana Pay QR on `320px`, `8`-decimal micro-BTC precision + `JPY`/`SGD`, instant crisp `ThemeToggle` SVG SSR icons, and live `document.title` sync.*
+A first-time visitor should be able to find the token, amount, estimated resale value, difference, time and main risk on a phone in either theme.
 
 ---
 
@@ -11,9 +10,10 @@ ClearGecko organizes consumer workflows across **4 primary app modes** (`Shield 
 
 ### Strict `<= 3` Zone Ceiling (`<= 25` Buttons) on Initial `Shield Check`
 1. **Zone 1 (`VerdictHeroCard` + `ScoreTelemetryCard` + optional `ComparePanel`):**
-   - Hero Score ring, Traffic-Light pill, `LP Burn / Lock` / `Pausable` / `Scaled UI` alert badges when applicable, `3` natural-frequency bullets, `Listen (ELI5)` (with guaranteed `450ms`/empty-voice `[data-testid="speech-fallback-toast"]` fallback), `Compare vs...`, `Watch / Saved`, Live Spot, **`$250 Cash-Out` delta**, AND compact **`30D What-If` (`$100 -> $X`)** counterfactual pill (`0` extra cards).
-2. **Zone 2 (`PriceChart` + `TradeSimulator` | `SafeExecutionPanel` + `HolderTrendCard`):**
-   - Interactive `24H / 48H / 30D` chart, debounced keyboard/touch `$25..$5,000` Exit Simulator, real pre-sign `SwapPreviewModal` (`simulateTransaction` + **Human Intent Instruction Decoder** + **MEV Safe-Slippage Recommender**), collapsible Developer Blink Tools accordion (`1` single header toggle button), `Save Receipt PNG`, `30-Day Holder Momentum`.
+   - Place the round-trip check beside the rating, with up to two reasons. Show the selected amount, estimated resale, difference, check time and fee caveat. Distinguish unavailable checks from a missing buy or sell route. Compare two tokens at the same $250 size.
+   - Invalidate older requests at selection time, including slider input and returning to a preset. Never mix amounts or mints.
+2. **Zone 2 (Chart and supporting evidence)**
+   - Price and volume, CoinGecko market activity, holder history and swap preview support the decision. Keep detailed scoring limits expandable.
 3. **Zone 3 (`technical-details-toggle` Accordion -> `PillarsBreakdown`):**
    - Collapsible `Technical & Developer Details` drawer housing the 6-pillar breakdown grid (`25/25/15/10/15/10`), glossary tooltips, collapsible `Verify Live Sources` HTTP provenance drawer, and `/methodology?mint=...` back-linked audit link.
 4. **Dedicated Header Tab (`Market Radar` -> `DeepMarketExplorer`):**

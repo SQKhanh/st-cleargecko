@@ -41,8 +41,7 @@ export function ProvenanceDrawerPanel({
   return (
     <div className={wrapperCls}>
       <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-800">
-        <span>Live Data Provenance (HTTP &amp; Latency Proof)</span>
-        <span className="text-[10px] font-medium text-emerald-700">Zero Hidden Keys</span>
+        <span>Source records at report time</span>
       </div>
       {provenanceDetails && provenanceDetails.length > 0 ? (
         <div className="divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
@@ -54,12 +53,11 @@ export function ProvenanceDrawerPanel({
                 <span className="text-slate-700">{item.label}</span>
                 <span className="cg-code ml-2 text-[10px] text-slate-400">{item.endpoint}</span>
               </div>
-              <div className="flex items-center gap-2 tabular-nums">
-                <span className="cg-tone-safe cg-code rounded border px-1.5 py-0.5 text-[10px] font-bold">
-                  {item.httpStatus} OK
-                </span>
-                <span className="cg-code text-[10px] text-slate-500">
-                  {item.latencyMs}ms · {item.cacheHit ? `Cached ${item.ageSeconds}s` : "Live"}
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                <span className="cg-code text-xs text-slate-600">
+                  {item.stale && <strong className="cg-ink-warn">Expired record · </strong>}
+                  {item.httpStatus !== null && `HTTP ${item.httpStatus} · `}
+                  {item.latencyMs === null ? "No timing recorded" : `${item.latencyMs} ms · ${item.ageSeconds}s old`}
                 </span>
                 {item.verifyUrl && (
                   <a
@@ -78,7 +76,7 @@ export function ProvenanceDrawerPanel({
       ) : (
         <ul className="cg-code space-y-1 text-[11px] text-slate-600">
           {provenanceFallback.map((src) => (
-            <li key={src}>✓ {src}</li>
+            <li key={src}>{src}</li>
           ))}
         </ul>
       )}

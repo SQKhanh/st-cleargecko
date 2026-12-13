@@ -28,8 +28,8 @@ export async function generateMetadata({
     const exitNote =
       report.roundTrip250?.sellBackUsd !== null &&
       report.roundTrip250?.sellBackUsd !== undefined
-        ? `$250 Cash-Out: $${report.roundTrip250.sellBackUsd.toFixed(2)}`
-        : "No Exit Route";
+        ? `$250 estimated resale: $${report.roundTrip250.sellBackUsd.toFixed(2)}`
+        : !report.roundTrip250 ? "Resale unverified" : report.roundTrip250.buyTokensUi == null ? "No buy route" : "No sell route";
     const title = `${report.symbol}: ${report.score}/100 (${report.verdictLabel}) · ClearGecko`;
     const description = `${exitNote} · ${report.plainEnglishBullets[0] || "Powered by CoinGecko Analyst API"}`;
     return {

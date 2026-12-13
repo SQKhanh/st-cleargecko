@@ -27,9 +27,9 @@ export async function GET(req: Request) {
         { status: 400, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
-    if (!Number.isFinite(usdAmount) || usdAmount <= 0 || usdAmount > 50_000) {
+    if (!Number.isFinite(usdAmount) || usdAmount < 10 || usdAmount > 25_000) {
       return NextResponse.json(
-        { error: "Simulation USD amount must be between 1 and 50,000." },
+        { error: "Simulation USD amount must be between 10 and 25,000." },
         { status: 400, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }

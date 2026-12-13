@@ -125,11 +125,21 @@ export function isVerifiedProtocolMintSafe(
 export function resolveAuthorityDisplay(params: {
   mintAuthorityPresent: boolean;
   freezeAuthorityPresent: boolean;
+  mintUnverified?: boolean;
+  freezeUnverified?: boolean;
   isPaused?: boolean;
   regulatedAsset: RegulatedAssetMetadata | null;
   verifiedProtocolPool?: boolean;
 }): AuthorityDisplayLabels {
-  const { mintAuthorityPresent, freezeAuthorityPresent, isPaused, regulatedAsset, verifiedProtocolPool } = params;
+  const {
+    mintAuthorityPresent,
+    freezeAuthorityPresent,
+    mintUnverified = false,
+    freezeUnverified = false,
+    isPaused,
+    regulatedAsset,
+    verifiedProtocolPool,
+  } = params;
   if (regulatedAsset?.displayMode === "protocol_pool" || (!regulatedAsset && verifiedProtocolPool)) {
     const freezeOrPaused = freezeAuthorityPresent || Boolean(isPaused);
     return {
@@ -163,11 +173,11 @@ export function resolveAuthorityDisplay(params: {
   }
   const freezeOrPaused = freezeAuthorityPresent || Boolean(isPaused);
   return {
-    mintLabel: mintAuthorityPresent ? "Yes (Active)" : "No (Revoked)",
-    freezeLabel: freezeOrPaused ? "Yes (Active)" : "No (Revoked)",
-    mintHighlight: mintAuthorityPresent ? "fail" : "pass",
-    freezeHighlight: freezeOrPaused ? "fail" : "pass",
-    mintShort: mintAuthorityPresent ? "ACTIVE" : "Revoked",
-    freezeShort: freezeAuthorityPresent ? "ACTIVE" : "Revoked",
+    mintLabel: mintAuthorityPresent ? "Yes (Active)" : mintUnverified ? "Unverified (RPC down)" : "No (Revoked)",
+    freezeLabel: freezeOrPaused ? "Yes (Active)" : freezeUnverified ? "Unverified (RPC down)" : "No (Revoked)",
+    mintHighlight: mintAuthorityPresent ? "fail" : mintUnverified ? "warn" : "pass",
+    freezeHighlight: freezeOrPaused ? "fail" : freezeUnverified ? "warn" : "pass",
+    mintShort: mintAuthorityPresent ? "ACTIVE" : mintUnverified ? "Unverified" : "Revoked",
+    freezeShort: freezeAuthorityPresent ? "ACTIVE" : freezeUnverified ? "Unverified" : "Revoked",
   };
 }

@@ -2,7 +2,7 @@ export type FiatCurrency = "usd" | "vnd" | "eur" | "gbp" | "cad" | "aud" | "php"
 
 export type RiskVerdict = "SAFE_TO_SWAP" | "PROCEED_WITH_CAUTION" | "HIGH_RUG_RISK";
 
-export type WalletVerdict = RiskVerdict | "EMPTY_WALLET";
+export type WalletVerdict = RiskVerdict | "EMPTY_WALLET" | "UNVALUED";
 
 export type PillarStatus = "pass" | "warn" | "fail";
 
@@ -101,10 +101,11 @@ export interface ProvenanceItem {
   provider: "CoinGecko" | "Solana RPC" | "Jupiter";
   label: string;
   endpoint: string;
-  httpStatus: number;
-  latencyMs: number;
+  httpStatus: number | null;
+  latencyMs: number | null;
+  stale?: boolean;
   cacheHit: boolean;
-  ageSeconds: number;
+  ageSeconds: number | null;
   verifyUrl?: string;
 }
 

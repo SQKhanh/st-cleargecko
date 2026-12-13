@@ -7,7 +7,7 @@ import type { PresetItem } from "@/features/shell/TokenSearchBar";
 import { safeFetchJson } from "@/shared/fetch-json";
 
 export const FALLBACK_PRESETS: PresetItem[] = [
-  { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
+  { id: "bonk", label: "BONK", tag: "Meme", mint: BONK_MINT },
   { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
   { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
   { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },

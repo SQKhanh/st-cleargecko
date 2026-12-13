@@ -109,7 +109,7 @@ export function SwapPreviewModal({
               · {displayedOutput.score}/100
             </span>
             <h3 id="swap-modal-title" className="mt-2 text-lg font-bold text-slate-900">
-              Swap Safely into {displayedOutput.symbol}
+              Preview swap into {displayedOutput.symbol}
             </h3>
             <p className="text-xs text-slate-500">
               Read-only execution receipt ({zeroFeeLabel} ClearGecko fee) before signing.

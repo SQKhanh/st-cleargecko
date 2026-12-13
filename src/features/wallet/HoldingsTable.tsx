@@ -107,7 +107,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
                         h.riskTag === "SAFE" ? "cg-tone-safe" : h.riskTag === "CAUTION" ? "cg-tone-caution" : "cg-tone-risk"
                       }`}
                     >
-                      {h.riskTag}
+                      {h.riskTag === "SAFE" ? "Lower risk" : h.riskTag}
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-slate-500">{formatHoldingRiskNote(h, currency, report.fiatRates)}</p>
@@ -127,7 +127,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
                             : "text-emerald-700"
                       }`}
                     >
-                      {!h.sellable ? `Illiquid (${formatFiatValue(0, currency, report.fiatRates)} exit)` : `Cash-out: ${formatFiatValue(h.cashOutUsd, currency, report.fiatRates)}`}
+                      {!h.sellable && !h.cashOutUsd ? "No estimated return" : `Est. resale: ${formatFiatValue(h.cashOutUsd, currency, report.fiatRates)}`}
                     </div>
                   )}
                   <div className="text-xs text-slate-500">

@@ -57,7 +57,7 @@ export function SpeechBriefButton({
       typeof window.SpeechSynthesisUtterance === "undefined"
     ) {
       setSpeaking(false);
-      setFallbackNote("Voice audio playback is unavailable on this browser — read the 3 plain-English summary points at left.");
+      setFallbackNote("Voice audio playback is unavailable on this browser — read the summary on this page.");
       return;
     }
     const synth = window.speechSynthesis;

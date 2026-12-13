@@ -68,10 +68,8 @@ export async function buildTokenShieldReport(
   const pickedPool = pickPreferredPoolForToken(pools, mint);
   const primaryPoolAddress = pickedPool.pool?.address || overview?.topPoolAddress || "";
   const tokenSide = pickedPool.isQuoteToken ? "quote" : "base";
-  const slippageTiers = mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
-
-  const skipRoundTripOnJupOutage =
-    Boolean(options?.jupiterTimeoutMs) && degradedSources.includes("Jupiter Swap Quotes");
+  const skipRoundTripOnJupOutage = degradedSources.includes("Jupiter Swap Quotes");
+  const slippageTiers = skipRoundTripOnJupOutage ? [] : mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
   const roundTripPromise = skipRoundTripOnJupOutage
     ? Promise.reject(new Error("Jupiter quote timed out during slippage ladder"))
@@ -114,7 +112,7 @@ export async function buildTokenShieldReport(
   ]);
 
   if (ohlcvSettled.status === "rejected") degradedSources.push("CoinGecko 48H OHLCV");
-  if (roundTripSettled.status === "rejected") degradedSources.push("Jupiter Round-Trip Check");
+  if (!skipRoundTripOnJupOutage && roundTripSettled.status === "rejected") degradedSources.push("Jupiter Round-Trip Check");
 
   const ohlcv48h = ohlcvSettled.status === "fulfilled" ? ohlcvSettled.value : [];
   const coinProfile = profileSettled.status === "fulfilled" ? profileSettled.value : null;

@@ -29,7 +29,7 @@ export function SwapQuoteSummaryBox({
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-4 text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Fetching live Jupiter execution quote...
+          Checking the Jupiter estimate…
         </div>
       ) : sim ? (
         <div className="space-y-2.5 tabular-nums">
@@ -47,7 +47,7 @@ export function SwapQuoteSummaryBox({
             </span>
           </div>
           <div className="flex justify-between gap-2">
-            <span className="text-slate-500">Instant Cash-Out Back</span>
+            <span className="text-slate-500">Estimated resale value</span>
             <span
               className={`font-bold ${
                 sim.status === "healthy"
@@ -68,7 +68,7 @@ export function SwapQuoteSummaryBox({
           </div>
           {report.mevSlippageGuide && (
             <div className="flex items-start justify-between gap-2 pt-0.5 text-[11px]">
-              <span className="text-slate-500">MEV Safe Slippage</span>
+              <span className="text-slate-500">Suggested tolerance</span>
               <span className={`text-right font-semibold ${report.mevSlippageGuide.sandwichWarning ? "cg-ink-warn" : "text-emerald-700"}`}>
                 {(report.mevSlippageGuide.recommendedBps / 100).toFixed(1)}% max (
                 {report.mevSlippageGuide.recommendedBps} bps)

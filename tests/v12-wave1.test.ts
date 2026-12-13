@@ -65,6 +65,10 @@ describe("ClearGecko v12.0 Wave 1 Domain & Ergonomics (INV-29..INV-31)", () => {
     expect(escapeCsvCell("-3520000.00")).toBe('"-3520000.00"');
     expect(escapeCsvCell(-42.5)).toBe('"-42.5"');
 
+    const unavailable = buildWalletTaxCsv(makeWalletReport({ pnl: null, missingQuoteCount: 1 }), "usd");
+    expect(unavailable).toContain("Unavailable");
+    expect(unavailable).toContain("Incomplete");
+    expect(unavailable).not.toMatch(/No Realized Trading History|0 trades|"Realized PnL \(USD\)/);
     const emptyHist = buildWeeklyWalletInsights(makeWalletReport());
     expect(emptyHist.hasRealizedHistory).toBe(false);
     expect(emptyHist.topGainer).toBeNull();

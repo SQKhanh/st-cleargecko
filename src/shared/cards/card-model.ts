@@ -54,7 +54,8 @@ export function formatCashOutStat(
         : formatFiatValue(report.roundTrip250.sellBackUsd, currency, report.fiatRates);
     return `${val} (-${(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)`;
   }
-  return "No Exit Route";
+  if (!report?.roundTrip250) return "Unverified";
+  return report.roundTrip250.buyTokensUi == null ? "No buy route" : "No sell route";
 }
 
 export function buildCardStatBoxes(
@@ -68,8 +69,8 @@ export function buildCardStatBoxes(
     : "Live";
   const cashLabel =
     report && currency !== "usd"
-      ? `${formatFiatValue(250, currency, report.fiatRates)} Cash-Out`
-      : "$250 Instant Cash-Out";
+      ? `${formatFiatValue(250, currency, report.fiatRates)} est. resale`
+      : "$250 est. resale";
 
   return [
     { label: cashLabel, value: formatCashOutStat(report, currency) },
@@ -79,7 +80,7 @@ export function buildCardStatBoxes(
       value:
         report?.holders.top10Pct !== null && report?.holders.top10Pct !== undefined
           ? `${report.holders.top10Pct.toFixed(1)}%`
-          : "Verified",
+          : "Unverified",
     },
   ];
 }

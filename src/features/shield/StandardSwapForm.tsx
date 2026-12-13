@@ -62,6 +62,7 @@ export function StandardSwapForm({
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
+    setSim(null);
     setLoading(true);
     setSimErr(null);
     safeFetchJson<RoundTripSimulation>(
@@ -69,6 +70,7 @@ export function StandardSwapForm({
       { signal: controller.signal }
     )
       .then((j) => {
+        if (j.mint !== report.mint || j.usdAmount !== usdAmount) throw new Error("Mismatched quote. Retry this amount.");
         if (!controller.signal.aborted) setSim(j);
       })
       .catch((e) => {
@@ -166,6 +168,7 @@ export function StandardSwapForm({
             <button
               key={amt}
               type="button"
+              disabled={signing || sendingWalletTx}
               onClick={() => setUsdAmount(amt)}
               className={`rounded-md py-2 text-xs font-bold tabular-nums transition-colors ${
                 usdAmount === amt
@@ -181,7 +184,7 @@ export function StandardSwapForm({
 
       <SwapQuoteSummaryBox
         loading={loading}
-        sim={sim}
+        sim={sim?.usdAmount === usdAmount && sim.mint === report.mint ? sim : null}
         simErr={simErr}
         usdAmount={usdAmount}
         currency={currency}
@@ -213,7 +216,7 @@ export function StandardSwapForm({
         <button
           type="button"
           onClick={() => void handleBuildSwapTx()}
-          disabled={signing}
+          disabled={signing || loading || !sim?.sellable || sim.usdAmount !== usdAmount || sim.mint !== report.mint}
           className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60"
         >
           <Wallet className="h-4 w-4 text-emerald-600" />

@@ -15,12 +15,13 @@ export function buildProvenanceEntry(
     label,
     endpoint,
     httpStatus: snap.httpStatus,
-    latencyMs: snap.latencyMs || 18,
+    latencyMs: snap.exists ? snap.latencyMs : null,
+    stale: snap.stale,
     cacheHit:
       typeof cacheHitOverride === "boolean"
         ? cacheHitOverride
         : snap.exists && snap.ageSeconds > 1,
-    ageSeconds: snap.ageSeconds,
+    ageSeconds: snap.exists ? snap.ageSeconds : null,
     verifyUrl,
   };
 }
@@ -74,7 +75,7 @@ export function buildShieldProvenance(mint: string, overviewCacheHit: boolean): 
     buildProvenanceEntry(
       `jup:q:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v:${mint}:250000000:100`,
       "Jupiter",
-      "Quote & Exit Route",
+      "Buy quote",
       "/swap/v1/quote ($250)",
       undefined,
       `https://jup.ag/swap/USDC-${mint}`

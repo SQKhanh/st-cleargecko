@@ -107,8 +107,10 @@ export function buildWalletTaxCsv(
 
   lines.push(row(["ClearGecko Tax & Weekly Wallet Report", "Version", APP_VERSION, "Generated", report.fetchedAt]));
   lines.push(row(["Wallet Address", report.walletAddress, "Display Currency", cfg.code, "FX Rate vs USD", rate]));
-  lines.push(row(["Clean Cash-Out (USD)", report.realCashOutUsd.toFixed(2), `Clean Cash-Out (${cfg.code})`, (report.realCashOutUsd * rate).toFixed(cfg.decimals)]));
-  lines.push(row(["Realized PnL (USD)", insights.realizedPnlUsd.toFixed(2), "Unrealized PnL (USD)", insights.unrealizedPnlUsd.toFixed(2), "Historical Tokens Traded", insights.tokensTraded]));
+  if (report.hygieneVerdict === "UNVALUED" || report.missingQuoteCount) lines.push(row(["Estimated resale", "Incomplete"]));
+  else lines.push(row(["Estimated resale (USD)", report.realCashOutUsd.toFixed(2), `Estimated resale (${cfg.code})`, (report.realCashOutUsd * rate).toFixed(cfg.decimals)]));
+  if (!report.pnl) lines.push(row(["Trading history", "Unavailable"]));
+  else lines.push(row(["Realized PnL (USD)", insights.realizedPnlUsd.toFixed(2), "Unrealized PnL (USD)", insights.unrealizedPnlUsd.toFixed(2), "Historical Tokens Traded", insights.tokensTraded]));
   lines.push("");
 
   lines.push(row(["Section", "Symbol", "Mint / Address", "Category / Risk", "Balance / Trades", "Value or Realized PnL (USD)", `Value or PnL (${cfg.code})`, "Safety Note"]));
@@ -128,7 +130,7 @@ export function buildWalletTaxCsv(
         ])
       );
     }
-  } else {
+  } else if (report.pnl) {
     lines.push(row(["Realized PnL", "N/A", report.walletAddress, "No Realized Trading History", "0 trades", "0.00", "0.00", "CoinGecko reports 0 historical swaps"]));
   }
 

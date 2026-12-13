@@ -93,11 +93,11 @@ export default async function MethodologyPage({
           <div className="mt-5 flex flex-wrap divide-y divide-slate-100 rounded-md border border-slate-200 md:flex-nowrap md:divide-x md:divide-y-0">
             <div className="flex-1 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="cg-tone-safe rounded border px-2 py-0.5 text-xs font-bold">SAFE TO SWAP</span>
+                <span className="cg-tone-safe rounded border px-2 py-0.5 text-xs font-bold">LOWER RISK</span>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">75 – 100</span>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                Controls locked (or verified issuer), healthy pool liquidity, and low swap impact.
+                Fewer warning signs in this snapshot. The score cannot guarantee a sale or protect against losses.
               </p>
             </div>
             <div className="flex-1 p-3.5">
@@ -160,7 +160,8 @@ export default async function MethodologyPage({
             <li>• Extreme non-regulated insider concentration (Top 10 &gt; 90% or Top 1 &gt; 60%) or Active Freeze Authority → capped at ≤ 30/100 (HIGH RUG RISK).</li>
             <li>• Unregulated Permanent Delegate, Mutable Transfer Hook, or Effective Liquidity &lt; $5,000 → capped at ≤ 35/100 (HIGH RUG RISK).</li>
             <li>• Token-2022 Transfer Fee ≥ 5% → capped at ≤ 45/100; Unregulated Pause Authority → ≤ 50/100; Active Unregulated Mint Authority → ≤ 55/100.</li>
-            <li>• Newly launched DEX pool (&lt; 24 hours old) → capped at ≤ 64/100 (PROCEED WITH CAUTION, never SAFE TO SWAP); pool &lt; 72 hours old → ≤ 72/100.</li>
+            <li>• For non-regulated tokens, missing spot price limits the score to 44. Unverified mint controls or a missing $250 exit check limit it to 64.</li>
+            <li>• Newly launched DEX pool (&lt; 24 hours old) → capped at ≤ 64/100 (PROCEED WITH CAUTION, never LOWER RISK); pool &lt; 72 hours old → ≤ 72/100.</li>
             <li>• Solana Pay Guardrails → Uses live Shield assessment to hard-block QR creation for HIGH RUG RISK, &lt;$5K liquidity, frozen, spoofed, or extreme-concentration tokens, and refuses silent fallback on invalid recipients or amounts.</li>
             <li>• Zero-Fee Read-Only Guarantee → ClearGecko charges 0% swap/pay fees and never requests blind off-chain signatures.</li>
           </ul>

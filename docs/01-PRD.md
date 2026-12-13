@@ -12,9 +12,9 @@ Everyday Solana consumers rarely lose money because raw chain data is unavailabl
 **ClearGecko `v8.0`** sharpens **3 concrete human-stakes consumer jobs** without violating the `<= 4` calm primary-zone ceiling:
 
 1. **Pre-Swap Financial Reality, MEV Guard & Token-2022 Parity ("Can I safely buy and cash out without getting sandwiched or trapped?"):**  
-   *"Before swapping any Solana memecoin, DeFi token, or tokenized stock (`NVDAx`), give me a 2-second plain-English verdict in my native currency, tell me how much actual cash comes back on a `$250` round-trip exit (`$250 -> $249.53`), warn me if LP isn't burned/locked or Token-2022 adds `Pausable`/`ScaledUiAmount`/`TransferHook`, recommend a Safe Max Slippage against sandwich bots, and translate the exact swap instructions + RPC simulation deltas before I sign."*
+   *"Before swapping any Solana memecoin, DeFi token, or tokenized stock (`NVDAx`), show me the estimated resale value and difference at my chosen size, explain the main risk and let me check the route before I sign."*
 2. **Wallet Hygiene, Poisoning Defense & Rent Recovery ("What is my wallet truly worth cleanly?"):**  
-   *"Inspect any wallet address in read-only mode, strip out fake `$171M` wash-LP phantom airdrops and flag vanity address-poisoning dust, show true Jupiter exit cash-out vs historical PnL in my currency, and let me reclaim locked SOL rent from strictly zero-balance ATAs (`CloseAccount` only, `0%` fee)."*
+   *"Inspect any wallet address in read-only mode, separate suspicious balances, show estimated resale next to listed value and let me reclaim locked SOL rent from strictly zero-balance ATAs (`CloseAccount` only, `0%` fee)."*
 3. **Fail-Closed Cross-Border Solana Pay & Daylight/Night Comfort ("Can I get paid safely day or night?"):**  
    *"Let merchants price invoices in 9 fiat currencies (`USD`, `VND`, `EUR`, `GBP`, `CAD`, `AUD`, `PHP`, `JPY`, `SGD`), block rogue/frozen/hooked tokens before a QR ever renders, catch vanity-poisoned recipient typos immediately, and operate comfortably in Light Mode (daytime retail POS) or Obsidian Dark Mode (night ergonomics) with 100% camera-scannable white QR quiet zones."*
 
@@ -24,9 +24,9 @@ Everyday Solana consumers rarely lose money because raw chain data is unavailabl
 
 | Persona | Profile | `v7.0` Need Satisfied | `v8.0` High-Leverage Addition |
 |---|---|---|---|
-| **"Minh / Alex"** *(Everyday Consumer Swapper)* | Buys `$50–$1,000` tokens in local fiat (`USD`, `VND`, `EUR`); confused by abstract `%` odds and raw slippage sliders. | Traffic-Light verdict + `$250 Cash-Out` + Pre-Sign RPC `simulateTransaction`. | **MEV Safe-Slippage Recommender**, **LP Burn/Lock visibility**, **Token-2022 `Pausable`/`ScaledUiAmount` catch**, **Human Tx Intent summary**, **30D `$100` Counterfactual**, & **Dark Mode**. |
+| **"Minh / Alex"** *(Everyday Consumer Swapper)* | Buys `$50–$1,000` tokens in local fiat (`USD`, `VND`, `EUR`); confused by abstract `%` odds and raw slippage sliders. | Traffic-Light verdict + `$250 resale estimate` + Pre-Sign RPC `simulateTransaction`. | **MEV Safe-Slippage Recommender**, **LP Burn/Lock visibility**, **Token-2022 `Pausable`/`ScaledUiAmount` catch**, **Human Tx Intent summary**, **30D `$100` Counterfactual**, & **Dark Mode**. |
 | **"Lan"** *(Cross-Border Merchant / Freelancer)* | Prices invoices (`500,000 VND`) on mobile/desktop; fears frozen settlement tokens or copy-paste recipient mistakes. | 7-fiat Solana Pay QR + Hard Pay Block (`INV-07`) + strict Base58 check (`INV-06`). | **Address Poisoning Lookalike Warning** + **Guaranteed White QR Quiet Zone** when merchant/customer toggles Dark Mode. |
-| **"Ken"** *(Active Solana Wallet Citizen)* | Holds 30–250 SPL/Token-2022 ATAs; exposed to spam drops & leftover rent. | Anti-Spoof `$171M` Quarantine + `CloseAccount` rent reclaim (`+SOL`). | **Dust/Poisoning heuristic notice**, singular/plural rent grammar polish (`1 empty account`), & **Day/Night Receipt PNG option**. |
+| **"Ken"** *(Active Solana Wallet Citizen)* | Holds 30–250 SPL/Token-2022 ATAs; exposed to spam drops & leftover rent. | Lookalike quarantine + `CloseAccount` rent reclaim (`+SOL`). | **Dust/Poisoning heuristic notice**, singular/plural rent grammar polish (`1 empty account`), & **Day/Night Receipt PNG option**. |
 
 ---
 

@@ -194,6 +194,33 @@ html.dark .hover\:text-slate-700:hover {
   color: var(--cg-text-primary);
 }
 
+/* Keep annotations readable over both the page and inset surfaces. */
+html:not(.dark) .text-slate-400,
+html:not(.dark) .text-slate-500,
+html:not(.dark) input::placeholder {
+  color: #526379;
+}
+html.dark .text-rose-600,
+html.dark .text-rose-700 {
+  color: #fb8199;
+}
+html.dark .text-emerald-700 {
+  color: #34d399;
+}
+html.dark button.bg-slate-900 .text-emerald-700 {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid #078264;
+  outline-offset: 2px;
+}
+html.dark :focus-visible {
+  outline-color: #5eead4;
+}
+#excluded-assets {
+  scroll-margin-top: 8rem;
+}
+
 /* Primary Buttons & Active Tabs */
 html.dark button.bg-slate-900,
 html.dark a.bg-slate-900 {

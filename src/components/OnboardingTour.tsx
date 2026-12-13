@@ -102,7 +102,7 @@ export function OnboardingTour({
           popover: {
             title: "2. Read the 2-second Traffic Light",
             description:
-              "Green (75–100) = Safe, Yellow (45–74) = Careful, Red (0–44) = High Rug Risk. Hover or tap any '?' icon for plain-English help without leaving the page.",
+              "Green (75–100) = Lower risk, Yellow (45–74) = Careful, Red (0–44) = High Rug Risk. Hover or tap any '?' icon for plain-English help without leaving the page.",
             side: "bottom",
             align: "center",
             onPrevClick: () => {
@@ -122,7 +122,7 @@ export function OnboardingTour({
           popover: {
             title: "3. Test if you can actually sell",
             description:
-              "Slide $25 to $5,000 to run a live Jupiter Buy → Immediate Exit check back to USDC. Exposes hidden transfer taxes and thin-pool exit traps before you risk money.",
+              "Compare BONK and LIBRA with the same amount. Open Adjust amount to test other sizes. The estimate uses two Jupiter quotes and excludes network fees.",
             side: "top",
             align: "center",
             onPrevClick: () => {

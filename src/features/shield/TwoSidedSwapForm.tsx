@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { AlertCircle, ArrowLeftRight, Loader2, RefreshCw } from "lucide-react";
 import { FIAT_CONFIG, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import {
@@ -67,7 +67,11 @@ export function TwoSidedSwapForm({
     setFiatAmountText(DEFAULT_PAY_AMOUNT_BY_CURRENCY[currency] || "25");
   }, [currency]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setData(null);
+    setLoading(false);
+    setErrMsg(null);
+    setTxSig(null);
     const amt = Number(fiatAmountText);
     if (!Number.isFinite(amt) || amt < 0.1) {
       setErrMsg("Enter an amount of at least 0.10 to quote.");
@@ -80,10 +84,8 @@ export function TwoSidedSwapForm({
       return;
     }
     const controller = new AbortController();
+    setLoading(true);
     const timer = setTimeout(() => {
-      setLoading(true);
-      setErrMsg(null);
-      setTxSig(null);
       safeFetchJson<TwoSidedSwapResponseData>("/api/swap/two-sided", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

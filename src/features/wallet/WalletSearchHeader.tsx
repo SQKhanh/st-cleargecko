@@ -21,10 +21,10 @@ interface WalletSearchHeaderProps {
 }
 
 const SAMPLE_WALLETS = [
-  { label: "Clean Retail Wallet", address: DEFAULT_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
-  { label: "Rug Haircut Test", address: RUG_TRAP_WALLET, activeCls: "cg-tone-risk" },
-  { label: "Trader Wallet ($5.0M PnL)", address: TRADER_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
-  { label: "Spoof $171M ETH", address: SPOOF_ETH_DEMO_WALLET, activeCls: "cg-tone-caution" },
+  { label: "Retail wallet", address: DEFAULT_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
+  { label: "Thin liquidity", address: RUG_TRAP_WALLET, activeCls: "cg-tone-risk" },
+  { label: "Trader wallet", address: TRADER_SAMPLE_WALLET, activeCls: "cg-tone-safe" },
+  { label: "Lookalike ETH", address: SPOOF_ETH_DEMO_WALLET, activeCls: "cg-tone-caution" },
 ] as const;
 
 export function WalletSearchHeader({
@@ -41,13 +41,13 @@ export function WalletSearchHeader({
     <div className="cg-surface p-4 sm:p-5">
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div>
-          <h1 className="text-xl font-bold tracking-[-0.02em] text-slate-900">Plain-English Wallet Check</h1>
+          <h1 className="text-xl font-bold tracking-[-0.02em] text-slate-900">What could I sell?</h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Verify real Jupiter cash-out NAV, quarantined spoof airdrops, and reclaimable SOL account rent.
+            Try a public wallet or paste an address. No connection needed.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
           {connectedWallet && (
             <button
               type="button"
@@ -62,6 +62,7 @@ export function WalletSearchHeader({
             <button
               key={preset.label}
               type="button"
+              aria-pressed={address === preset.address}
               onClick={() => onSelectAndScan(preset.address)}
               className={`min-h-[38px] rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-0 ${
                 address === preset.address ? preset.activeCls : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -81,11 +82,12 @@ export function WalletSearchHeader({
         className="mt-3.5 flex flex-col gap-2 sm:flex-row"
       >
         <input
+          aria-label="Public Solana wallet address"
           type="text"
           value={address}
           onChange={(e) => onAddressChange(e.target.value)}
           placeholder="Paste any Solana wallet address..."
-          className="cg-code flex-1 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
+          className="cg-code min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-slate-900 focus:bg-white"
         />
         <button
           type="submit"

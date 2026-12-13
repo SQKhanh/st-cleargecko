@@ -36,7 +36,7 @@ export function CoinGeckoAttribution({ compact = false }: CoinGeckoAttributionPr
         href={COINGECKO_ATTRIBUTION.geckoterminalUrl}
         target="_blank"
         rel="noreferrer"
-        aria-label="On-chain DEX data by GeckoTerminal"
+        aria-label="On-chain data by GeckoTerminal"
         className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:min-h-0"
       >
         <span>On-chain data by</span>

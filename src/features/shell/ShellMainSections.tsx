@@ -71,8 +71,8 @@ export function ShellShieldSection(props: ShellShieldSectionProps) {
         onRetry={onRetry}
         onRemoveWatchlistMint={onRemoveWatchlistMint}
       />
-      {loadingMint && !report ? (
-        <div className="cg-surface flex h-64 items-center justify-center">
+      {loadingMint ? (
+        <div role="status" className="cg-surface flex h-64 items-center justify-center">
           <div className="flex items-center gap-2.5 text-sm font-medium text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
             Loading live CoinGecko, Solana RPC &amp; Jupiter data...
@@ -81,7 +81,7 @@ export function ShellShieldSection(props: ShellShieldSectionProps) {
       ) : !report && errorMsg ? (
         <ShieldErrorCard message={errorMsg} onRetry={onRetry} />
       ) : report ? (
-        <div className={loadingMint ? "opacity-60 transition-opacity" : ""}>
+        <div>
           <ShieldView
             report={report}
             currency={currency}

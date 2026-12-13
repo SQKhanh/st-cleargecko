@@ -140,6 +140,7 @@ export async function evaluateSingleWalletHolding(params: {
   batchVol: number | null;
 }): Promise<WalletHoldingRisk> {
   const c = params.candidate;
+  let quoteUnavailable = false;
   const [sec, info, sellQuote, ovRes] = await Promise.all([
     params.checkRpc ? fetchSolanaMintSecurity(c.mint).catch(() => null) : Promise.resolve(null),
     c.mint !== SOL_MINT ? fetchCgTokenInfo(c.mint).catch(() => null) : Promise.resolve(null),
@@ -149,7 +150,7 @@ export async function evaluateSingleWalletHolding(params: {
           USDC_MINT,
           uiAmountToAtomicString(c.balanceUi, c.decimals),
           150
-        ).catch(() => null)
+        ).catch(() => { quoteUnavailable = true; return null; })
       : Promise.resolve(null),
     params.checkOverviewFallback
       ? fetchCgTokenOverview(c.mint).catch(() => ({ overview: null, cacheHit: false }))
@@ -177,6 +178,8 @@ export async function evaluateSingleWalletHolding(params: {
   if (c.mint === USDC_MINT) {
     cashOutUsd = c.valueUsd;
     exitImpactPct = 0;
+  } else if (quoteUnavailable) {
+    sellable = false;
   } else if (params.checkJup) {
     if (sellQuote && Number(sellQuote.outAmount) > 0) {
       cashOutUsd = Number(sellQuote.outAmount) / 1_000_000;
@@ -212,7 +215,7 @@ export async function evaluateSingleWalletHolding(params: {
         volume24hUsd,
       });
 
-  const quarantine = isExempt
+  const quarantine = isExempt || quoteUnavailable
     ? { quarantined: false, reason: null }
     : classifyPhantomSpoofAirdrop({
         symbol: c.symbol,
@@ -231,7 +234,10 @@ export async function evaluateSingleWalletHolding(params: {
       ? `Regulated asset (${regAsset.issuer}) with verified CoinGecko market.`
       : "Mint & freeze locked with verified CoinGecko market.";
 
-  if (quarantine.quarantined && quarantine.reason) {
+  if (quoteUnavailable) {
+    riskTag = "UNVERIFIED";
+    riskNote = "Jupiter check unavailable. Resale value is unknown.";
+  } else if (quarantine.quarantined && quarantine.reason) {
     riskTag = "UNVERIFIED";
     riskNote = quarantine.reason;
   } else if (spoofWarning) {
@@ -244,13 +250,16 @@ export async function evaluateSingleWalletHolding(params: {
   ) {
     riskTag = "UNVERIFIED";
     riskNote =
-      params.checkJup && !sellable
+      params.checkJup && !sellable && !cashOutUsd
         ? "No executable Jupiter sell route back to USDC — illiquid exit trap."
         : params.checkJup && (exitImpactPct ?? 0) > 25
           ? `Severe DEX exit loss (-${(exitImpactPct ?? 0).toFixed(1)}%) on Jupiter sell quote.`
           : c.priceUsd === 0
             ? "No active market price on CoinGecko — likely airdrop dust or illiquid token."
             : `Thin pool liquidity (${formatCompactUsd(effectiveReserveUsd)}) and unlisted on CoinGecko.`;
+  } else if (!isExempt && !sec?.rpcVerified) {
+    riskTag = "UNVERIFIED";
+    riskNote = "Mint and freeze permissions have not been verified on Solana.";
   } else if (
     mintActive ||
     freezeActive ||
@@ -281,6 +290,7 @@ export async function evaluateSingleWalletHolding(params: {
     exitImpactPct,
     quoteFeedDeltaUsd,
     sellable,
+    quoteUnavailable,
     priceChange24hPct: c.priceChange24hPct,
     riskTag,
     riskNote,

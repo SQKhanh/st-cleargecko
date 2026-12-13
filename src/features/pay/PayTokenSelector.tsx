@@ -45,7 +45,7 @@ export function PayTokenSelector({
               }`}
             >
               <div className="text-xs font-bold">{opt.symbol}</div>
-              <div className={`truncate text-[10px] ${active ? "text-slate-300" : "text-slate-500"}`}>{opt.name}</div>
+              <div className={`truncate text-[10px] ${active ? "text-inherit" : "text-slate-500"}`}>{opt.name}</div>
             </button>
           );
         })}

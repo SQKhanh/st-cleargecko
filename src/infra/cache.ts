@@ -182,20 +182,22 @@ export function getCacheSnapshot(key: string): {
   exists: boolean;
   latencyMs: number;
   ageSeconds: number;
-  httpStatus: number;
+  httpStatus: number | null;
+  stale: boolean;
 } {
   const now = Date.now();
   const entry =
     defaultCacheStore.getFresh<unknown>(key, now) ??
     defaultCacheStore.getStale<unknown>(key, now, STALE_WINDOW_MS);
   if (!entry) {
-    return { exists: false, latencyMs: 0, ageSeconds: 0, httpStatus: 200 };
+    return { exists: false, latencyMs: 0, ageSeconds: 0, httpStatus: null, stale: false };
   }
   const val = entry.value as { status?: number } | null;
   const httpStatus =
-    val && typeof val === "object" && typeof val.status === "number" ? val.status : 200;
+    val && typeof val === "object" && typeof val.status === "number" ? val.status : null;
   return {
     exists: true,
+    stale: entry.expiresAt <= now,
     latencyMs: entry.latencyMs,
     ageSeconds: Math.max(0, Math.round((now - entry.fetchedAt) / 1000)),
     httpStatus,

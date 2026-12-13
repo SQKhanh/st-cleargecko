@@ -49,7 +49,7 @@ export function WalletTaxSummaryCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-          <h3 className="text-sm font-semibold text-slate-900">Weekly Money Digest &amp; Printable Tax/PnL Summary</h3>
+          <h3 className="text-sm font-semibold text-slate-900">Wallet history &amp; exports</h3>
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-1.5">
@@ -80,7 +80,7 @@ export function WalletTaxSummaryCard({
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:min-h-0"
           >
             <Printer className="h-3.5 w-3.5" />
-            Printable Tax &amp; PnL Summary
+            Print summary
           </button>
         </div>
       </div>
@@ -96,7 +96,7 @@ export function WalletTaxSummaryCard({
               </span>
             </div>
           ) : (
-            <div className="mt-1 text-xs font-semibold text-slate-600">No Realized Trading History (0 synthetic trades)</div>
+            <div className="mt-1 text-xs font-semibold text-slate-600">{report.pnl ? "No indexed swaps" : "History unavailable"}</div>
           )}
         </div>
 
@@ -115,7 +115,7 @@ export function WalletTaxSummaryCard({
               <span>{formatSignedCompactFiat(insights.topGainer.realizedPnlUsd, currency, report.fiatRates)}</span>
             </button>
           ) : (
-            <div className="mt-1 text-xs text-slate-500">None recorded</div>
+            <div className="mt-1 text-xs text-slate-500">{report.pnl ? "None recorded" : "Unavailable"}</div>
           )}
         </div>
 
@@ -134,7 +134,7 @@ export function WalletTaxSummaryCard({
               <span>{formatSignedCompactFiat(insights.topLoser.realizedPnlUsd, currency, report.fiatRates)}</span>
             </button>
           ) : (
-            <div className="mt-1 text-xs text-slate-500">None recorded</div>
+            <div className="mt-1 text-xs text-slate-500">{report.pnl ? "None recorded" : "Unavailable"}</div>
           )}
         </div>
       </div>
@@ -144,9 +144,9 @@ export function WalletTaxSummaryCard({
           <div className="flex items-center gap-1.5 font-bold">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
-              Risky Assets Detected in Wallet ({insights.totalRiskyCount})
+              Balances to review ({insights.totalRiskyCount}{report.quarantinedCount > 0 && `, including ${report.quarantinedCount} excluded`})
               {insights.totalRiskyCount > insights.riskyInteractions.length && (
-                <span className="ml-1 font-normal opacity-80">
+                <span className="ml-1 font-normal">
                   (Showing top {insights.riskyInteractions.length})
                 </span>
               )}

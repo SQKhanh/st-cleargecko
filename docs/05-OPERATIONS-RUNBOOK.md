@@ -42,6 +42,7 @@ Every commit in `v8.0` runs:
 
 | Incident Scenario | Automated App Behavior (`v8.0`) | Operator Verification |
 |---|---|---|
+| **Jupiter timeout or HTTP 503** | Show an unverified estimate and retry. Do not restore the original snapshot after a failed recheck or count a missing wallet quote as a confirmed loss. | Verify the selected mint and amount, then retry. |
 | **CoinGecko `429` / `5xx`** | `cgGet` throws -> `cachedFetch` serves verified `staleStore` up to `15m`; structured warning emitted once cleanly (scrubbed of URLs/keys). | `GET /api/health?mode=deep` -> check `coingecko.ok` & `cache.staleEntries`. |
 | **Solana RPC timeout / mirror fail** | Multi-endpoint fallback in `src/adapters/solana/rpc.ts`; unknown authority marked explicitly `rpcVerified: false` (never falsely rated Safe); `tx-decoder` still parses static instructions even if live `simulateTransaction` times out. | Set dedicated `SOLANA_RPC_URL` in Vercel env; check `checks.solanaRpc.slot`. |
 | **Abrupt Token-2022 `Pausable` / `ScaledUiAmount` launch** | Immediate deterministic cap (`paused <= 20`, mutable `pauseAuthority <= 50`) + Solana Pay hard block (`INV-11`) + consumer UI-scaling banner. | Zero manual hotfix needed unless adding verified institutional exempt mint to `REGULATED_ASSETS_BY_MINT`. |

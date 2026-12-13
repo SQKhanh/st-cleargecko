@@ -31,8 +31,9 @@ export function WalletDigestAndPnl({
   const copyWeeklyDigest = async () => {
     const summaryLines = [
       `ClearGecko Weekly Wallet Digest (${report.walletAddress.slice(0, 6)}...${report.walletAddress.slice(-4)})`,
+      ...(report.quarantinedCount ? [`Excluded suspicious balances worth ${formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)} at listed prices.`] : []),
       ...localizedDigestLines,
-      `Hygiene Score: ${report.hygieneScore !== null ? `${report.hygieneScore}/100` : "N/A (Empty Wallet)"} | Safe Allocation: ${allocation.safePct.toFixed(1)}%`,
+      `Hygiene Score: ${report.hygieneScore !== null ? `${report.hygieneScore}/100` : "N/A"} | Lower-risk allocation: ${allocation.safePct.toFixed(1)}%`,
       ...report.holdings.slice(0, 5).map((h) => `- ${h.symbol}: ${formatFiatValue(h.valueUsd, currency, report.fiatRates)} [${h.riskTag}]`),
     ];
     await copy(summaryLines.join("\n"), "digest");
@@ -40,6 +41,13 @@ export function WalletDigestAndPnl({
 
   return (
     <>
+      {report.quarantinedCount > 0 && (
+        <div data-testid="excluded-value" className="cg-tone-caution rounded-md border p-3 text-sm">
+          <strong className="tabular-nums">{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)} excluded from the total. </strong>
+          {report.quarantinedCount} suspicious {report.quarantinedCount === 1 ? "balance has" : "balances have"} a listed price but no verified sale.
+          {" "}<a href="#excluded-assets" className="font-semibold underline">See excluded assets</a>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div data-tour="wallet-digest" className="cg-surface p-4 sm:p-5 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,7 +59,7 @@ export function WalletDigestAndPnl({
               ) : (
                 <ShieldAlert className="cg-ink-warn h-4 w-4" />
               )}
-              <span>Plain-English Weekly Note</span>
+              <span>Wallet summary</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +88,7 @@ export function WalletDigestAndPnl({
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-600">Portfolio Safety Allocation</span>
               <span className="font-semibold text-emerald-700 tabular-nums">
-                {allocation.safePct.toFixed(1)}% in Verified Safe Assets
+                {allocation.safePct.toFixed(1)}% lower risk
               </span>
             </div>
             <div data-testid="allocation-bar" className="cg-track flex h-2.5 w-full overflow-hidden rounded">
@@ -109,8 +117,8 @@ export function WalletDigestAndPnl({
         <div className="cg-surface flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
           <div>
             <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Paper Value vs Instant Cash-Out</span>
-              {report.liquidityHaircutPct > 0.2 && (
+              <span>Estimated resale value</span>
+              {report.hygieneVerdict !== "UNVALUED" && !report.missingQuoteCount && report.liquidityHaircutPct > 0.2 && (
                 <span
                   className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                     report.liquidityHaircutPct <= 3
@@ -124,13 +132,16 @@ export function WalletDigestAndPnl({
                 </span>
               )}
             </div>
-            <div className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {formatFiatValue(report.realCashOutUsd, currency, report.fiatRates)}
+            <div className="mt-1.5 [overflow-wrap:anywhere] text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {report.hygieneVerdict === "UNVALUED" || report.missingQuoteCount ? "Incomplete" : formatFiatValue(report.realCashOutUsd, currency, report.fiatRates)}
             </div>
             <div className="mt-1 flex items-center justify-between text-xs text-slate-500 tabular-nums">
-              <span>True Jupiter Cash-Out</span>
-              <span>Paper: {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}</span>
+              <span>Before fees</span>
+              {report.hygieneVerdict !== "UNVALUED" && <span>Paper: {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}</span>}
             </div>
+            <p className="mt-2 text-xs text-slate-500">
+              CoinGecko prices with Jupiter checks for up to 10 holdings. Smaller balances may use listed prices or be omitted.
+            </p>
             {report.feedDeltaUsd >= 0.5 && (
               <div className="mt-1.5 text-[11px] text-slate-400 tabular-nums">
                 Live DEX feed variance: +{formatFiatValue(report.feedDeltaUsd, currency, report.fiatRates)}
@@ -153,7 +164,7 @@ export function WalletDigestAndPnl({
                       : "cg-tone-risk"
               }`}
             >
-              {report.hygieneScore !== null ? `${report.hygieneScore}/100` : "Empty Wallet"}
+              {report.hygieneScore !== null ? `${report.hygieneScore}/100` : report.hygieneVerdict === "EMPTY_WALLET" ? "Empty Wallet" : "Unrated"}
             </span>
           </div>
         </div>
@@ -171,13 +182,13 @@ export function WalletDigestAndPnl({
 
           {report.pnl.totalTokensTraded === 0 ? (
             <p className="mt-2.5 text-xs text-slate-500">
-              {formatFiatValue(0, currency, report.fiatRates)} realized DEX swap history indexed on CoinGecko. Switch to{" "}
+              Compare current resale estimates with past trades.{" "}
               <button
                 type="button"
                 onClick={() => onSelectWalletPreset(TRADER_SAMPLE_WALLET)}
                 className="font-semibold text-emerald-700 underline underline-offset-2"
               >
-                Inspect Trader Wallet
+                View trader example
               </button>{" "}
               or{" "}
               <button
@@ -185,9 +196,8 @@ export function WalletDigestAndPnl({
                 onClick={() => onSelectWalletPreset(RUG_TRAP_WALLET)}
                 className="font-semibold text-rose-600 underline underline-offset-2"
               >
-                Inspect Rug Haircut Test
-              </button>{" "}
-              to inspect multi-token PnL &amp; exit liquidity haircuts.
+                view thin liquidity example
+              </button>.
             </p>
           ) : (
             <div className="mt-3 space-y-3">

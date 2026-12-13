@@ -71,7 +71,11 @@ export function SafeExecutionPanel({
       `ClearGecko Safety Check: ${report.name} (${report.symbol}) — ${report.score}/100 [${report.verdictLabel}]`,
       `Mint: ${report.mint}`,
       `Liquidity: ${formatCompactFiat(report.totalReserveUsd, currency, report.fiatRates)} | Mint/Freeze: ${
-        report.onchain.mintAuthority === null && report.onchain.freezeAuthority === null ? "Revoked" : "Active / Regulated"
+        !report.onchain.rpcVerified
+          ? "Unverified (RPC unavailable)"
+          : report.onchain.mintAuthority === null && report.onchain.freezeAuthority === null
+            ? "Revoked"
+            : "Active / Regulated"
       }`,
       ...report.plainEnglishBullets.map((b) => `- ${b}`),
     ].join("\n");
@@ -96,9 +100,9 @@ export function SafeExecutionPanel({
 
   return (
     <div className={embedded ? "border-t border-slate-100 pt-3.5" : "cg-surface p-4 sm:p-5"}>
-      <h3 className="text-sm font-semibold text-slate-900">Safe Action, Receipt &amp; Blink</h3>
+      <h3 className="text-sm font-semibold text-slate-900">Next steps</h3>
       <p className="mt-0.5 text-xs text-slate-500">
-        Trade via Jupiter with RPC pre-flight check, export proof, or trigger a live Blink.
+        A preview checks a new Jupiter quote. You choose whether to sign.
       </p>
 
       {isHighRisk && (
@@ -109,7 +113,7 @@ export function SafeExecutionPanel({
             onChange={(e) => onUnlockHighRiskChange(e.target.checked)}
             className="mt-0.5 h-4 w-4 rounded border-slate-400 text-rose-600"
           />
-          <span>ClearGecko flagged <strong>HIGH RUG RISK</strong>. Check to explicitly override guard.</span>
+          <span>ClearGecko flagged <strong>HIGH RUG RISK</strong>. I understand and want to preview anyway.</span>
         </label>
       )}
 
@@ -121,7 +125,7 @@ export function SafeExecutionPanel({
             className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
           >
             <Zap className="h-4 w-4 text-emerald-400" />
-            Swap Safely
+            Preview swap
           </button>
         ) : (
           <button
@@ -130,7 +134,7 @@ export function SafeExecutionPanel({
             className="inline-flex min-h-[42px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-md bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500"
           >
             <Lock className="h-4 w-4" />
-            Swap Guarded
+            Swap locked
           </button>
         )}
 

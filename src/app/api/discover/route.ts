@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       discovery.newPools[0];
 
     const presets = [
-      { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
+      { id: "bonk", label: "BONK", tag: "Meme", mint: BONK_MINT },
       { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
       { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
       { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },

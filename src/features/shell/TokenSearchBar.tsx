@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, Search, X } from "lucide-react";
-import { DEFAULT_FIAT_RATES } from "@/domain/constants";
+import { DEFAULT_FIAT_RATES, LIBRA_MINT } from "@/domain/constants";
+import { resolveMintOrCanonicalTicker } from "@/domain/navigation/deep-link";
 import type { FiatCurrency, SearchResultItem, TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import type { WatchlistItem } from "@/domain/watchlist/watchlist";
@@ -103,8 +104,23 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  useEffect(() => () => submitAbortRef.current?.abort(), []);
+  const chooseMint = (mint: string) => {
+    submitAbortRef.current?.abort();
+    suppressedDropdownQueryRef.current = query.trim();
+    if (report?.mint === mint) {
+      suppressedDropdownQueryRef.current = report.symbol;
+      setQuery(report.symbol);
+    }
+    setSearching(false);
+    setSearchResults([]);
+    setDropdownOpen(false);
+    onSelectMint(mint);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    submitAbortRef.current?.abort();
     const trimmed = query.trim();
     suppressedDropdownQueryRef.current = trimmed;
     setDropdownOpen(false);
@@ -121,11 +137,17 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
       onSetError("Invalid Solana token mint address (must decode to 32 bytes).", true);
       return;
     }
-    if (searchResults.length > 0) {
-      onSelectMint(searchResults[0].mint);
+    // CoinGecko pool rankings can put a different token (e.g. JupUSD) above JUP.
+    const ticker = trimmed.replace(/^\$/, "").toUpperCase();
+    const sampleMint = ticker === "LIBRA" ? LIBRA_MINT : resolveMintOrCanonicalTicker(ticker);
+    if (sampleMint) {
+      chooseMint(sampleMint);
       return;
     }
-    submitAbortRef.current?.abort();
+    if (searchResults.length > 0) {
+      chooseMint((searchResults.find((r) => r.symbol.toUpperCase() === ticker) ?? searchResults[0]).mint);
+      return;
+    }
     const controller = new AbortController();
     submitAbortRef.current = controller;
     setSearching(true);
@@ -134,8 +156,9 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         `/api/search?q=${encodeURIComponent(trimmed)}`,
         { signal: controller.signal }
       );
+      if (controller.signal.aborted) return;
       if (json.results && json.results.length > 0) {
-        onSelectMint(json.results[0].mint);
+        chooseMint((json.results.find((r) => r.symbol.toUpperCase() === ticker) ?? json.results[0]).mint);
       } else {
         onSetError(
           `No Solana token found matching "${trimmed}". Check the ticker spelling or paste a valid 32–44 character Solana mint address.`,
@@ -147,7 +170,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         onSetError(err instanceof Error ? err.message : "Unable to reach search service right now.", true);
       }
     } finally {
-      setSearching(false);
+      if (!controller.signal.aborted) setSearching(false);
     }
   };
 
@@ -157,13 +180,15 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
     <section data-tour="search-presets" className="cg-surface px-3 py-2 sm:px-4">
       <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div ref={searchWrapRef} className="relative flex-1 xl:max-w-[500px]">
-          <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-1.5 sm:flex-row">
+          <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-1.5">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
+                aria-label="Search token or mint"
                 value={query}
                 onChange={(e) => {
+                  submitAbortRef.current?.abort();
                   suppressedDropdownQueryRef.current = "";
                   setQuery(e.target.value);
                   setSearchResults([]);
@@ -172,7 +197,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                 onFocus={() => {
                   if (searchResults.length > 0) setDropdownOpen(true);
                 }}
-                placeholder="Search token or mint..."
+                placeholder="Token or mint"
                 className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-8.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white"
               />
               {query && (
@@ -180,6 +205,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                   type="button"
                   aria-label="Clear search query"
                   onClick={() => {
+                    submitAbortRef.current?.abort();
                     suppressedDropdownQueryRef.current = "";
                     setQuery("");
                     setSearchResults([]);
@@ -204,7 +230,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                   <span>Scanning...</span>
                 </>
               ) : (
-                "Run Shield Check"
+                <span>Check<span className="hidden sm:inline"> token</span></span>
               )}
             </button>
           </form>
@@ -220,7 +246,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
             onSelectResult={(item) => {
               setQuery(item.symbol);
               setDropdownOpen(false);
-              onSelectMint(item.mint);
+              chooseMint(item.mint);
             }}
           />
         </div>
@@ -232,11 +258,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
           watchlist={watchlist}
           currency={currency}
           fiatRates={activeRates}
-          onSelectMint={(mint) => {
-            setSearchResults([]);
-            setDropdownOpen(false);
-            onSelectMint(mint);
-          }}
+          onSelectMint={chooseMint}
           onRemoveWatchlistMint={onRemoveWatchlistMint}
         />
       </div>
@@ -285,11 +307,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
         driftError={driftError}
         onToggleAutoRefresh={onToggleAutoRefresh}
         onCheckDrift={onCheckDrift}
-        onSelectMint={(mint) => {
-          setSearchResults([]);
-          setDropdownOpen(false);
-          onSelectMint(mint);
-        }}
+        onSelectMint={chooseMint}
         onRemoveWatchlistMint={onRemoveWatchlistMint}
       />
     </section>

@@ -265,6 +265,7 @@ export function PriceChart({
 
       <div
         ref={containerRef}
+        role="group"
         tabIndex={0}
         aria-label={`${symbol} interactive OHLCV price chart`}
         onKeyDown={(e) => {

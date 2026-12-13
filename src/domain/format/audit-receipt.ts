@@ -21,6 +21,7 @@ export interface AuditReceiptPayload {
     endpoint: string;
     httpStatus: number | null;
     cacheHit: boolean;
+    stale?: boolean;
     ageSeconds: number | null;
     verifyUrl?: string;
   }[];
@@ -79,6 +80,7 @@ export function buildAuditReceiptPayload(
       endpoint: item.endpoint,
       httpStatus: item.httpStatus,
       cacheHit: item.cacheHit,
+      stale: item.stale,
       ageSeconds: item.ageSeconds,
       ...(item.verifyUrl ? { verifyUrl: item.verifyUrl } : {}),
     })),

@@ -24,6 +24,10 @@ export function scoreCreatorControl(
   // INV-03 / INV-26: Cryptographic allowlist + strict CoinGecko deep liquid pool heuristic (never metadata categories alone).
   const regulatedAsset = getRegulatedAssetByMint(input.mint);
   const isRegulatedEntity = Boolean(regulatedAsset);
+  const mintUnverified =
+    !input.rpcVerified && input.cgMintAuthorityFlag !== "yes" && input.cgMintAuthorityFlag !== "no";
+  const freezeUnverified =
+    !input.rpcVerified && input.cgFreezeAuthorityFlag !== "yes" && input.cgFreezeAuthorityFlag !== "no";
   const rawMintActive = input.rpcVerified
     ? input.mintAuthority !== null
     : input.cgMintAuthorityFlag === "yes";
@@ -55,9 +59,13 @@ export function scoreCreatorControl(
     ((typeof input.scaledUiMultiplier === "number" && input.scaledUiMultiplier !== 1) ||
       Boolean(input.isInterestBearing));
 
-  let score = (mintActive ? 0 : 11) + (freezeActive ? 0 : 10);
+  const rpcMissingNonReg = !input.rpcVerified && !isRegulatedEntity;
+  let score = (mintActive ? 0 : mintUnverified && rpcMissingNonReg ? 3 : 11) +
+    (freezeActive ? 0 : freezeUnverified && rpcMissingNonReg ? 3 : 10);
   if (isRegulatedEntity) {
     score += 4;
+  } else if (rpcMissingNonReg) {
+    score = Math.min(score, mintUnverified || freezeUnverified ? 6 : 14);
   } else {
     let extPts = 4;
     if (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable || isPaused) extPts = 0;
@@ -70,7 +78,7 @@ export function scoreCreatorControl(
   const severeExtension =
     !isRegulatedEntity &&
     (input.hasPermanentDelegate || hookActive || defaultFrozen || nonTransferable || isPaused || feeBps >= 500);
-  const warnExtension = feeBps > 0 || closeAuth || hasPauseAuthority || hasUiScalingRisk;
+  const warnExtension = feeBps > 0 || closeAuth || hasPauseAuthority || hasUiScalingRisk || rpcMissingNonReg;
   const status: PillarStatus =
     mintActive || freezeActive || severeExtension ? "fail" : warnExtension ? "warn" : "pass";
 
@@ -107,7 +115,11 @@ export function scoreCreatorControl(
                             ? "Token-2022 UI-scaled / interest balance multiplier active — always verify executable USDC quote before pricing."
                             : feeBps > 0
                               ? `Token-2022 transfer fee (${(feeBps / 100).toFixed(2)}%) applies on moves.`
-                              : "Nobody can print surprise tokens or freeze your wallet — creator controls are permanently locked.";
+                              : rpcMissingNonReg
+                                ? mintUnverified || freezeUnverified
+                                  ? "Solana RPC unavailable and authority flags unverified — mint, freeze, and Token-2022 controls could not be checked."
+                                  : "Solana RPC unavailable — CoinGecko reports no mint/freeze flags, but Token-2022 extensions could not be verified on-chain."
+                                : "Standard controls to create more tokens or freeze balances are off.";
 
   const rawScaledRisk =
     (typeof input.scaledUiMultiplier === "number" && input.scaledUiMultiplier !== 1) ||
@@ -130,6 +142,8 @@ export function scoreCreatorControl(
   const authLabels = resolveAuthorityDisplay({
     mintAuthorityPresent: rawMintActive,
     freezeAuthorityPresent: rawFreezeActive,
+    mintUnverified: rpcMissingNonReg && mintUnverified,
+    freezeUnverified: rpcMissingNonReg && freezeUnverified,
     isPaused,
     regulatedAsset,
     verifiedProtocolPool,

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { SpeechBriefButton } from "@/components/SpeechBriefButton";
 import { TokenAvatar } from "@/components/TokenAvatar";
-import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import { TradeSimulator } from "@/components/TradeSimulator";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 
@@ -43,40 +43,44 @@ export function VerdictHeroCard({
 
   const theme =
     report.verdict === "SAFE_TO_SWAP"
-      ? { tone: "cg-tone-safe", icon: <ShieldCheck className="h-4 w-4 text-emerald-600" /> }
+      ? { tone: "cg-tone-safe", dot: "cg-bar-safe", icon: <ShieldCheck className="h-4 w-4 text-emerald-600" /> }
       : report.verdict === "PROCEED_WITH_CAUTION"
-        ? { tone: "cg-tone-caution", icon: <AlertTriangle className="cg-ink-warn h-4 w-4" /> }
-        : { tone: "cg-tone-risk", icon: <ShieldAlert className="h-4 w-4 text-rose-600" /> };
+        ? { tone: "cg-tone-caution", dot: "cg-bar-caution", icon: <AlertTriangle className="cg-ink-warn h-4 w-4" /> }
+        : { tone: "cg-tone-risk", dot: "cg-bar-risk", icon: <ShieldAlert className="h-4 w-4 text-rose-600" /> };
 
   const isTokenizedStock = report.assetBadge?.includes("Tokenized Stock");
   const isRegulatedStable = report.assetBadge?.includes("Regulated Stablecoin");
   const showDistinctSymbol =
     report.symbol.trim().length > 0 && report.name.trim().toLowerCase() !== report.symbol.trim().toLowerCase();
 
-  const buyVol = report.tradesSummary.buyVolumeUsd;
-  const sellVol = report.tradesSummary.sellVolumeUsd;
-  const totalVol = buyVol + sellVol;
-  const buyVolPct = totalVol > 0 ? Math.max(4, Math.min(96, (buyVol / totalVol) * 100)) : report.tradesSummary.buyRatioPct;
+  const reasons = report.plainEnglishBullets.filter((line) =>
+    line !== report.spoofWarning && !report.pillars.some((p) =>
+      p.plainSummary === line && p.id === "swap_slippage" && report.roundTrip250?.sellable === false
+    )
+  ).filter((line, index) => index === 0 || report.verdict !== "HIGH_RUG_RISK" ||
+    !report.pillars.some((p) => p.plainSummary === line && p.status === "pass")
+  ).slice(0, 2);
+  const reasonText = reasons.length ? reasons : [report.hardCapApplied?.reason || "Review the detailed checks before proceeding."];
 
   return (
-    <section data-tour="verdict-card" className={embedded ? "space-y-3.5" : "cg-surface p-4 sm:p-5 space-y-3.5"}>
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex w-full items-start gap-3 sm:w-auto sm:min-w-0 sm:flex-1">
+    <section data-tour="verdict-card" className={embedded ? "space-y-1.5 sm:space-y-3" : "cg-surface p-4 sm:p-5 space-y-3.5"}>
+      <div className="flex flex-col gap-1.5 sm:gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex w-full items-start gap-2 sm:gap-3 sm:w-auto sm:min-w-0 sm:flex-1">
           <TokenAvatar imageUrl={report.imageUrl} symbol={report.symbol} size="md" />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-[-0.025em] text-slate-900 sm:text-[28px] leading-tight">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+              <h1 className="[overflow-wrap:anywhere] text-2xl font-bold tracking-[-0.025em] text-slate-900 sm:text-[28px] leading-tight">
                 {report.name}
               </h1>
               {showDistinctSymbol && (
-                <span className="text-sm font-semibold text-slate-500">{report.symbol}</span>
+                <span className="[overflow-wrap:anywhere] text-sm font-semibold text-slate-500">{report.symbol}</span>
               )}
-              <span className={`shrink-0 whitespace-nowrap rounded border px-2 py-0.5 text-xs font-bold tracking-tight ${theme.tone}`}>
-                {report.verdictLabel}
+              <span className={`max-w-full rounded border px-2 py-0.5 text-xs font-bold tracking-tight ${theme.tone}`}>
+                {report.verdictLabel}<span className="ml-1 lg:hidden">{report.score}/100</span>
               </span>
               {report.assetBadge && (
                 <span
-                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex max-w-full items-center [overflow-wrap:anywhere] gap-1 rounded border px-2 py-0.5 text-[11px] font-semibold ${
                     report.spoofWarning
                       ? "cg-tone-risk"
                       : isTokenizedStock
@@ -110,16 +114,16 @@ export function VerdictHeroCard({
               >
                 Solscan <ExternalLink className="h-3 w-3" />
               </a>
-              <span className="text-slate-400">{report.onchain.tokenProgram}</span>
+              <span className="hidden text-slate-500 sm:inline">{report.onchain.tokenProgram}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={onToggleCompare}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
             <ArrowLeftRight className="h-3 w-3" />
             {compareOpen ? "Hide Compare" : "Compare"}
@@ -129,7 +133,7 @@ export function VerdictHeroCard({
               type="button"
               onClick={onToggleWatchlist}
               aria-pressed={isWatchlisted}
-              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-md border min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold transition-colors ${
                 isWatchlisted ? "cg-tone-safe" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -146,7 +150,7 @@ export function VerdictHeroCard({
                 "shield-link"
               )
             }
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
             {isCopied("shield-link") ? (
               <>
@@ -163,80 +167,36 @@ export function VerdictHeroCard({
         </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <TradeSimulator report={report} currency={currency} />
+
+      <div className="space-y-1 sm:space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             {theme.icon}
-            <span>Plain-English Safety Verdict</span>
+            <span>Why<span className="hidden sm:inline"> this rating</span></span>
           </div>
+          <span className="text-[11px] text-slate-500">CoinGecko + Solana</span>
           <SpeechBriefButton
+            label="Listen"
             lines={[
               `${report.name}, symbol ${report.symbol}. Safety score ${report.score} out of 100. Verdict: ${report.verdictLabel}.`,
-              ...report.plainEnglishBullets,
+              ...reasonText,
             ]}
           />
         </div>
 
         <ul className="space-y-1.5">
-          {report.plainEnglishBullets.map((line, i) => (
-            <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-slate-800">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-emerald-600 rounded-xs" />
-              <span>{line}</span>
-            </li>
-          ))}
+          {reasonText.map((line, i) => {
+            const pillar = report.pillars.find((p) => p.plainSummary === line);
+            const dot = pillar?.status === "fail" ? "cg-bar-risk" : pillar?.status === "warn" ? "cg-bar-caution" : pillar ? "bg-slate-400" : theme.dot;
+            return (
+              <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-slate-800">
+                <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-xs ${dot}`} />
+                <span>{line}</span>
+              </li>
+            );
+          })}
         </ul>
-
-        {report.tradesSummary.sampleCount > 0 && (
-          <div className="mt-3 space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-              <span className="font-medium text-slate-500">
-                Order Volume Flow ({report.tradesSummary.sampleCount} trades · {report.tradesSummary.buyRatioPct}% buy orders)
-              </span>
-              <span className="text-slate-700">
-                <strong className="text-emerald-700">{buyVolPct.toFixed(0)}% Buy Vol</strong>{" "}
-                ({report.tradesSummary.buys} txns · {formatCompactFiat(buyVol, currency, report.fiatRates)}) vs{" "}
-                <strong className="text-rose-600">{(100 - buyVolPct).toFixed(0)}% Sell Vol</strong>{" "}
-                ({report.tradesSummary.sells} txns · {formatCompactFiat(sellVol, currency, report.fiatRates)})
-              </span>
-            </div>
-            <div className="cg-track flex h-1.5 w-full overflow-hidden rounded">
-              <div className="cg-bar-safe" style={{ width: `${buyVolPct}%` }} />
-              <div className="cg-bar-risk" style={{ width: `${100 - buyVolPct}%` }} />
-            </div>
-          </div>
-        )}
-
-        {report.coinProfile && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-500 tabular-nums">
-            {report.coinProfile.marketCapRank && (
-              <span>
-                CoinGecko Rank <strong className="text-slate-900">#{report.coinProfile.marketCapRank}</strong>
-              </span>
-            )}
-            {report.coinProfile.athUsd && (
-              <span title="CoinGecko All-Time High price" className="cursor-help">
-                ATH <strong className="text-slate-900">{formatFiatValue(report.coinProfile.athUsd, currency, report.fiatRates)}</strong>
-                {report.coinProfile.athChangePct !== null && (
-                  <span className="ml-1 text-rose-600">({report.coinProfile.athChangePct.toFixed(1)}%)</span>
-                )}
-              </span>
-            )}
-            {report.coinProfile.change7dPct !== null && (
-              <span>
-                7D{" "}
-                <strong className={report.coinProfile.change7dPct >= 0 ? "text-emerald-700" : "text-rose-600"}>
-                  {report.coinProfile.change7dPct >= 0 ? "+" : ""}
-                  {report.coinProfile.change7dPct.toFixed(1)}%
-                </strong>
-              </span>
-            )}
-            {report.coinProfile.sentimentUpPct !== null && (
-              <span>
-                Sentiment <strong className="text-emerald-700">{report.coinProfile.sentimentUpPct.toFixed(0)}% bullish</strong>
-              </span>
-            )}
-          </div>
-        )}
 
         {report.equitySession && (
           <div

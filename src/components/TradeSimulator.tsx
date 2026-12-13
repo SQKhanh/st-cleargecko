@@ -1,215 +1,111 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, Repeat, ShieldAlert } from "lucide-react";
-import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
-import type { FiatCurrency, RoundTripSimulation, SlippageTier } from "@/domain/types";
+import React, { useEffect, useState } from "react";
+import { USDC_MINT } from "@/domain/constants";
+import { formatCompactFiat, formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
+import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
+import { createSimulationRunner, initialSimulation } from "./simulation-runner";
 
-interface TradeSimulatorProps {
-  mint: string;
-  symbol: string;
-  decimals: number;
-  totalReserveUsd: number;
-  initialRoundTrip250: RoundTripSimulation | null;
-  slippageTiers: SlippageTier[];
+interface Props {
+  report: TokenShieldReport;
   currency: FiatCurrency;
-  fiatRates: Record<FiatCurrency, number>;
 }
 
-const PRESET_AMOUNTS = [250, 1000];
+export function TradeSimulator(props: Props) {
+  // Remount synchronously so a previous mint or report cannot paint even for one frame.
+  return <Simulation key={`${props.report.mint}:${props.report.fetchedAt}`} {...props} />;
+}
 
-export function TradeSimulator({
-  mint,
-  symbol,
-  decimals,
-  totalReserveUsd,
-  initialRoundTrip250,
-  slippageTiers,
-  currency,
-  fiatRates,
-}: TradeSimulatorProps) {
-  const [usdAmount, setUsdAmount] = useState<number>(250);
-  const [sim, setSim] = useState<RoundTripSimulation | null>(initialRoundTrip250);
-  const [loading, setLoading] = useState<boolean>(false);
-  const reqCounter = useRef<number>(0);
-  const sliderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+function Simulation({ report, currency }: Props) {
+  const { mint, symbol, decimals, totalReserveUsd, fiatRates, roundTrip250, fetchedAt } = report;
+  const [state, setState] = useState(() => initialSimulation(mint, roundTrip250, fetchedAt));
+  const [runner] = useState(() => createSimulationRunner(setState));
+  useEffect(() => runner.cancel, [runner]);
 
-  useEffect(() => {
-    setUsdAmount(250);
-    setSim(initialRoundTrip250);
-  }, [mint, initialRoundTrip250]);
+  function select(usd: number, delay = 0, refresh = false) {
+    const params = new URLSearchParams({
+      mint, symbol, usd: String(usd), decimals: String(decimals), reserve: String(Math.round(totalReserveUsd)),
+    });
+    runner.select({ mint, usd, url: `/api/simulate?${params}`, cached: refresh ? null : roundTrip250, checkedAt: fetchedAt }, delay);
+  }
 
-  const runSimulation = useCallback(
-    async (targetUsd: number) => {
-      const cleanUsd = Math.max(10, Math.min(25_000, Math.round(targetUsd)));
-      setUsdAmount(cleanUsd);
-      if (cleanUsd === 250 && initialRoundTrip250 && initialRoundTrip250.mint === mint) {
-        setSim(initialRoundTrip250);
-        return;
-      }
-      const id = ++reqCounter.current;
-      setLoading(true);
-      try {
-        const res = await fetch(
-          `/api/simulate?mint=${encodeURIComponent(mint)}&usd=${cleanUsd}&decimals=${decimals}&symbol=${encodeURIComponent(symbol)}&reserve=${Math.round(totalReserveUsd)}`
-        );
-        if (!res.ok) return;
-        const json = (await res.json()) as RoundTripSimulation;
-        if (id === reqCounter.current) setSim(json);
-      } catch {
-        // keep previous gracefully
-      } finally {
-        if (id === reqCounter.current) setLoading(false);
-      }
-    },
-    [decimals, initialRoundTrip250, mint, symbol, totalReserveUsd]
-  );
-
-  const handleSliderChange = (nextVal: number) => {
-    setUsdAmount(nextVal);
-    if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
-    sliderTimerRef.current = setTimeout(() => {
-      void runSimulation(nextVal);
-    }, 220);
-  };
-
-  const statusStyle =
-    sim?.status === "healthy"
-      ? { box: "cg-tone-safe", icon: <CheckCircle2 className="h-4 w-4 shrink-0" />, label: "Healthy Exit" }
-      : sim?.status === "caution"
-        ? { box: "cg-tone-caution", icon: <AlertTriangle className="h-4 w-4 shrink-0" />, label: "Moderate Cost" }
-        : { box: "cg-tone-risk", icon: <ShieldAlert className="h-4 w-4 shrink-0" />, label: "Exit Trap Warning" };
-
-  const localizedVerdictNote =
-    sim && sim.sellable && sim.sellBackUsd !== null && sim.roundTripLossPct !== null
-      ? `${statusStyle.label}: Buying ${formatFiatValue(sim.usdAmount, currency, fiatRates)} and immediately selling returns ${formatFiatValue(sim.sellBackUsd, currency, fiatRates)} (${sim.roundTripLossPct.toFixed(2)}% round-trip spread/fees).`
-      : sim?.verdictNote || "";
+  const { usd, sim, error, loading, checkedAt } = state;
+  const money = (n: number) => formatFiatValue(n, currency, fiatRates);
+  const delta = sim?.sellBackUsd == null ? null : sim.sellBackUsd - usd;
+  const cost = delta === null ? "" : Math.abs(delta) < 1
+    ? formatCompactFiat(Math.abs(delta), currency, fiatRates) : money(Math.abs(delta));
+  const loss = sim?.roundTripLossPct ?? 0;
+  const time = checkedAt && Number.isFinite(Date.parse(checkedAt)) ? new Date(checkedAt).toISOString() : null;
+  const noRoute = sim?.buyTokensUi == null ? "No buy route" : "No sell route";
+  const guidance = !sim ? null : !sim.sellable
+    ? sim.buyTokensUi == null ? "No purchase to simulate at this size." : "A purchase was quoted, but the return to USDC was not."
+    : mint === USDC_MINT ? "USDC is the starting currency. No swap is needed."
+      : delta !== null && delta > 0 ? "Prices changed between the two checks. The difference is not a guaranteed gain."
+        : loss >= 5 || (sim.poolSharePct ?? 0) >= 5 ? "High exit cost or limited liquidity. Check a smaller amount."
+          : loss >= 1.2 || (sim.poolSharePct ?? 0) >= 1.5 ? "Try a smaller amount to compare the cost." : null;
 
   return (
-    <div data-tour="round-trip-sim" className="cg-surface p-4 sm:p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <Repeat className="h-4 w-4 text-emerald-600" />
-            <h3 className="text-sm font-semibold text-slate-900">Buy → Exit Round-Trip Simulator</h3>
-            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
-          </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Tests real Jupiter entry + instant USDC exit to expose hidden transfer taxes or illiquid traps.
-          </p>
+    <section data-tour="round-trip-sim" aria-label="Buy and sell estimate" className="border-y border-slate-200 py-2 sm:py-3 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <h2 className="text-xl font-semibold tracking-tight text-slate-900">What if I sell right away?</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {[250, 1000].map((amt) => (
+            <button key={amt} type="button" aria-pressed={usd === amt} onClick={() => select(amt)}
+              className={`min-h-8 rounded-md border px-2.5 font-semibold tabular-nums ${usd === amt ? "cg-pill-active" : "cg-pill-inactive"}`}>
+              {money(amt)}
+            </button>
+          ))}
         </div>
-        <span className="cg-inset px-2 py-0.5 text-[11px] font-medium text-slate-600">Jupiter Live Round-Trip</span>
       </div>
 
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {PRESET_AMOUNTS.map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                onClick={() => void runSimulation(amt)}
-                className={`min-h-[38px] rounded-md px-3 py-1 text-xs font-semibold tabular-nums transition-colors sm:min-h-0 ${
-                  usdAmount === amt ? "bg-slate-900 text-white" : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                {formatFiatValue(amt, currency, fiatRates)}
-              </button>
-            ))}
+      <div role="status" aria-atomic="true" aria-busy={loading}>
+        <dl className="mt-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 tabular-nums">
+          <div>
+            <dt>Buy with</dt>
+            <dd data-testid="sim-size" className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">{money(usd)}</dd>
           </div>
-          <span className="text-xs font-semibold text-slate-700 tabular-nums">
-            Testing: {formatFiatValue(usdAmount, currency, fiatRates)}
-            {currency !== "usd" ? ` ($${usdAmount} USD)` : ""}
-          </span>
-        </div>
-
-        <input
-          type="range"
-          aria-label="Simulate trade size in USD"
-          min={25}
-          max={5000}
-          step={25}
-          value={usdAmount}
-          onChange={(e) => handleSliderChange(Number(e.target.value))}
-          onMouseUp={(e) => {
-            if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
-            void runSimulation(Number((e.target as HTMLInputElement).value));
-          }}
-          onTouchEnd={(e) => {
-            if (sliderTimerRef.current) clearTimeout(sliderTimerRef.current);
-            void runSimulation(Number((e.target as HTMLInputElement).value));
-          }}
-          className="h-2 w-full cursor-pointer appearance-none rounded bg-slate-200 accent-slate-900"
-        />
-      </div>
-
-      {sim && (
-        <div className={`mt-3 rounded-md border p-3.5 ${statusStyle.box}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold">
-              {statusStyle.icon}
-              <span>{statusStyle.label}</span>
+          <div>
+            <dt>Est. resale value</dt>
+            <dd data-testid="sim-return" className={`text-lg font-bold tracking-tight sm:text-xl ${!sim ? "text-slate-600" : !sim.sellable || loss >= 5 ? "text-rose-600" : "text-slate-900"}`}>
+              {loading ? "Checking…" : !sim ? "Unverified" : sim.sellBackUsd === null ? noRoute : money(sim.sellBackUsd)}
+            </dd>
+          </div>
+          {delta !== null && (
+            <div className="flex w-full flex-wrap items-baseline justify-between gap-x-1 sm:block sm:w-auto">
+              <dt>Difference</dt>
+              <dd data-testid="sim-delta" className={`text-sm font-semibold tracking-tight sm:text-xl ${loss >= 5 ? "text-rose-600" : loss >= 1.2 ? "cg-ink-warn" : "text-slate-900"}`}>
+                {delta < 0 ? "−" : delta > 0 ? "+" : ""}{cost}{" "}
+                <span className="text-xs">({(Math.abs(delta) * 100 / usd).toFixed(2)}%)</span>
+              </dd>
             </div>
-            {sim.roundTripLossPct !== null && (
-              <span className="rounded border border-current/25 px-2 py-0.5 text-[11px] font-bold tabular-nums">
-                -{sim.roundTripLossPct.toFixed(2)}% Round-Trip
-              </span>
-            )}
-          </div>
-
-          <p className="mt-1.5 text-xs leading-relaxed tabular-nums">{localizedVerdictNote}</p>
-          {sim.buyTokensUi !== null && sim.buyTokensUi > 0 && (
-            <p className="mt-1 text-[11px] opacity-85 tabular-nums">
-              Implied entry price: {formatFiatValue(sim.usdAmount / sim.buyTokensUi, currency, fiatRates)} per {symbol}
-            </p>
           )}
-
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-2.5 text-xs text-slate-800">
-            <div>
-              <div className="text-[10px] text-slate-500">You Receive</div>
-              <div className="font-bold tabular-nums">
-                {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, symbol) : "No route"}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] text-slate-500">Instant Exit Value</div>
-              <div className="font-bold tabular-nums">
-                {sim.sellBackUsd !== null ? formatFiatValue(sim.sellBackUsd, currency, fiatRates) : "Blocked"}
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-[10px] text-slate-500">Pool Share</div>
-              <div className="font-bold tabular-nums">
-                {sim.poolSharePct !== null ? `${sim.poolSharePct.toFixed(2)}%` : "N/A"}
-              </div>
-            </div>
+        </dl>
+        {guidance && <p data-testid="size-decision-cue" className={`mt-1 font-medium ${!sim?.sellable || loss >= 5 ? "text-rose-600" : "cg-ink-warn"}`}>{guidance}</p>}
+        {!sim && !loading && (
+          <div data-testid={error ? "sim-error-banner" : "sim-unverified-banner"} className="cg-ink-warn mt-2">
+            Jupiter check unavailable{error ? ` (${error})` : ""}. Sellability is unknown.{" "}
+            <button type="button" className="min-h-8 font-semibold underline" onClick={() => select(usd, 0, true)}>Retry</button>
           </div>
-        </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap divide-y divide-slate-100 rounded-md border border-slate-200 sm:flex-nowrap sm:divide-x sm:divide-y-0">
-        {slippageTiers.map((tier) => (
-          <div key={tier.usdAmount} className="min-w-0 flex-1 px-3 py-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-500">{formatFiatValue(tier.usdAmount, currency, fiatRates)}</span>
-              <span
-                className={`font-bold tabular-nums ${
-                  !tier.available
-                    ? "text-rose-600"
-                    : (tier.priceImpactPct ?? 0) <= 0.5
-                      ? "text-emerald-700"
-                      : (tier.priceImpactPct ?? 0) <= 2.5
-                        ? "cg-ink-warn"
-                        : "text-rose-600"
-                }`}
-              >
-                {tier.available && tier.priceImpactPct !== null ? `${tier.priceImpactPct.toFixed(2)}%` : "No route"}
-              </span>
-            </div>
-            <div className="mt-0.5 truncate text-[11px] text-slate-500">{tier.routeSummary || "Insufficient liquidity"}</div>
-          </div>
-        ))}
+        )}
       </div>
-    </div>
+      <div className="mt-1 sm:mt-1.5">
+        <p className="text-slate-500">
+          {time && sim && <time dateTime={time} title={time}>Checked {time.slice(11, 19)} UTC. </time>}
+          {mint !== USDC_MINT && "Jupiter USDC estimate. Rates vary. Network fees excluded."}
+        </p>
+      </div>
+      <details className="sm:mt-1">
+        <summary className="w-fit cursor-pointer py-1 font-semibold text-slate-700">Adjust amount &amp; see routes</summary>
+        <input type="range" min={25} max={5000} step={25} value={usd} aria-valuetext={money(usd)}
+          aria-label="Simulate trade size in USD" onChange={(e) => select(Number(e.target.value), 220)}
+          className="h-8 w-full cursor-pointer accent-slate-900" />
+        {sim && <div className="space-y-1 [overflow-wrap:anywhere]">
+          <p>Buy {sim.buyTokensUi == null ? "unavailable" : formatTokenAmount(sim.buyTokensUi, symbol)} {sim.routeBuy && `via ${sim.routeBuy}`}</p>
+          <p>Sell back {sim.routeSell ? `via ${sim.routeSell}` : "unavailable"}</p>
+          {sim.poolSharePct != null && <p>Size relative to CoinGecko liquidity {sim.poolSharePct.toFixed(2)}%</p>}
+          <button type="button" onClick={() => select(usd, 0, true)} className="min-h-8 font-semibold underline">Recheck this amount</button>
+        </div>}
+      </details>
+    </section>
   );
 }

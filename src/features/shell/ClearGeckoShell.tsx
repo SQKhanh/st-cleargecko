@@ -121,6 +121,7 @@ export function ClearGeckoShell({
         { signal: controller.signal }
       );
       if (reqId !== latestReqRef.current) return;
+      if (loaded.mint !== clean) throw new Error("Token mismatch. Please retry.");
       setReport(loaded);
       if (pushHistory && typeof window !== "undefined") {
         const targetPath = `/shield/${loaded.mint}`;
@@ -167,6 +168,9 @@ export function ClearGeckoShell({
   const handleSearchError = useCallback((msg: string | null, clearStaleReport = false) => {
     setErrorMsg(msg);
     if (msg && clearStaleReport) {
+      shieldAbortRef.current?.abort();
+      latestReqRef.current++;
+      setLoadingMint(false);
       setReport(null);
       if (typeof window !== "undefined" && (window.location.search || window.location.pathname !== "/")) {
         window.history.replaceState(null, "", "/");

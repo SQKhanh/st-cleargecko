@@ -188,6 +188,31 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
       reason: "Token-2022 scaled UI / interest balance multiplier active",
     });
   }
+  if (!creatorEval.isRegulatedEntity && (!Number.isFinite(input.priceUsd) || input.priceUsd <= 0)) {
+    triggeredCaps.push({
+      maxScore: 44,
+      code: "MISSING_PRICE_SOURCE",
+      reason: "No verified live spot price from CoinGecko or DEX pools",
+    });
+  }
+  if (!creatorEval.isRegulatedEntity && !input.rpcVerified) {
+    triggeredCaps.push({
+      maxScore: 64,
+      code: "UNVERIFIED_ONCHAIN_RPC",
+      reason: "Solana Mainnet RPC unavailable — on-chain authority & Token-2022 controls unverified",
+    });
+  }
+  if (
+    !creatorEval.isRegulatedEntity &&
+    !unexitableOrNoRoute &&
+    (input.roundTrip250 === null || slipEval.tier250 === undefined)
+  ) {
+    triggeredCaps.push({
+      maxScore: 64,
+      code: "UNVERIFIED_EXIT_ROUTE",
+      reason: "Jupiter exit route could not be verified — confirm sell liquidity before swapping",
+    });
+  }
 
   triggeredCaps.sort((a, b) => a.maxScore - b.maxScore);
   const bindingCap = triggeredCaps[0] ?? null;
@@ -212,7 +237,7 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
 
   if (totalScore >= 75) {
     verdict = "SAFE_TO_SWAP";
-    verdictLabel = "SAFE TO SWAP";
+    verdictLabel = "LOWER RISK";
     verdictColor = "emerald";
   } else if (totalScore < 45) {
     verdict = "HIGH_RUG_RISK";

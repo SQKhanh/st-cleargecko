@@ -1,3 +1,4 @@
+import { evaluateSingleWalletHolding } from "@/services/wallet-holdings.helper";
 import { Keypair } from "@solana/web3.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SAMPLE_WALLET, SOL_MINT, USDC_MINT } from "@/domain/constants";
@@ -215,6 +216,30 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
     mockSolana.inspectPayRecipientAccount.mockResolvedValue({ blocked: false, reason: null });
   });
 
+  it("does not treat a timed-out wallet quote as a zero-value sale or proof of a scam", async () => {
+    mockJup.fetchJupiterQuote.mockRejectedValueOnce(new Error("503"));
+    const holding = await evaluateSingleWalletHolding({
+      candidate: {
+        mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", symbol: "ETH", name: "ETH",
+        decimals: 5, balanceUi: 1000, priceUsd: 10, valueUsd: 10000, priceChange24hPct: null,
+        reserveUsd: 100, listed: false, program: "SPL Token",
+      },
+      checkRpc: true, checkJup: true, checkOverviewFallback: false, batchVol: 0,
+    });
+    expect(holding).toMatchObject({ cashOutUsd: null, quoteUnavailable: true, riskTag: "UNVERIFIED", quarantined: false });
+  });
+
+  it("reports a Jupiter outage as unknown instead of a failed route, even without a custom timeout", async () => {
+    mockJup.fetchRawSlippageQuotes.mockRejectedValueOnce(new Error("503"));
+    const report = await buildTokenShieldReport("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    expect(report.roundTrip250).toBeNull();
+    expect(report.slippageTiers).toEqual([]);
+    expect(report.degradedSources).toContain("Jupiter Swap Quotes");
+    expect(report.hardCaps?.map(cap => cap.code)).toContain("UNVERIFIED_EXIT_ROUTE");
+    expect(report.hardCaps?.map(cap => cap.code)).not.toContain("NO_EXIT_ROUTE");
+    expect(report.score).toBeLessThanOrEqual(64);
+  });
+
   it("INV-20: degrades gracefully via degradedSources[] without 500 when partial CG feeds fail, and sets CDN headers", async () => {
     mockCg.fetchCgTokenTrades.mockRejectedValue(new Error("CG 429"));
     mockCg.fetchCgTopHolders.mockRejectedValue(new Error("CG 503"));
@@ -321,6 +346,13 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
       totalHoldings: 30,
       balances: manyBalances,
     });
+    mockCg.fetchCgWalletBalances.mockResolvedValueOnce({
+      totalValueUsd: 0, totalHoldings: 1, balances: [{ ...manyBalances[1], priceUsd: 0, valueUsd: 0 }],
+    });
+    const unknownReport = await buildWalletSafetyReport(DEFAULT_SAMPLE_WALLET);
+    expect(unknownReport.hygieneVerdict).toBe("UNVALUED");
+    expect(unknownReport.hygieneScore).toBeNull();
+    expect(unknownReport.safeSharePct).toBe(0);
     const covReport = await buildWalletSafetyReport(DEFAULT_SAMPLE_WALLET);
     expect(covReport.walletCoverage?.inspectedCount).toBe(25);
     expect(covReport.walletCoverage?.totalCount).toBe(30);

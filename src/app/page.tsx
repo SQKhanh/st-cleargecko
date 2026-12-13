@@ -72,9 +72,10 @@ export default async function HomePage({
   let initialPresets: PresetItem[] = [];
 
   try {
+    // Radar can finish after hydration. Keep it off the critical path of the token check.
     const softDiscovery = Promise.race([
-      fetchCgDiscovery(),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      fetchCgDiscovery().catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 800)),
     ]);
 
     const [rep, disc] = await Promise.all([
@@ -102,7 +103,7 @@ export default async function HomePage({
         disc.newPools[0];
 
       initialPresets = [
-        { id: "bonk", label: "BONK", tag: "Safe", mint: BONK_MINT },
+        { id: "bonk", label: "BONK", tag: "Meme", mint: BONK_MINT },
         { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
         { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
         { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },

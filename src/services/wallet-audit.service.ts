@@ -46,7 +46,7 @@ export async function buildWalletSafetyReport(
   const cgBalancesOk = cgBalSettled.status === "fulfilled";
   const rpcOk = rpcSettled.status === "fulfilled";
   if (!cgBalancesOk) degradedSources.push("CoinGecko Wallet Balances");
-  if (pnlSettled.status === "rejected") degradedSources.push("CoinGecko Wallet PnL");
+  if (pnlSettled.status === "rejected" || !pnlSettled.value) degradedSources.push("CoinGecko Wallet PnL");
   if (!rpcOk) degradedSources.push("Solana Mainnet RPC Holdings");
   if (fiatSettled.status === "rejected") degradedSources.push("CoinGecko Fiat Rates");
 
@@ -117,6 +117,8 @@ export async function buildWalletSafetyReport(
   );
 
   const holdings = evaluatedHoldings.filter((h) => !h.quarantined);
+  const missingQuoteCount = holdings.filter((h) => h.quoteUnavailable).length;
+  if (missingQuoteCount) degradedSources.push("Jupiter resale estimates");
   const quarantinedHoldings = evaluatedHoldings.filter((h) => h.quarantined);
   const quarantinedPaperUsd = quarantinedHoldings.reduce((s, h) => s + h.valueUsd, 0);
   const inspectedPaperUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
@@ -151,11 +153,9 @@ export async function buildWalletSafetyReport(
     inspectedPaperUsd > 0
       ? holdings.filter((h) => h.riskTag === "SAFE").reduce((s, h) => s + h.valueUsd, 0) /
         inspectedPaperUsd
-      : isEmptyWallet
-        ? 0
-        : 1;
+      : 0;
 
-  const hygieneScore: number | null = isEmptyWallet
+  const hygieneScore: number | null = isEmptyWallet || inspectedPaperUsd <= 0
     ? null
     : Math.max(
         15,
@@ -174,7 +174,7 @@ export async function buildWalletSafetyReport(
 
   const hygieneVerdict: WalletVerdict =
     hygieneScore === null
-      ? "EMPTY_WALLET"
+      ? (isEmptyWallet ? "EMPTY_WALLET" : "UNVALUED")
       : hygieneScore >= 75
         ? "SAFE_TO_SWAP"
         : hygieneScore >= 45
@@ -204,6 +204,7 @@ export async function buildWalletSafetyReport(
     inspectedPaperUsd,
     uninspectedTailUsd,
     realCashOutUsd: totals.realCashOutUsd,
+    missingQuoteCount,
     liquidityHaircutUsd: totals.liquidityHaircutUsd,
     liquidityHaircutPct: totals.liquidityHaircutPct,
     feedDeltaUsd: totals.feedDeltaUsd,
@@ -217,7 +218,9 @@ export async function buildWalletSafetyReport(
       inspectedValuePct,
       uninspectedCount,
     },
-    plainEnglishDigest: isEmptyWallet
+    plainEnglishDigest: hygieneVerdict === "UNVALUED"
+      ? ["No priced balances remain after exclusions. Resale value and wallet score are unknown."]
+      : isEmptyWallet
       ? [
           "No SOL or SPL token balances were found in this wallet address.",
           emptyAtaSummary.emptyAccountCount > 0
@@ -225,13 +228,15 @@ export async function buildWalletSafetyReport(
             : "0 reclaimable empty token accounts waiting to close.",
         ]
       : [
-          `Paper value is ${formatCompactUsd(totals.totalValueUsd)} across ${totalAssetsCount} asset(s); live Jupiter quotes show ${formatCompactUsd(totals.realCashOutUsd)} instant cash-out (${totals.liquidityHaircutPct.toFixed(1)}% liquidity haircut).`,
+          missingQuoteCount
+            ? "Resale estimate incomplete. Retry to check the missing Jupiter quotes."
+            : `Listed value is ${formatCompactUsd(totals.totalValueUsd)}. Estimated resale value is ${formatCompactUsd(totals.realCashOutUsd)} before network fees.`,
           flaggedList.length === 0
             ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
             : materialList.length === 0
-              ? `${(safeShare * 100).toFixed(1)}% of your real dollar value sits in verified safe assets. ${dustList.length} inspected item(s) are harmless < $0.05 spam/airdrop dust — safe to ignore.`
-              : `${materialList.length} token(s) worth ${formatCompactUsd(materialFlaggedUsd)} show thin liquidity, spoofed names, or active creator authority${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
-          pnl && (pnl.totalRealizedPnlUsd !== 0 || pnl.totalUnrealizedPnlUsd !== 0)
+              ? `${(safeShare * 100).toFixed(1)}% of your inspected value is rated lower risk. ${dustList.length} inspected item(s) are below $0.05 each.`
+              : `${materialList.length} token(s) worth ${formatCompactUsd(materialFlaggedUsd)} need review for liquidity, identity or missing checks${dustList.length > 0 ? ` (plus ${dustList.length} <$0.05 dust item(s))` : ""} — tap any row below for a full safety scan.`,
+          !pnl ? "CoinGecko trading history is unavailable." : pnl.totalTokensTraded > 0
             ? `CoinGecko historical PnL across ${pnl.totalTokensTraded.toLocaleString("en-US")} traded tokens: ${pnl.totalRealizedPnlUsd >= 0 ? "+" : ""}${formatCompactUsd(pnl.totalRealizedPnlUsd)} realized.`
             : "No realized DEX trading PnL recorded on CoinGecko for this wallet address yet.",
         ],
@@ -251,7 +256,7 @@ export async function buildWalletSafetyReport(
     provenance: [
       "CoinGecko Analyst API (/wallets/{addr}/balances, /wallets/{addr}/pnl, /token_price, /simple/price)",
       "Solana Mainnet RPC (getBalance, getTokenAccountsByOwner SPL + Token-2022 + Empty ATA Rent)",
-      "Jupiter Quote API v1 (Live Exit Cash-Out Valuation)",
+      "Jupiter Quote API v1 (Resale estimates)",
     ],
     provenanceDetails: [
       buildProvenanceEntry(
