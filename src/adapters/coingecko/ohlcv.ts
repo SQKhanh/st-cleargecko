@@ -10,13 +10,13 @@ interface RawOhlcvPayload {
   };
 }
 
-// Price alignment alone cannot tell two similarly priced assets apart.
-// Some pools omit metadata; honor every explicit side across both reads.
-function matchesSide(payload: RawOhlcvPayload | null, side: "base" | "quote", mint?: string) {
+// CoinGecko OHLCV always places the plotted token in meta.base (even when ?token=quote is queried).
+// Some pools omit metadata; when present, require meta.base to match targetMint and meta.quote not to.
+function matchesPlottedTarget(payload: RawOhlcvPayload | null, mint?: string) {
   if (!mint) return true;
-  const actual = payload?.meta?.[side]?.address;
-  const opposite = payload?.meta?.[side === "base" ? "quote" : "base"]?.address;
-  return (!actual || actual === mint) && opposite !== mint;
+  const metaBase = payload?.meta?.base?.address;
+  const metaQuote = payload?.meta?.quote?.address;
+  return (!metaBase || metaBase === mint) && metaQuote !== mint;
 }
 
 function parseCandles(payload: RawOhlcvPayload | null): OhlcvCandle[] {
@@ -70,17 +70,21 @@ export async function fetchCgPoolOhlcv(
     metaQuote === opts.targetMint;
   const wrongSideBySpot = !isOhlcvAlignedWithSpot(candles, opts.expectedPriceUsd);
 
-  if (opts.tokenSide !== "quote" && (wrongSideByMeta || wrongSideBySpot)) {
+  const firstMetaIdentifiedBase =
+    Boolean(opts.targetMint) &&
+    metaBase === opts.targetMint &&
+    metaQuote !== opts.targetMint;
+
+  if (opts.tokenSide !== "quote" && !firstMetaIdentifiedBase && (wrongSideByMeta || wrongSideBySpot)) {
     const quoteRes = await cgGet<RawOhlcvPayload>(
       `/onchain/networks/solana/pools/${encodeURIComponent(poolAddress)}/ohlcv/${pathSeg}&token=quote`,
       60_000
     );
     const quoteCandles = parseCandles(quoteRes.data);
-    return matchesSide(firstRes.data, "quote", opts.targetMint) &&
-      matchesSide(quoteRes.data, "quote", opts.targetMint) &&
+    return matchesPlottedTarget(quoteRes.data, opts.targetMint) &&
       isOhlcvAlignedWithSpot(quoteCandles, opts.expectedPriceUsd) ? quoteCandles : [];
   }
 
-  return !wrongSideBySpot && matchesSide(firstRes.data, opts.tokenSide ?? "base", opts.targetMint)
+  return !wrongSideBySpot && matchesPlottedTarget(firstRes.data, opts.targetMint)
     ? candles : [];
 }

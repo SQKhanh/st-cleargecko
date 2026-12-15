@@ -25,15 +25,17 @@ it("never substitutes another asset for a similarly priced target, including on 
       return rows.map((c) => c.volume);
     };
     for (const price of [0.15, 1, 6]) {
+      // CoinGecko puts the plotted asset in meta.base for BOTH default reads and &token=quote reads.
       const base = snapshot(target, other, price, 11);
-      const quote = snapshot(other, target, price, 22);
+      const quoteRaw = snapshot(other, target, price, 22);
+      const quoteSwapped = snapshot(target, other, price, 44);
       const unrelated = snapshot(other, USDC_MINT, price, 33);
       expect(await read("base", base)).toEqual([11]);
-      expect(await read("quote", quote)).toEqual([22]);
-      expect(await read("base", quote, snapshot(other, target, price, 44))).toEqual([44]);
-      expect(await read("base", quote, snapshot(other, target, null, 44))).toEqual([]);
-      expect(await read("base", quote, base)).toEqual([]);
-      expect(await read("quote", base)).toEqual([]);
+      expect(await read("quote", quoteSwapped)).toEqual([44]);
+      expect(await read("base", quoteRaw, quoteSwapped)).toEqual([44]);
+      expect(await read("base", quoteRaw, snapshot(target, other, null, 44))).toEqual([]);
+      expect(await read("base", quoteRaw, quoteRaw)).toEqual([]);
+      expect(await read("quote", quoteRaw)).toEqual([]);
       expect(await read("base", unrelated)).toEqual([]);
       expect(await read("quote", unrelated)).toEqual([]);
       for (const divergent of [0.149, 6.001]) {

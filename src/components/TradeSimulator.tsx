@@ -78,11 +78,15 @@ function Simulation({ report, currency }: Props) {
           </div>
         )}
       </div>
-      <div className="mt-1 sm:mt-1.5">
-        <p className="text-slate-500">
-          <QuoteStamp key={usd} sim={sim} loading={loading} onRecheck={() => select(usd, 0, true)} />{" "}
-          {mint !== USDC_MINT && "Jupiter USDC estimate. Rates vary. Network fees excluded."}
-        </p>
+      <div className="mt-1 sm:mt-1.5 text-slate-500">
+        {mint !== USDC_MINT && (
+          <>
+            <p className="flex min-h-9 flex-wrap items-center gap-x-2">
+              <QuoteStamp key={usd} sim={sim} loading={loading} onRecheck={() => select(usd, 0, true)} />
+            </p>
+            <p>Jupiter USDC estimate. Rates vary. Network fees excluded.</p>
+          </>
+        )}
       </div>
       <details className="sm:mt-1">
         <summary className="w-fit cursor-pointer py-1 font-semibold text-slate-700">Adjust amount &amp; see routes</summary>

@@ -21,6 +21,7 @@ export interface CandidateHolding {
   symbol: string;
   name: string;
   decimals: number | null;
+  atomicBalance?: string | null;
   balanceUi: number;
   priceUsd: number;
   valueUsd: number;
@@ -54,15 +55,19 @@ export async function mergeWalletCandidates(params: {
       if (isSol) cgSolDeltaUsd += valueUsd - item.valueUsd;
 
       const prev = candidates.get(mint);
+      const nextAtomic = item.atomicBalance ?? null;
       if (prev) {
         prev.balanceUi += item.balanceUi;
         prev.valueUsd += valueUsd;
+        const summed = prev.atomicBalance && nextAtomic ? String(BigInt(prev.atomicBalance) + BigInt(nextAtomic)) : null;
+        prev.atomicBalance = validAtomic(summed) ? summed : null;
       } else {
         candidates.set(mint, {
           mint,
           symbol: item.symbol || (isSol ? "SOL" : "TOKEN"),
           name: item.name || (isSol ? "Solana" : "Solana Token"),
           decimals: listedDecimals(mint) ?? rpcTokens.get(mint)?.decimals ?? item.decimals,
+          atomicBalance: !isSol ? (rpcTokens.get(mint)?.atomicBalance ?? nextAtomic) : nextAtomic,
           balanceUi: item.balanceUi,
           priceUsd,
           valueUsd,
@@ -103,6 +108,7 @@ export async function mergeWalletCandidates(params: {
         symbol: `${tok.mint.slice(0, 4)}..`,
         name: "Solana Token",
         decimals: tok.decimals,
+        atomicBalance: tok.atomicBalance ?? null,
         balanceUi: tok.balanceUi,
         priceUsd: p?.priceUsd ?? 0,
         valueUsd: tok.balanceUi * (p?.priceUsd ?? 0),
@@ -121,6 +127,7 @@ export async function mergeWalletCandidates(params: {
         symbol: `${tok.mint.slice(0, 4)}..`,
         name: "Unindexed Token",
         decimals: tok.decimals,
+        atomicBalance: tok.atomicBalance ?? null,
         balanceUi: tok.balanceUi,
         priceUsd: 0,
         valueUsd: 0,
@@ -144,8 +151,9 @@ export async function evaluateSingleWalletHolding(params: {
 }): Promise<WalletHoldingRisk> {
   const c = params.candidate;
   const scale = listedDecimals(c.mint) ?? tokenDecimals(c.decimals);
-  const atomic = params.checkJup && scale !== null ? uiAmountToAtomicString(c.balanceUi, scale) : null;
-  const checkJup = validAtomic(atomic) && Number.isSafeInteger(Number(atomic));
+  const exactAtomic = c.atomicBalance && validAtomic(c.atomicBalance) ? c.atomicBalance : null;
+  const atomic = params.checkJup ? (exactAtomic ?? (scale !== null ? uiAmountToAtomicString(c.balanceUi, scale) : null)) : null;
+  const checkJup = validAtomic(atomic);
   const unknownAmount = params.checkJup && !checkJup;
   let quoteUnavailable = false;
   const [sec, info, sellQuote, ovRes] = await Promise.all([
@@ -213,7 +221,7 @@ export async function evaluateSingleWalletHolding(params: {
         volume24hUsd,
       });
 
-  const quarantine = isExempt || quoteUnavailable || unknownAmount
+  const quarantine = isExempt || quoteUnavailable || (unknownAmount && !spoofWarning)
     ? { quarantined: false, reason: null }
     : classifyPhantomSpoofAirdrop({
         symbol: c.symbol,

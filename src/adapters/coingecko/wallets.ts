@@ -1,4 +1,4 @@
-import { decimalValue, tokenDecimals } from "@/domain/quote-amounts";
+import { decimalValue, tokenDecimals, validAtomic } from "@/domain/quote-amounts";
 import type { WalletPnlSummary } from "@/domain/types";
 import { cgGet, parseNullableNum, parseNum } from "./client";
 
@@ -8,6 +8,7 @@ export interface RawCgWalletBalanceItem {
   name: string;
   symbol: string;
   decimals: number | null;
+  atomicBalance?: string | null;
   coingeckoCoinId: string | null;
   balanceUi: number;
   priceUsd: number;
@@ -44,6 +45,7 @@ export async function fetchCgWalletBalances(walletAddress: string): Promise<{
     name: String(b.name || "Solana Token"),
     symbol: String(b.symbol || "TOKEN"),
     decimals: tokenDecimals(b.decimals),
+    atomicBalance: validAtomic(b.balance_raw) ? b.balance_raw : null,
     coingeckoCoinId: typeof b.coingecko_coin_id === "string" ? b.coingecko_coin_id : null,
     balanceUi: parseNum(b.balance, 0),
     priceUsd: parseNum(b.price_usd, 0),

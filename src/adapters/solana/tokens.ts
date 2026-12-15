@@ -1,6 +1,6 @@
 import { unknownMintSecurity } from "@/domain/validation/mint-security";
 import { LAMPORTS_PER_SOL, SPL_TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from "@/domain/constants";
-import { tokenDecimals } from "@/domain/quote-amounts";
+import { tokenDecimals, validAtomic } from "@/domain/quote-amounts";
 import type { EmptyTokenAccountInfo, OnchainSecurityState } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { cachedFetch } from "@/infra/cache";
@@ -129,6 +129,7 @@ export interface RawWalletTokenHolding {
   mint: string;
   balanceUi: number;
   decimals: number | null;
+  atomicBalance?: string | null;
   program: "SPL Token" | "Token-2022";
 }
 
@@ -209,8 +210,15 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
           throw new Error("Incomplete Solana token balance.");
         }
         const prev = merged.get(mint);
-        if (prev) prev.balanceUi += uiAmount;
-        else merged.set(mint, { mint, balanceUi: uiAmount, decimals, program });
+        const rawAtomic = validAtomic(rawAmt) ? rawAmt : null;
+        if (prev) {
+          prev.balanceUi += uiAmount;
+          prev.atomicBalance = prev.atomicBalance && rawAtomic
+            ? String(BigInt(prev.atomicBalance) + BigInt(rawAtomic))
+            : null;
+        } else {
+          merged.set(mint, { mint, balanceUi: uiAmount, decimals, atomicBalance: rawAtomic, program });
+        }
       }
     };
 

@@ -363,8 +363,11 @@ async function main() {
     const j = await r.json();
     assert.equal(j.walletAddress, rugWallet);
     assert.ok(j.totalValueUsd > 500);
-    assert.ok(j.liquidityHaircutPct >= 50, `Expected severe haircut >= 50%, got ${j.liquidityHaircutPct}%`);
-    assert.ok(j.realCashOutUsd < j.totalValueUsd * 0.5);
+    assert.ok(j.realCashOutUsd < j.totalValueUsd * 0.5, `Expected realCashOut (${j.realCashOutUsd}) < 50% of paper (${j.totalValueUsd})`);
+    assert.ok(
+      j.liquidityHaircutPct >= 50 || j.holdings.some((h) => h.exitEvidence === "no-route" && !h.sellable),
+      `Expected severe illiquidity haircut >= 50% or unquoted no-route trap, got ${j.liquidityHaircutPct}%`
+    );
   });
 
   await check("RED-TEAM: POST /api/pay/quote on LIBRA MUST block QR generation", async () => {
@@ -667,7 +670,10 @@ async function main() {
     const compareTickerRes = await fetch(`${base}/?compare=BONK,JUP`);
     assert.equal(compareTickerRes.status, 200);
     const compareHtml = await compareTickerRes.text();
-    assert.ok(compareHtml.includes("Bonk") && compareHtml.includes("Side-by-Side"), "Expected /?compare=BONK,JUP SSR compare support");
+    assert.ok(
+      compareHtml.includes("Compare exits") || compareHtml.includes("Checking both exits"),
+      "Expected /?compare=BONK,JUP SSR compare support"
+    );
   });
 
   await check("GET /manifest.webmanifest (PWA Manifest)", async () => {

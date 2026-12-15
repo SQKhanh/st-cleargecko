@@ -55,7 +55,7 @@ export function WalletDigestAndPnl({
       {valued && (
         <section data-testid="wallet-exit-evidence" className="cg-surface space-y-2 p-3 sm:p-4">
           <h3 className="text-base font-semibold text-slate-900">How much could I sell?</h3>
-          <dl className="grid grid-cols-2 gap-3 text-xs text-slate-600 sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 text-xs text-slate-600 sm:flex sm:flex-wrap sm:items-start sm:justify-between sm:gap-6">
             <div>
               <dt>Listed after exclusions</dt>
               <dd className="text-lg font-semibold text-slate-900 tabular-nums [overflow-wrap:anywhere]">{money(report.totalValueUsd)}</dd>

@@ -271,6 +271,23 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
     expect(holding).toMatchObject({ cashOutUsd: null, quoteUnavailable: true, riskTag: "UNVERIFIED", quarantined: false });
   });
 
+  it("quotes and quarantines u64 spoof balances exceeding Number.MAX_SAFE_INTEGER", async () => {
+    mockCg.fetchCgTokenInfo.mockResolvedValueOnce(null);
+    mockJup.fetchJupiterQuote.mockResolvedValueOnce(null);
+    const holding = await evaluateSingleWalletHolding({
+      candidate: {
+        mint: "HVsTZQBmomA6PvRbHfqFs897ApeLTdjKDE41CDNx6Pxk", symbol: "ETH", name: "Ethereum",
+        decimals: 9, atomicBalance: "9857485000000000", balanceUi: 9857485, priceUsd: 17.35,
+        valueUsd: 171_056_254, priceChange24hPct: null, reserveUsd: 101_000_000, listed: false, program: "SPL Token",
+      },
+      checkRpc: true, checkJup: true, checkOverviewFallback: false, batchVol: 0,
+    });
+    expect(mockJup.fetchJupiterQuote).toHaveBeenCalledWith(
+      "HVsTZQBmomA6PvRbHfqFs897ApeLTdjKDE41CDNx6Pxk", USDC_MINT, "9857485000000000", 150
+    );
+    expect(holding).toMatchObject({ quarantined: true, sellable: false, exitEvidence: "no-route" });
+  });
+
   it("reports a Jupiter outage as unknown instead of a failed route, even without a custom timeout", async () => {
     mockJup.fetchRawSlippageQuotes.mockRejectedValueOnce(new Error("503"));
     const report = await buildTokenShieldReport("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
