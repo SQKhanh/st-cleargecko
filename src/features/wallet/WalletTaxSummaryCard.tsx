@@ -57,7 +57,7 @@ export function WalletTaxSummaryCard({
             type="button"
             data-testid="wallet-copy-link-btn"
             onClick={() => void copy(shareUrl, "wallet-link")}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
           >
             {isCopied("wallet-link") ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5" />}
             {isCopied("wallet-link") ? "Copied Link" : "Copy Wallet Link"}
@@ -67,7 +67,7 @@ export function WalletTaxSummaryCard({
             type="button"
             data-testid="wallet-export-csv-btn"
             onClick={handleDownloadCsv}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
           >
             <Download className="h-3.5 w-3.5 text-emerald-600" />
             Export CSV
@@ -77,7 +77,7 @@ export function WalletTaxSummaryCard({
             type="button"
             data-testid="wallet-print-summary-btn"
             onClick={handlePrint}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:min-h-0"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:min-h-0"
           >
             <Printer className="h-3.5 w-3.5" />
             Print summary
@@ -109,7 +109,7 @@ export function WalletTaxSummaryCard({
             <button
               type="button"
               onClick={() => onInspectToken(insights.topGainer!.address)}
-              className="mt-1 flex items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline tabular-nums"
+              className="mt-1 flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-emerald-700 hover:underline tabular-nums sm:min-h-0"
             >
               <span>{insights.topGainer.symbol}</span>
               <span>{formatSignedCompactFiat(insights.topGainer.realizedPnlUsd, currency, report.fiatRates)}</span>
@@ -128,7 +128,7 @@ export function WalletTaxSummaryCard({
             <button
               type="button"
               onClick={() => onInspectToken(insights.topLoser!.address)}
-              className="mt-1 flex items-center gap-1.5 text-sm font-bold text-rose-600 hover:underline tabular-nums"
+              className="mt-1 flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-rose-600 hover:underline tabular-nums sm:min-h-0"
             >
               <span>{insights.topLoser.symbol}</span>
               <span>{formatSignedCompactFiat(insights.topLoser.realizedPnlUsd, currency, report.fiatRates)}</span>
@@ -158,7 +158,7 @@ export function WalletTaxSummaryCard({
                 key={`${item.mint}-${item.riskLevel}`}
                 type="button"
                 onClick={() => onInspectToken(item.mint)}
-                className="inline-flex items-center gap-1 rounded border border-current/25 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-900"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded border border-current/25 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-900 sm:min-h-0 sm:px-2"
               >
                 <span>{item.symbol}</span>
                 <span className="opacity-70">

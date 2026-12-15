@@ -65,7 +65,7 @@ export function DeepMarketExplorer({
               type="button"
               aria-pressed={sectionTab === id}
               onClick={() => setSectionTab(id)}
-              className={`min-h-[38px] rounded px-2.5 py-1 transition-colors sm:min-h-0 ${
+              className={`min-h-[44px] rounded px-2.5 py-1 transition-colors sm:min-h-0 ${
                 sectionTab === id ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -92,7 +92,7 @@ export function DeepMarketExplorer({
                 data-radar-tab={id}
                 aria-pressed={radarTab === id}
                 onClick={() => setRadarTab(id)}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-md border px-2.5 py-1 sm:min-h-0 ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-2.5 py-1 sm:min-h-0 ${
                   radarTab === id ? "cg-pill-active" : "cg-pill-inactive"
                 }`}
               >
@@ -127,14 +127,14 @@ export function DeepMarketExplorer({
                       #{h.rank} {h.address.slice(0, 6)}...{h.address.slice(-4)}
                       {h.label ? ` (${h.label})` : ""}
                     </code>
-                    <a href={`https://solscan.io/account/${h.address}`} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-slate-700">
+                    <a href={`https://solscan.io/account/${h.address}`} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-slate-400 hover:text-slate-700 sm:min-h-0 sm:min-w-0">
                       <ExternalLink className="h-3 w-3" />
                     </a>
                     {onInspectWallet && (
                       <button
                         type="button"
                         onClick={() => onInspectWallet(h.address)}
-                        className="cg-tone-safe rounded border px-1.5 py-0.5 font-sans text-[10px] font-semibold"
+                        className="cg-tone-safe inline-flex min-h-[44px] items-center rounded border px-2 py-0.5 font-sans text-[10px] font-semibold sm:min-h-0 sm:px-1.5"
                       >
                         Audit Wallet
                       </button>
@@ -168,7 +168,7 @@ export function DeepMarketExplorer({
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-slate-900 tabular-nums">{formatFiatValue(t.volumeUsd, currency, fiatRates)}</span>
                     {t.txHash && (
-                      <a href={`https://solscan.io/tx/${t.txHash}`} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-slate-700">
+                      <a href={`https://solscan.io/tx/${t.txHash}`} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-slate-400 hover:text-slate-700 sm:min-h-0 sm:min-w-0">
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}

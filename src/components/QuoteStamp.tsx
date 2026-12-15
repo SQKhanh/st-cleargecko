@@ -64,7 +64,7 @@ export function QuoteStamp({ sim, loading, onRecheck }: Props) {
           onBlur={() => setFocused(false)}
           onClick={loading ? undefined : onRecheck}
           onKeyDown={e => { if ((e.repeat || loading) && (e.key === "Enter" || e.key === " ")) e.preventDefault(); }}
-          className="min-h-9 px-1 font-semibold underline underline-offset-2 aria-disabled:opacity-60"
+          className="inline-flex min-h-[44px] items-center px-1.5 font-semibold underline underline-offset-2 aria-disabled:opacity-60 sm:min-h-7 sm:px-1"
         >
           {loading ? "Checking…" : sim ? "Recheck estimate" : "Retry"}
         </button>

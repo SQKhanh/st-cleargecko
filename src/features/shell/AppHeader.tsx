@@ -100,7 +100,7 @@ export function AppHeader({
             <span className="hidden md:inline">Guide</span>
           </button>
 
-          <div className="relative inline-flex min-h-[44px] items-center rounded-md border border-slate-200 bg-white transition-colors hover:border-slate-300 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-600 sm:min-h-0">
+          <div className="relative inline-flex min-h-[46px] items-center rounded-md border border-slate-200 bg-white transition-colors hover:border-slate-300 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-600 sm:min-h-0">
             <span className="pointer-events-none flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 sm:px-2.5 sm:text-xs">
               <span className="min-[375px]:hidden">{FIAT_CONFIG[currency].code}</span>
               <span className="hidden min-[375px]:inline">

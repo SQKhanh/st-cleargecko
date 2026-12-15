@@ -53,7 +53,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
                 key={key}
                 type="button"
                 onClick={() => setRiskFilter(key)}
-                className={`min-h-[38px] rounded px-2.5 py-1 transition-colors sm:min-h-0 sm:py-0.5 ${
+                className={`min-h-[44px] min-w-[44px] rounded px-3 py-1 transition-colors sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-0.5 ${
                   riskFilter === key ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -68,7 +68,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
             <button
               type="button"
               onClick={() => setHideDust((v) => !v)}
-              className={`min-h-[38px] rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
+              className={`min-h-[44px] rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                 hideDust ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
               }`}
             >
@@ -133,7 +133,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
                   <button
                     type="button"
                     onClick={() => onInspectToken(h.mint)}
-                    className="inline-flex min-h-[38px] items-center rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-900 hover:text-white sm:min-h-0"
+                    className="inline-flex min-h-[44px] items-center rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-900 hover:text-white sm:min-h-0"
                   >
                     Check Shield
                   </button>
@@ -141,7 +141,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
                     <button
                       type="button"
                       onClick={() => onPayWithToken(h.mint)}
-                      className="cg-tone-safe inline-flex min-h-[38px] items-center rounded border px-2.5 py-1 text-xs font-semibold sm:min-h-0"
+                      className="cg-tone-safe inline-flex min-h-[44px] items-center rounded border px-2.5 py-1 text-xs font-semibold sm:min-h-0"
                     >
                       Pay With This Token
                     </button>

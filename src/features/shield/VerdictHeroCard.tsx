@@ -67,7 +67,7 @@ export function VerdictHeroCard({
   const reasonText = reasons.length ? reasons : [report.hardCapApplied?.reason || "Review the detailed checks before proceeding."];
 
   return (
-    <section data-tour="verdict-card" className={embedded ? "space-y-1.5 sm:space-y-3" : "cg-surface p-4 sm:p-5 space-y-3.5"}>
+    <section data-tour="verdict-card" className={embedded ? "space-y-1.5 sm:space-y-2" : "cg-surface p-4 sm:p-5 space-y-3.5"}>
       <div className="flex flex-col gap-1.5 sm:gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex w-full items-start gap-2 sm:gap-3 sm:w-auto sm:min-w-0 sm:flex-1">
           <TokenAvatar imageUrl={report.imageUrl} symbol={report.symbol} size="md" />
@@ -100,11 +100,11 @@ export function VerdictHeroCard({
               )}
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <button
                 type="button"
                 onClick={() => void copy(report.mint, "mint")}
-                className="cg-code inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600 transition-colors hover:bg-slate-100"
+                className="cg-code inline-flex min-h-[44px] items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] text-slate-600 transition-colors hover:bg-slate-100 sm:min-h-0 sm:px-2"
                 title="Copy token mint address"
               >
                 {report.mint.slice(0, 6)}...{report.mint.slice(-6)}
@@ -114,7 +114,7 @@ export function VerdictHeroCard({
                 href={`https://solscan.io/token/${report.mint}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
+                className="inline-flex min-h-[44px] items-center gap-1 px-1.5 font-medium text-slate-600 hover:text-slate-900 sm:min-h-0 sm:px-0"
               >
                 Solscan <ExternalLink className="h-3 w-3" />
               </a>
@@ -130,7 +130,7 @@ export function VerdictHeroCard({
             aria-expanded={compareOpen}
             aria-controls={compareOpen ? compareId : undefined}
             onClick={onToggleCompare}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-8 sm:px-2.5"
           >
             <ArrowLeftRight className="h-3 w-3" />
             {compareOpen ? "Hide Compare" : "Compare"}
@@ -140,7 +140,7 @@ export function VerdictHeroCard({
               type="button"
               onClick={onToggleWatchlist}
               aria-pressed={isWatchlisted}
-              className={`inline-flex items-center gap-1 rounded-md border min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-8 sm:px-2.5 ${
                 isWatchlisted ? "cg-tone-safe" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -157,7 +157,7 @@ export function VerdictHeroCard({
                 "shield-link"
               )
             }
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-8 sm:px-2.5"
           >
             {isCopied("shield-link") ? (
               <>

@@ -95,7 +95,7 @@ export function PayView({
                   key={amt}
                   type="button"
                   onClick={() => setFiatAmount(amt)}
-                  className="inline-flex min-h-[38px] items-center rounded-md border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 tabular-nums transition-colors hover:bg-slate-100 sm:min-h-0"
+                  className="inline-flex min-h-[44px] items-center rounded-md border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 tabular-nums transition-colors hover:bg-slate-100 sm:min-h-0"
                 >
                   {Number(amt).toLocaleString("en-US")} {activeCurrencyCfg.code}
                 </button>
@@ -121,7 +121,7 @@ export function PayView({
                   <button
                     type="button"
                     onClick={() => setRecipient(connectedWallet)}
-                    className="inline-flex items-center text-xs font-semibold text-emerald-700 hover:underline"
+                    className="inline-flex min-h-[44px] items-center text-xs font-semibold text-emerald-700 hover:underline sm:min-h-0"
                   >
                     Use mine
                   </button>
@@ -171,7 +171,7 @@ export function PayView({
             type="button"
             onClick={() => void fetchQuote()}
             disabled={loading}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:min-h-[42px]"
           >
             {loading ? (
               <>
@@ -198,7 +198,7 @@ export function PayView({
                   type="button"
                   data-testid="pay-reset-link-btn"
                   onClick={resetFromDeepLinkError}
-                  className="shrink-0 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-900"
+                  className="min-h-[44px] shrink-0 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-900 sm:min-h-0"
                 >
                   Reset Form
                 </button>

@@ -55,7 +55,7 @@ export function ShellShieldSection(props: ShellShieldSectionProps) {
   } = props;
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       <TokenSearchBar
         currency={currency}
         report={report}

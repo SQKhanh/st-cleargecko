@@ -80,7 +80,7 @@ export function TokenPresetsBar({
               type="button"
               aria-pressed={isActive}
               onClick={() => onSelectMint(p.mint)}
-              className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-1 py-1 text-xs font-semibold transition-colors sm:min-h-8 sm:px-2.5 max-sm:last:hidden ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-1 py-1 text-xs font-semibold transition-colors sm:min-h-8 sm:px-2.5 max-sm:last:hidden ${
                 isActive ? "cg-pill-active" : "cg-pill-inactive"
               }`}
             >

@@ -24,7 +24,7 @@
 
 ![Solana Pay blocks a LIBRA invoice and offers alternative payment tokens without displaying a QR code](docs/screenshots/02-pay-with-any-token.png)
 
-These captures use public data from December 13, 2026. Prices, routes, balances and risk ratings can change. **Watch** saves a baseline in your browser so you can check how price, liquidity and the rating move over time.
+These captures use public data from December 16, 2026. Prices, routes, balances and risk ratings can change. **Watch** saves a baseline in your browser so you can check how price, liquidity and the rating move over time.
 
 ## How CoinGecko API is used
 

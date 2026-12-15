@@ -216,16 +216,16 @@ export function ClearGeckoShell({
           onOpenQuickJump={() => setQuickJumpOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-3 py-3 sm:px-6 sm:py-4">
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-3 py-2.5 sm:px-6 sm:py-2.5">
           {currency !== "usd" && mode !== "pay" && (
             <p data-testid="dashboard-fx-note" className="mb-2 text-xs text-slate-600">
               {currency.toUpperCase()} amounts are estimates converted from USD. A preset rate may apply if live rates are unavailable.
             </p>
           )}
           {walletNotice && (
-            <div className="cg-surface mb-3 flex items-center justify-between gap-3 px-4 py-2.5 text-xs text-slate-700">
+            <div className="cg-surface mb-2.5 flex items-center justify-between gap-3 px-4 py-2 text-xs text-slate-700">
               <span>{walletNotice}</span>
-              <button type="button" onClick={dismissWalletNotice} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={dismissWalletNotice} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-slate-400 hover:text-slate-700 sm:min-h-0 sm:min-w-0">
                 <X className="h-4 w-4" />
               </button>
             </div>

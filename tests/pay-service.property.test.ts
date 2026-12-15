@@ -57,6 +57,24 @@ describe("Payment service: cross-layer identity and rounding",()=>{
     expect(deps.qr).not.toHaveBeenCalled();
   });
 
+  it("blocks HIGH_RUG_RISK tokens without emitting a QR or calling Jupiter even when live spot price is 0", async () => {
+    deps.shield.mockResolvedValueOnce({
+      ...report(6),
+      priceUsd: 0,
+      priceIsFresh: false,
+      priceFetchedAt: null,
+      score: 28,
+      verdict: "HIGH_RUG_RISK",
+      holders: { top1Pct: 25, top10Pct: 98.8 },
+    });
+    const blocked = await buildPayQuote({ ...invoice, fiatAmount: 25 });
+    expect(blocked.safetyBlocked).toBe(true);
+    expect(blocked.qrDataUrl).toBe("");
+    expect(blocked.solanaPayUri).toBe("");
+    expect(deps.resale).not.toHaveBeenCalled();
+    expect(deps.qr).not.toHaveBeenCalled();
+  });
+
   it("checks the original spot again after resale and after the inert QR codec", async () => {
     const start = 1_700_000_000_000;
     vi.useFakeTimers({ toFake: ["Date"] });

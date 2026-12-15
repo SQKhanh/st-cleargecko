@@ -56,14 +56,14 @@ export function WatchlistBar({
             data-testid="watchlist-check-drift"
             disabled={checkingDrift}
             onClick={onCheckDrift}
-            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1 rounded border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 sm:min-h-0 sm:px-2 sm:py-0.5"
           >
             <RefreshCw className={`h-3 w-3 text-emerald-600 ${checkingDrift ? "animate-spin" : ""}`} />
             {checkingDrift ? "Checking..." : "Check Drift"}
           </button>
         )}
         {onToggleAutoRefresh && (
-          <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-slate-500 select-none">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 text-[11px] font-medium text-slate-500 select-none sm:min-h-0">
             <input
               type="checkbox"
               data-testid="watchlist-auto-30s"
@@ -91,14 +91,14 @@ export function WatchlistBar({
         return (
           <div
             key={item.mint}
-            className={`inline-flex min-h-[38px] max-w-full items-center rounded border text-xs font-semibold transition-colors sm:min-h-0 ${
+            className={`inline-flex min-h-[44px] max-w-full items-center rounded border text-xs font-semibold transition-colors sm:min-h-0 ${
               isActive ? "cg-tone-safe" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
             }`}
           >
             <button
               type="button"
               onClick={() => onSelectMint(item.mint)}
-              className="inline-flex min-h-[38px] min-w-0 flex-wrap items-center gap-1.5 py-0.5 pl-2.5 pr-1 sm:min-h-0"
+              className="inline-flex min-h-[44px] min-w-0 flex-wrap items-center gap-1.5 py-0.5 pl-2.5 pr-1 sm:min-h-0"
             >
               <span className="max-w-[72px] truncate">{item.symbol}</span>
               <span className={`cg-code text-[10px] ${badgeTone}`}>{item.score}</span>
@@ -159,7 +159,7 @@ export function WatchlistBar({
               type="button"
               aria-label={`Remove ${item.symbol} from watchlist`}
               onClick={() => onRemoveMint(item.mint)}
-              className="mr-0.5 inline-flex min-h-[38px] min-w-[34px] items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-rose-600 sm:min-h-0 sm:min-w-0 sm:p-1"
+              className="mr-0.5 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-rose-600 sm:min-h-0 sm:min-w-0 sm:p-1"
             >
               <X className="h-3 w-3" />
             </button>

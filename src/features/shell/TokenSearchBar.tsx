@@ -198,7 +198,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                   if (searchResults.length > 0) setDropdownOpen(true);
                 }}
                 placeholder="Token or mint"
-                className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-8 pl-8.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white"
+                className="min-h-[44px] w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-10 pl-8.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white sm:min-h-0 sm:pr-8"
               />
               {query && (
                 <button
@@ -212,7 +212,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
                     onSetError(null);
                     setDropdownOpen(false);
                   }}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                  className="absolute top-1/2 right-1 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 sm:right-2 sm:min-h-0 sm:min-w-0"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -222,7 +222,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
             <button
               type="submit"
               disabled={loadingMint}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:text-sm"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 sm:min-h-0 sm:px-3.5 sm:text-sm"
             >
               {loadingMint ? (
                 <>
@@ -277,7 +277,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
               <button
                 type="button"
                 onClick={onRetry}
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-900"
+                className="inline-flex min-h-[44px] items-center rounded border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-900 sm:min-h-0 sm:px-2"
               >
                 Retry
               </button>
@@ -286,7 +286,7 @@ export function TokenSearchBar(props: TokenSearchBarProps) {
               type="button"
               aria-label="Dismiss search error"
               onClick={onDismissError}
-              className="rounded p-1 hover:bg-slate-200"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded p-1 hover:bg-slate-200 sm:min-h-0 sm:min-w-0"
             >
               <X className="h-3.5 w-3.5" />
             </button>

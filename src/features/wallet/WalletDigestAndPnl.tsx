@@ -49,7 +49,7 @@ export function WalletDigestAndPnl({
         <div data-testid="excluded-value" className="cg-tone-caution rounded-md border p-3 text-sm">
           <strong className="tabular-nums">{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)} excluded from the total. </strong>
           {report.quarantinedCount} suspicious {report.quarantinedCount === 1 ? "balance has" : "balances have"} a listed price. That does not guarantee a sale.
-          {" "}<a href="#excluded-assets" className="font-semibold underline">See excluded assets</a>
+          {" "}<a href="#excluded-assets" className="inline-flex min-h-[44px] items-center font-semibold underline sm:inline sm:min-h-0">See excluded assets</a>
         </div>
       )}
       {valued && (
@@ -78,7 +78,7 @@ export function WalletDigestAndPnl({
               <strong>{money(exit.checkedUsd - exit.estimatedUsd)} below list on quoted holdings. </strong>
             )}
             {exit.checkedCount ? "Estimates are capped at each listed price and exclude network fees. " : "No sale amount confirmed. "}
-            <a className="font-semibold underline underline-offset-2" href="#wallet-holdings">Review balances</a>
+            <a className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2 sm:inline sm:min-h-0" href="#wallet-holdings">Review balances</a>
           </p>
         </section>
       )}
@@ -101,7 +101,7 @@ export function WalletDigestAndPnl({
               <button
                 type="button"
                 onClick={() => void copyWeeklyDigest()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
               >
                 {isCopied("digest") ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                 {isCopied("digest") ? "Copied Digest" : "Copy Digest"}
@@ -201,7 +201,7 @@ export function WalletDigestAndPnl({
               <button
                 type="button"
                 onClick={() => onSelectWalletPreset(TRADER_SAMPLE_WALLET)}
-                className="font-semibold text-emerald-700 underline underline-offset-2"
+                className="inline-flex min-h-[44px] items-center font-semibold text-emerald-700 underline underline-offset-2 sm:inline sm:min-h-0"
               >
                 View trader example
               </button>{" "}
@@ -209,7 +209,7 @@ export function WalletDigestAndPnl({
               <button
                 type="button"
                 onClick={() => onSelectWalletPreset(RUG_TRAP_WALLET)}
-                className="font-semibold text-rose-600 underline underline-offset-2"
+                className="inline-flex min-h-[44px] items-center font-semibold text-rose-600 underline underline-offset-2 sm:inline sm:min-h-0"
               >
                 view thin liquidity example
               </button>.
@@ -254,7 +254,7 @@ export function WalletDigestAndPnl({
                       key={t.address}
                       type="button"
                       onClick={() => onInspectToken(t.address)}
-                      className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs transition-colors hover:bg-white"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs transition-colors hover:bg-white sm:min-h-0"
                     >
                       <span className="font-semibold text-slate-800">{t.symbol}</span>
                       <span className={`font-bold tabular-nums ${t.realizedPnlUsd >= 0 ? "text-emerald-700" : "text-rose-600"}`}>

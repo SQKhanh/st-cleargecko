@@ -24,14 +24,14 @@ export function PaySplitSelector({ splitCount, onChangeSplitCount }: PaySplitSel
             type="button"
             data-testid={`split-btn-${n}`}
             onClick={() => onChangeSplitCount(n)}
-            className={`min-h-[38px] rounded border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors sm:min-h-0 ${
+            className={`min-h-[44px] rounded border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors sm:min-h-0 ${
               splitCount === n ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
             }`}
           >
             {n === 1 ? "Full (÷1)" : `÷${n}`}
           </button>
         ))}
-        <label className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+        <label className="inline-flex min-h-[44px] items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 sm:min-h-0">
           <span>Custom</span>
           <input
             type="number"

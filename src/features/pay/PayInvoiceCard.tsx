@@ -38,7 +38,7 @@ export function PayInvoiceCard({
           href="https://www.coingecko.com/en/api"
           target="_blank"
           rel="noreferrer"
-          className="max-w-full shrink-0 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-900"
+          className="inline-flex min-h-[44px] max-w-full shrink-0 items-center rounded border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-900 sm:min-h-0 sm:px-2"
         >
           CoinGecko FX + Jupiter
         </a>
@@ -63,11 +63,11 @@ export function PayInvoiceCard({
               : "ClearGecko refuses to generate a Solana Pay QR unless destination wallet and token check pass safely."}
           </p>
           {onRetry && errorKind === "token" && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="mt-3 rounded border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-900"
-            >
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-3 inline-flex min-h-[44px] items-center rounded border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-900 sm:min-h-0"
+              >
               Retry Live Check
             </button>
           )}
@@ -93,21 +93,21 @@ export function PayInvoiceCard({
                 <button
                   type="button"
                   onClick={() => onSwitchToken(USDC_MINT)}
-                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="min-h-[44px] rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 sm:min-h-0"
                 >
                   Switch to USDC
                 </button>
                 <button
                   type="button"
                   onClick={() => onSwitchToken(SOL_MINT)}
-                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                  className="min-h-[44px] rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 sm:min-h-0"
                 >
                   Switch to SOL
                 </button>
                 <button
                   type="button"
                   onClick={() => onSwitchToken(BONK_MINT)}
-                  className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                  className="min-h-[44px] rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 sm:min-h-0"
                 >
                   Switch to BONK
                 </button>
@@ -146,11 +146,14 @@ export function PayInvoiceCard({
             )}
             <div className="cg-inset mt-2.5 flex w-full items-start gap-2 rounded-md border p-2.5 text-xs">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
+              <div className="space-y-1">
                 <div className="font-semibold">Recipient gets {quote.payTokenSymbol}. No automatic conversion.</div>
-                <div className="mt-0.5 text-[11px] opacity-90">
+                <div className="text-[11px] opacity-90">
                   {quote.liquidityMessage}
                   {quote.poolReserveUsd !== null && <> Pool depth: {formatCompactFiat(quote.poolReserveUsd, currency, quote.fiatRates)}.</>}
+                </div>
+                <div data-testid="pay-tolerance-note" className="text-[11px] text-slate-600">
+                  Assumes 1 USDC = US$1. Non-USD FX &amp; &le; 1% precision tolerance enforced (missing rates or &gt; 1% error block QR).
                 </div>
               </div>
             </div>
@@ -162,7 +165,7 @@ export function PayInvoiceCard({
                 <button
                   type="button"
                   onClick={() => void copy(quote.solanaPayUri, "pay-uri")}
-                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-[40px]"
                 >
                   {isCopied("pay-uri") ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 shrink-0" />}
                   {isCopied("pay-uri") ? "Copied URI" : "Copy Pay URI"}
@@ -173,7 +176,7 @@ export function PayInvoiceCard({
                     type="button"
                     data-testid="copy-invoice-link-btn"
                     onClick={() => void copy(shareInvoiceUrl, "pay-link")}
-                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-[40px]"
                   >
                     {isCopied("pay-link") ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5 shrink-0" />}
                     {isCopied("pay-link") ? "Copied Link" : "Copy details link"}
@@ -184,7 +187,7 @@ export function PayInvoiceCard({
               {shareInvoiceUrl && <p className="text-xs text-slate-500">The details link creates a new quote and reference when opened.</p>}
               <a
                 href={quote.solanaPayUri}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:min-h-[42px]"
               >
                 Open Wallet <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </a>

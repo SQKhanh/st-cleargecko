@@ -1,7 +1,7 @@
 # Architecture Constitution, Invariants & Refactor Blueprint (`03-ARCHITECTURE.md`)
 
-> **Document Status:** `ClearGecko v13.2 Flagship Architecture`  
-> **Baseline (`aad8f13` -> `v13.2`):** `v13.2` (`164` modules `<= 300` LOC, `602` deps, `0` `depcruise` violations, `84/84` Vitest tests, `APP_VERSION = "13.2.0"` SSOT) adds Round #16 pixel/ergonomic fixes (`VerdictHeroCard` `sm:flex-row` non-overlap & `whitespace-nowrap` verdict badge, `HistogramSeries` `lastValueVisible: false`, pixel-centered Header currency `<select>` wrapper, above-the-fold CoinGecko attribution, plain-English Watchlist Drift tooltips, `Top Holders (8)` count parity, opaque avatar cache render), maintains `0 groups, 0 hits` on `kill_ai_slop_scan.mjs`, and preserves all `INV-01..INV-34`.
+> **Document Status:** `ClearGecko R30-B / Round #19 Architecture`  
+> **Baseline (`191` tests):** `183` modules `<= 300` LOC, `>= 709` deps, `0` `depcruise` violations, **`31/31` Vitest suites (`191` tests)**, `APP_VERSION = "13.2.0"` SSOT, `0 groups, 0 hits` on `kill_ai_slop_scan`, HSTS + Strict Nonce CSP + CDN `no-store` on degraded quotes, and all `INV-01..INV-34`.
 
 ### `ClearGecko v13.2` Wave 2 Invariants (`INV-32` .. `INV-34`)
 - **`INV-32` (Two-Sided Pre-Swap Route Cost & Read-Only Pre-Sign Intent Decoder):** `POST /api/swap/two-sided` inspects BOTH `inputMint` and `outputMint` in parallel via `buildTokenShieldReport`, blocks/flags clearly if either side is `HIGH_RUG_RISK` or holds unsafe Token-2022 controls, quotes live Jupiter v1 + CoinGecko FX into local fiat (`paid -> cost (% & fiat) -> net received`), and optionally runs a `<= 6s` bounded read-only dry-run swap build decoded by `tx-decoder.ts` (`0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth`), returning `503` if Jupiter quote fails (`0` HTTP `500`).

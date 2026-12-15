@@ -75,6 +75,44 @@ export async function buildPayQuote(params: {
       throw new UpstreamHttpError(503, "Token price is not current. Please request a new quote.");
     }
   }
+  if (
+    report &&
+    report.mint === payTokenMint &&
+    (!payTokenPriceUsd || !Number.isFinite(payTokenPriceUsd) || payTokenPriceUsd <= 0) &&
+    (report.verdict === "HIGH_RUG_RISK" || Boolean(report.spoofWarning) || report.socials.isHoneypot === "yes")
+  ) {
+    const blockedGate = shieldGate(report, false, "Live spot price unavailable; risk checks blocked checkout.");
+    if (blockedGate.safetyBlocked) {
+      return {
+        fiatCurrency: params.fiatCurrency,
+        fiatAmount: effectiveFiatAmount,
+        totalFiatAmount,
+        splitCount,
+        usdEquivalent: effectiveFiatAmount / (fiat.rates[params.fiatCurrency] || 1),
+        payTokenMint,
+        payTokenSymbol: report.symbol || knownOption?.symbol || "TOKEN",
+        payTokenName: report.name || knownOption?.name || "Solana Token",
+        payTokenPriceUsd: 0,
+        payTokenAmount: 0,
+        payTokenDecimals: payTokenDecimals ?? report.decimals ?? 6,
+        poolReserveUsd: report.totalReserveUsd ?? null,
+        jupiterPriceImpactPct: null,
+        liquiditySufficient: false,
+        liquidityMessage: "Live spot price unavailable; risk checks blocked checkout.",
+        safetyBlocked: true,
+        blockedHeadline: blockedGate.blockedHeadline,
+        blockedGuidance: blockedGate.blockedGuidance,
+        trustScore: report.score ?? null,
+        recipientAddress: recipient,
+        memoNote: params.memoNote?.trim() || null,
+        reference: null,
+        solanaPayUri: "",
+        qrDataUrl: "",
+        fiatRates: fiat.rates,
+        fetchedAt: new Date().toISOString(),
+      };
+    }
+  }
   requireCurrentSpot();
   if (!payTokenPriceUsd || !Number.isFinite(payTokenPriceUsd) || payTokenPriceUsd <= 0 || payTokenDecimals === null) {
     throw new UpstreamHttpError(503, "Token price or precision could not be verified. No QR was created.");

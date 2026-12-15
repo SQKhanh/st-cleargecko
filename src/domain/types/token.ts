@@ -36,6 +36,8 @@ export interface SlippageTier {
 export interface RoundTripSimulation {
   /** Oldest Jupiter leg observed, not the time this report was assembled. */
   quoteCheckedAt?: string | null;
+  buyCheckedAt?: string | null;
+  sellCheckedAt?: string | null;
   mint: string;
   symbol: string;
   usdAmount: number;

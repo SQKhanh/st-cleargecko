@@ -81,7 +81,12 @@ describe("Independent sizing and exact resale dependency", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toContain("sale");
     await vi.advanceTimersByTimeAsync(1450);
-    expect((await pending).sim).toMatchObject({ quoteCheckedAt: new Date(now).toISOString(), sellBackUsd: 247.5 });
+    expect((await pending).sim).toMatchObject({
+      quoteCheckedAt: new Date(now).toISOString(),
+      buyCheckedAt: new Date(now).toISOString(),
+      sellCheckedAt: new Date(now).toISOString(),
+      sellBackUsd: 247.5,
+    });
     expect(calls).toHaveLength(4);
   });
 

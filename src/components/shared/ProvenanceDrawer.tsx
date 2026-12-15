@@ -17,7 +17,7 @@ export function ProvenanceToggleButton({ open, onToggle }: { open: boolean; onTo
     <button
       type="button"
       onClick={onToggle}
-      className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+      className="inline-flex min-h-[44px] items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 sm:min-h-0"
     >
       <Database className="h-3 w-3 text-emerald-600" />
       {open ? "Hide Live Sources" : "Verify Live Sources"}
@@ -64,7 +64,7 @@ export function ProvenanceDrawerPanel({
                     href={item.verifyUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 font-semibold text-emerald-700 hover:underline"
+                    className="inline-flex min-h-[44px] items-center gap-0.5 font-semibold text-emerald-700 hover:underline sm:min-h-0"
                   >
                     Verify <ExternalLink className="h-2.5 w-2.5" />
                   </a>

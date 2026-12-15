@@ -36,13 +36,13 @@ function Simulation({ report, currency }: Props) {
           : loss >= 1.2 || (sim.poolSharePct ?? 0) >= 1.5 ? "Try a smaller amount to compare the cost." : null;
 
   return (
-    <section data-tour="round-trip-sim" aria-label="Buy and sell estimate" className="border-y border-slate-200 py-2 sm:py-3 text-xs text-slate-600">
+    <section data-tour="round-trip-sim" aria-label="Buy and sell estimate" className="border-y border-slate-200 py-2 text-xs text-slate-600 sm:py-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <h2 className="text-xl font-semibold tracking-tight text-slate-900">What if I sell right away?</h2>
         <div className="flex flex-wrap gap-1.5">
           {[250, 1000].map((amt) => (
             <button key={amt} type="button" aria-pressed={usd === amt} onClick={() => select(amt)}
-              className={`min-h-8 rounded-md border px-2.5 font-semibold tabular-nums ${usd === amt ? "cg-pill-active" : "cg-pill-inactive"}`}>
+              className={`min-h-[44px] rounded-md border px-3 font-semibold tabular-nums sm:min-h-8 sm:px-2.5 ${usd === amt ? "cg-pill-active" : "cg-pill-inactive"}`}>
               {money(amt)}
             </button>
           ))}
@@ -78,26 +78,36 @@ function Simulation({ report, currency }: Props) {
           </div>
         )}
       </div>
-      <div className="mt-1 sm:mt-1.5 text-slate-500">
+      <div className="mt-1 sm:mt-1 text-slate-500">
         {mint !== USDC_MINT && (
           <>
-            <p className="flex min-h-9 flex-wrap items-center gap-x-2">
+            <p className="flex min-h-[44px] flex-wrap items-center gap-x-2 sm:min-h-7">
               <QuoteStamp key={usd} sim={sim} loading={loading} onRecheck={() => select(usd, 0, true)} />
             </p>
             <p>Jupiter USDC estimate. Rates vary. Network fees excluded.</p>
           </>
         )}
       </div>
-      <details className="sm:mt-1">
-        <summary className="w-fit cursor-pointer py-1 font-semibold text-slate-700">Adjust amount &amp; see routes</summary>
+      <details className="sm:mt-0.5">
+        <summary className="inline-flex min-h-[44px] w-fit cursor-pointer items-center py-1 font-semibold text-slate-700 sm:min-h-0">Adjust amount &amp; see routes</summary>
         <input type="range" min={25} max={5000} step={25} value={usd} aria-valuetext={money(usd)}
           aria-label="Simulate trade size in USD" onChange={(e) => select(Number(e.target.value), 220)}
-          className="h-8 w-full cursor-pointer accent-slate-900" />
+          className="h-11 w-full cursor-pointer accent-slate-900 sm:h-8" />
         {sim && <div className="space-y-1 [overflow-wrap:anywhere]">
-          <p>Buy {sim.buyTokensUi != null ? formatTokenAmount(sim.buyTokensUi, symbol) : hasBuyQuote(sim) ? "quantity unverified" : "unavailable"} {sim.routeBuy && `via ${sim.routeBuy}`}</p>
-          <p>Sell back {sim.routeSell ? `via ${sim.routeSell}` : "unavailable"}</p>
+          <p>
+            Buy {sim.buyTokensUi != null ? formatTokenAmount(sim.buyTokensUi, symbol) : hasBuyQuote(sim) ? "quantity unverified" : "unavailable"}{" "}
+            {sim.routeBuy && `via ${sim.routeBuy}`}
+            {sim.buyCheckedAt && <span className="text-slate-500"> · {sim.buyCheckedAt.slice(11, 19)} UTC</span>}
+          </p>
+          <p>
+            Sell back {sim.routeSell ? `via ${sim.routeSell}` : "unavailable"}
+            {sim.sellCheckedAt && <span className="text-slate-500"> · {sim.sellCheckedAt.slice(11, 19)} UTC</span>}
+          </p>
+          {sim.quoteCheckedAt && (sim.buyCheckedAt || sim.sellCheckedAt) && (
+            <p className="text-slate-500">Expiry clock follows the older leg ({sim.quoteCheckedAt.slice(11, 19)} UTC).</p>
+          )}
           {sim.poolSharePct != null && <p>Size relative to CoinGecko liquidity {sim.poolSharePct.toFixed(2)}%</p>}
-          <button type="button" onClick={() => select(usd, 0, true)} className="min-h-8 font-semibold underline">Recheck this amount</button>
+          <button type="button" onClick={() => select(usd, 0, true)} className="inline-flex min-h-[44px] items-center font-semibold underline sm:min-h-8">Recheck this amount</button>
         </div>}
       </details>
     </section>

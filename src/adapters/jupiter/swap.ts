@@ -143,11 +143,14 @@ export async function simulateRoundTripTrade(params: {
     : await fetchJupiterQuoteSnapshot(USDC_MINT, params.mint, atomicUsdcIn, 150, jupOpts);
 
   if (!buyQuote || !buyQuote.outAmount || buyQuote.outAmount === "0") {
+    const buyCheckedAt = buyAt ? new Date(buyAt).toISOString() : null;
     return {
       mint: params.mint,
       symbol: params.symbol,
       usdAmount,
-      quoteCheckedAt: buyAt ? new Date(buyAt).toISOString() : null,
+      quoteCheckedAt: buyCheckedAt,
+      buyCheckedAt,
+      sellCheckedAt: null,
       buyTokensUi: null,
       sellBackUsd: null,
       roundTripLossPct: null,
@@ -168,6 +171,8 @@ export async function simulateRoundTripTrade(params: {
   // A failed lookup is not the same as a completed lookup with no route.
   if (!exit) throw new JupiterUpstreamError(503, "Jupiter resale check unavailable.");
   const { quote: sellQuote, fetchedAt: sellAt } = exit;
+  const buyCheckedAt = buyAt ? new Date(buyAt).toISOString() : null;
+  const sellCheckedAt = sellAt ? new Date(sellAt).toISOString() : null;
   const quoteCheckedAt = buyAt && sellAt ? new Date(Math.min(buyAt, sellAt)).toISOString() : null;
 
   if (!sellQuote || !sellQuote.outAmount || sellQuote.outAmount === "0") {
@@ -176,6 +181,8 @@ export async function simulateRoundTripTrade(params: {
       symbol: params.symbol,
       usdAmount,
       quoteCheckedAt,
+      buyCheckedAt,
+      sellCheckedAt,
       buyAmountAtomic: buyQuote.outAmount,
       buyTokensUi,
       sellBackUsd: null,
@@ -211,6 +218,8 @@ export async function simulateRoundTripTrade(params: {
     symbol: params.symbol,
     usdAmount,
     quoteCheckedAt,
+    buyCheckedAt,
+    sellCheckedAt,
     buyAmountAtomic: buyQuote.outAmount,
     buyTokensUi,
     sellBackUsd,

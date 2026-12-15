@@ -122,7 +122,7 @@ export function PriceChart({
 
     const chart = createChart(el, {
       width: Math.max(240, el.clientWidth),
-      height: 268,
+      height: 214,
       layout: {
         background: { type: ColorType.Solid, color: bg },
         textColor,
@@ -162,6 +162,8 @@ export function PriceChart({
         borderDownColor: "#f43f5e",
         wickUpColor: "#10b981",
         wickDownColor: "#f43f5e",
+        lastValueVisible: false,
+        priceLineVisible: false,
         priceFormat: { type: "price", precision: seriesData.precision, minMove: seriesData.minMove },
       });
       candleSeries.setData(seriesData.candles);
@@ -171,6 +173,8 @@ export function PriceChart({
         topColor: pos ? "rgba(16, 185, 129, 0.22)" : "rgba(244, 63, 94, 0.18)",
         bottomColor: "rgba(16, 185, 129, 0.0)",
         lineWidth: 2,
+        lastValueVisible: false,
+        priceLineVisible: false,
         priceFormat: { type: "price", precision: seriesData.precision, minMove: seriesData.minMove },
       });
       areaSeries.setData(seriesData.area);
@@ -207,7 +211,7 @@ export function PriceChart({
           aria-pressed={Boolean(seriesData) && timeframe === tf}
           disabled={loadingTf === tf}
           onClick={() => void selectTimeframe(tf)}
-          className={`min-h-[36px] rounded px-2 py-1 uppercase sm:min-h-0 ${timeframe === tf ? "bg-white text-slate-900" : "text-slate-500 hover:text-slate-900"}`}
+          className={`min-h-[44px] min-w-[44px] rounded px-2.5 py-1 uppercase sm:min-h-0 sm:min-w-0 sm:px-2 ${timeframe === tf ? "bg-white text-slate-900" : "text-slate-500 hover:text-slate-900"}`}
         >
           {tf}
         </button>
@@ -241,8 +245,8 @@ export function PriceChart({
   const activeTime = new Date(activeCandle.timestamp * 1000).toISOString().slice(0, 16).replace("T", " ");
 
   return (
-    <div data-tour="price-chart" className={embedded ? "border-t border-slate-100 pt-4" : "cg-surface p-4 sm:p-5"}>
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div data-tour="price-chart" className={embedded ? "border-t border-slate-100 pt-2.5" : "cg-surface p-4 sm:p-5"}>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-slate-900">
@@ -272,7 +276,7 @@ export function PriceChart({
             aria-label="Chart style"
             value={chartMode}
             onChange={(e) => setChartMode(e.target.value as ChartMode)}
-            className="h-8 rounded border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none sm:h-7"
+            className="h-[44px] rounded border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 outline-none sm:h-7"
           >
             <option value="candles">Candles</option>
             <option value="area">Area</option>

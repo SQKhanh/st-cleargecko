@@ -86,13 +86,13 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
           data-testid="check-pay-status-btn"
           onClick={() => void checkStatus()}
           disabled={checking}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60 sm:min-h-0"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60 sm:min-h-0"
         >
           {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           Check reference
         </button>
 
-        <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 sm:min-h-0">
+        <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 sm:min-h-0">
           <input
             type="checkbox"
             checked={autoPoll}
@@ -102,6 +102,10 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
           Auto-Poll (5s)
         </label>
       </div>
+
+      <p data-testid="pay-reference-warning" className="mt-1.5 text-[11px] leading-snug text-slate-600">
+        A reference match is not proof of payment — verify recipient wallet, token mint, and full amount (every split share).
+      </p>
 
       <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500">
         <Clock className="h-3 w-3 shrink-0" />

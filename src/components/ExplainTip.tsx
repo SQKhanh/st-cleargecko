@@ -8,13 +8,10 @@ import {
   FloatingArrow,
   FloatingPortal,
   offset,
-  safePolygon,
   shift,
   useClick,
   useDismiss,
   useFloating,
-  useFocus,
-  useHover,
   useInteractions,
   useRole,
 } from "@floating-ui/react";
@@ -86,9 +83,9 @@ const GLOSSARY: Record<string, GlossaryEntry> = {
   solana_pay: {
     title: "Solana Pay QR Standard",
     meaning:
-      "An open QR invoice standard — scan with Phantom or Solflare to pay without typing addresses.",
+      "An open QR invoice standard assuming 1 USDC = US$1. Non-USD FX enforces live CoinGecko USDT rates and <= 1% rounding/precision tolerance.",
     watchFor:
-      "Always verify the Settlement Liquidity badge so your chosen payment token swaps cleanly.",
+      "Matching an on-chain reference key is NOT proof of payment — always verify recipient wallet, token mint, and full amount (including each split share).",
   },
   mint_address: {
     title: "Token Mint Address",
@@ -158,19 +155,11 @@ export function ExplainTip({ term }: { term: GlossaryTerm }) {
     ],
   });
 
-  const hover = useHover(context, {
-    move: false,
-    delay: { open: 100, close: 120 },
-    handleClose: safePolygon(),
-  });
-  const focus = useFocus(context);
   const click = useClick(context, { toggle: true });
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: "tooltip" });
 
   const { getReferenceProps, getFloatingProps } = useInteractions([
-    hover,
-    focus,
     click,
     dismiss,
     role,
@@ -190,7 +179,7 @@ export function ExplainTip({ term }: { term: GlossaryTerm }) {
         {...getReferenceProps({
           onClick: (e) => e.stopPropagation(),
         })}
-        className="ml-1 inline-flex h-6 w-6 -my-1 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600"
+        className="ml-1 inline-flex min-h-[44px] min-w-[44px] -my-2 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600 sm:my-0 sm:h-6 sm:w-6 sm:min-h-0 sm:min-w-0"
       >
         <HelpCircle className="h-3.5 w-3.5" />
       </button>

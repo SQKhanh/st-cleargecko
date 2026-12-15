@@ -125,7 +125,7 @@ export function ShieldView({
 
       {/* Above-the-Fold 2-Column Asymmetric Command Stage */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-        <div className="cg-surface min-w-0 space-y-3 p-3 sm:p-5 lg:col-span-8">
+        <div className="cg-surface min-w-0 space-y-2 p-3 sm:p-4 lg:col-span-8">
           <VerdictHeroCard
             embedded
             report={report}
