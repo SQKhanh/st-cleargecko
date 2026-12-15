@@ -8,6 +8,7 @@ import {
   formatSignedCompactFiat,
 } from "@/domain/format/fiat";
 import type { FiatCurrency, WalletSafetyReport } from "@/domain/types";
+import { walletExitEvidence } from "@/domain/wallet/wallet-policy";
 import { safeFetchJson } from "@/shared/fetch-json";
 import { HoldingsTable } from "./HoldingsTable";
 import { QuarantineAndRentPanel } from "./QuarantineAndRentPanel";
@@ -135,10 +136,11 @@ export function WalletView({
     }
     if (report.hygieneVerdict === "UNVALUED") return report.plainEnglishDigest;
     const paperStr = formatFiatValue(report.totalValueUsd, currency, report.fiatRates);
-    const cashOutStr = formatFiatValue(report.realCashOutUsd, currency, report.fiatRates);
-    const line1 = report.missingQuoteCount
-      ? `Listed value is ${paperStr}. Resale estimate incomplete. Retry to check missing quotes.`
-      : `The assets counted here total ${paperStr} at listed prices. Estimated resale value is ${cashOutStr} before network fees.`;
+    const exit = walletExitEvidence(report);
+    const line1 = exit.estimatedUsd === null
+      ? `Listed value: ${paperStr}. Resale is unverified. Check the individual balances.`
+      : `Listed value: ${paperStr}. USDC plus quoted sales: ${formatFiatValue(exit.estimatedUsd, currency, report.fiatRates)} before network fees.` +
+        (exit.unquotedUsd > 0.000001 ? ` No sale quote for ${formatFiatValue(exit.unquotedUsd, currency, report.fiatRates)} of listed value.` : "");
 
     const dustThresholdStr = formatFiatValue(0.05, currency, report.fiatRates);
     const flaggedFiatStr = formatCompactFiat(report.materialFlaggedUsd, currency, report.fiatRates);

@@ -1,5 +1,7 @@
+import { decimalValue } from "@/domain/quote-amounts";
 import { NextResponse } from "next/server";
 import { UpstreamHttpError } from "@/adapters/coingecko";
+import { JupiterUpstreamError } from "@/adapters/jupiter";
 import { SolanaRpcError } from "@/adapters/solana";
 import { FIAT_CONFIG, USDC_MINT } from "@/domain/constants";
 import type { FiatCurrency } from "@/domain/types";
@@ -13,6 +15,7 @@ import { buildPayQuote } from "@/services/pay-quote.service";
 
 function resolvePayErrorStatus(err: unknown): number {
   if (err instanceof SolanaRpcError && err.status === 503) return 503;
+  if (err instanceof JupiterUpstreamError) return 503;
   if (err instanceof UpstreamHttpError && (err.status === 503 || err.status === 502)) return 503;
   return 400;
 }
@@ -37,11 +40,11 @@ export async function GET(req: Request) {
       );
     }
     const currency = currRaw as FiatCurrency;
-    const amount = Number(url.searchParams.get("amount") || "25");
+    const amount = decimalValue(url.searchParams.get("amount") ?? "25") ?? NaN;
     const payTokenMint = url.searchParams.get("token") || USDC_MINT;
     const recipient = url.searchParams.get("recipient") ?? undefined;
     const memoNote = (url.searchParams.get("note") || "").slice(0, 80);
-    const splitCount = url.searchParams.get("split") ? Number(url.searchParams.get("split")) : 1;
+    const splitCount = decimalValue(url.searchParams.get("split") ?? "1") ?? NaN;
     const reference = url.searchParams.get("reference") ?? undefined;
 
     const quote = await buildPayQuote({
@@ -106,11 +109,11 @@ export async function POST(req: Request) {
     }
     const quote = await buildPayQuote({
       fiatCurrency: currRaw as FiatCurrency,
-      fiatAmount: Number(body.fiatAmount),
+      fiatAmount: decimalValue(body.fiatAmount) ?? NaN,
       payTokenMint: typeof body.payTokenMint === "string" ? body.payTokenMint : USDC_MINT,
       recipientAddress: body.recipientAddress,
       memoNote: (typeof body.memoNote === "string" ? body.memoNote : "").slice(0, 80),
-      splitCount: typeof body.splitCount === "number" ? body.splitCount : 1,
+      splitCount: body.splitCount === undefined ? 1 : decimalValue(body.splitCount) ?? NaN,
       reference: typeof body.reference === "string" ? body.reference : undefined,
     });
     return NextResponse.json(quote, {

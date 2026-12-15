@@ -34,9 +34,13 @@ export interface SlippageTier {
 }
 
 export interface RoundTripSimulation {
+  /** Oldest Jupiter leg observed, not the time this report was assembled. */
+  quoteCheckedAt?: string | null;
   mint: string;
   symbol: string;
   usdAmount: number;
+  /** Exact Jupiter buy output. A missing display scale is not a missing route. */
+  buyAmountAtomic?: string;
   buyTokensUi: number | null;
   sellBackUsd: number | null;
   roundTripLossPct: number | null;
@@ -130,7 +134,15 @@ export interface EquitySessionNotice {
   guidance: string;
 }
 
+export type OverviewIssue = "token mismatch" | "unverified token";
+
 export interface TokenShieldReport {
+  /** A rejected market overview is not evidence against the token or its exit route. */
+  overviewIssue?: OverviewIssue;
+  /** CoinGecko observation time, distinct from the report assembly time. */
+  priceFetchedAt?: string | null;
+  /** Valid at report assembly only. Recheck priceFetchedAt at use. */
+  priceIsFresh?: boolean;
   mint: string;
   name: string;
   symbol: string;
@@ -253,9 +265,9 @@ export interface PayQuoteResult {
   payTokenPriceUsd: number;
   payTokenAmount: number;
   payTokenDecimals: number;
-  poolReserveUsd: number;
+  poolReserveUsd: number | null;
   jupiterPriceImpactPct: number | null;
-  liquiditySufficient: boolean;
+  liquiditySufficient: boolean | null;
   liquidityMessage: string;
   safetyBlocked: boolean;
   blockedHeadline: string | null;

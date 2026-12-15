@@ -216,6 +216,48 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
     mockSolana.inspectPayRecipientAccount.mockResolvedValue({ blocked: false, reason: null });
   });
 
+  it("overlaps chart and profile with unrelated diagnostics after identity, without duplicate reads", async () => {
+    vi.useFakeTimers();
+    try {
+      const mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+      const wait = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+      mockCg.fetchCgTokenInfo.mockImplementationOnce(() => wait(100, { coingeckoCoinId: "preferred" }));
+      mockCg.fetchCgTokenPools.mockImplementationOnce(() => wait(50, [{
+        address: "preferred-pool", baseTokenAddress: USDC_MINT, quoteTokenAddress: mint, reserveUsd: 15_000,
+      }]));
+      mockCg.fetchCgTopHolders.mockImplementationOnce(() => wait(1_200, []));
+      mockCg.fetchCgHoldersChart.mockImplementationOnce(() => wait(1_200, { points: [], delta: null, changePct: null }));
+      mockCg.fetchCgPoolOhlcv.mockImplementationOnce(() => wait(900, []));
+      mockCg.fetchCgCoinProfile.mockImplementationOnce(() => wait(600, { marketCapRank: 42 }));
+      const report = buildTokenShieldReport(mint);
+      await vi.advanceTimersByTimeAsync(99);
+      expect(mockCg.fetchCgPoolOhlcv).not.toHaveBeenCalled();
+      expect(mockCg.fetchCgCoinProfile).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(mockCg.fetchCgPoolOhlcv).toHaveBeenCalledWith("preferred-pool", "48h", {
+        tokenSide: "quote", targetMint: mint, expectedPriceUsd: 0.00002,
+      });
+      expect(mockCg.fetchCgCoinProfile).toHaveBeenCalledWith("preferred");
+      await vi.advanceTimersByTimeAsync(1_100);
+      await expect(report).resolves.toMatchObject({
+        primaryPoolAddress: "preferred-pool", primaryPoolIsQuote: true,
+        coinProfile: { marketCapRank: 42 }, roundTrip250: { sellBackUsd: 249.6 },
+      });
+      expect(mockCg.fetchCgPoolOhlcv).toHaveBeenCalledTimes(1);
+      expect(mockCg.fetchCgCoinProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not start enrichment if neither overview nor RPC identifies the mint", async () => {
+    mockCg.fetchCgTokenOverview.mockRejectedValueOnce(new Error("offline"));
+    mockSolana.fetchSolanaMintSecurity.mockRejectedValueOnce(new Error("offline"));
+    await expect(buildTokenShieldReport(SOL_MINT)).rejects.toMatchObject({ status: 503 });
+    expect(mockCg.fetchCgPoolOhlcv).not.toHaveBeenCalled();
+    expect(mockCg.fetchCgCoinProfile).not.toHaveBeenCalled();
+  });
+
   it("does not treat a timed-out wallet quote as a zero-value sale or proof of a scam", async () => {
     mockJup.fetchJupiterQuote.mockRejectedValueOnce(new Error("503"));
     const holding = await evaluateSingleWalletHolding({
@@ -255,7 +297,8 @@ describe("ClearGecko v10.0 API Routes & Fault Injection (Slice 3)", () => {
       { params: Promise.resolve({ mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" }) }
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get("Cache-Control")).toContain("s-maxage=30");
+    // This incomplete fixture has no source clock. Never grant a blind 30s extension.
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(res.headers.get("X-RateLimit-Limit")).toBe("180");
   });
 

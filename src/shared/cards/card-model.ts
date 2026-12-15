@@ -1,3 +1,4 @@
+import { hasBuyQuote } from "@/domain/quote-amounts";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { formatCompactFiat, formatCompactUsd, formatFiatValue } from "@/domain/format/fiat";
 
@@ -55,7 +56,7 @@ export function formatCashOutStat(
     return `${val} (-${(report.roundTrip250.roundTripLossPct ?? 0).toFixed(1)}%)`;
   }
   if (!report?.roundTrip250) return "Unverified";
-  return report.roundTrip250.buyTokensUi == null ? "No buy route" : "No sell route";
+  return hasBuyQuote(report.roundTrip250) ? "No sell route" : "No buy route";
 }
 
 export function buildCardStatBoxes(

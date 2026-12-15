@@ -1,5 +1,6 @@
 import { buildJupiterSwapTransaction } from "@/adapters/jupiter";
 import { decodeSolanaTransactionIntent } from "@/adapters/solana";
+import { canReviewSwap } from "@/domain/pay/two-sided-quote";
 import type { DecodedTxIntent } from "@/domain/types";
 
 export async function raceWithDeadline<T>(
@@ -29,6 +30,7 @@ export async function decodeSwapTxBounded(params: {
   inputAmountUi: number;
   slippageBps: number;
   includeRawTx: boolean;
+  expectedOutput: string;
   signal: AbortSignal;
   timeoutMs: number;
 }): Promise<{
@@ -41,7 +43,7 @@ export async function decodeSwapTxBounded(params: {
       decodedIntent: null,
       swapTransaction: null,
       intentNote:
-        "Quote verified within fast latency budget; pre-sign tx build skipped under tight upstream latency.",
+        "Quote only. Not enough time to check the transaction.",
     };
   }
   try {
@@ -60,19 +62,20 @@ export async function decodeSwapTxBounded(params: {
       () => new Error("Pre-sign transaction decode timed out.")
     );
     const decoded = decodeSolanaTransactionIntent(built.swapTransaction);
+    const reviewable = !params.signal.aborted && canReviewSwap(decoded) && built.outAmount === params.expectedOutput;
     return {
       decodedIntent: decoded,
-      swapTransaction: params.includeRawTx ? built.swapTransaction : null,
-      intentNote: decoded
-        ? "Decoded live Jupiter swap instructions cleanly offline."
-        : "Jupiter built tx, but offline instruction layout could not be parsed.",
+      swapTransaction: params.includeRawTx && reviewable ? built.swapTransaction : null,
+      intentNote: reviewable
+        ? "No flagged instructions in this check. Verify amounts and recipients in your wallet."
+        : "Quote only. Transaction checks were incomplete, flagged a risk, or the output changed.",
     };
   } catch {
     return {
       decodedIntent: null,
       swapTransaction: null,
       intentNote:
-        "Quote verified. Pre-sign tx decode requires a funded signer ATA or responsive swap builder.",
+        "Quote only. The transaction could not be checked. Please retry.",
     };
   }
 }

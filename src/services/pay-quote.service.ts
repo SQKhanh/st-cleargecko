@@ -1,15 +1,18 @@
-import { fetchCgFiatRates } from "@/adapters/coingecko";
-import { fetchJupiterQuote, uiAmountToAtomicString } from "@/adapters/jupiter";
+import { fetchCgFiatRates, UpstreamHttpError } from "@/adapters/coingecko";
+import { fetchJupiterQuote } from "@/adapters/jupiter";
 import { inspectPayRecipientAccount, SolanaRpcError } from "@/adapters/solana";
 import { getRegulatedAssetByMint, PAY_TOKEN_OPTIONS, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import {
   computePayTokenQuantity,
   computeSplitFiatAmount,
   evaluatePaySafetyGate,
+  paymentUnits,
   sanitizeSplitCount,
   validatePayFiatAmount,
 } from "@/domain/pay/pay-policy";
-import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
+import { priceTimeLeft } from "@/domain/price-time";
+import { readImpactPct, tokenDecimals, validAtomic } from "@/domain/quote-amounts";
+import type { FiatCurrency, PayQuoteResult, TokenShieldReport } from "@/domain/types";
 import { isDisallowedPayRecipient, isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildPayReferenceQr } from "./pay-quote.helper";
 import { buildTokenShieldReport } from "./token-shield.service";
@@ -29,6 +32,9 @@ export async function buildPayQuote(params: {
     throw new Error("Please enter a valid payment amount between 0.01 and 1,000,000,000.");
   }
   const splitCount = sanitizeSplitCount(params.splitCount);
+  if (params.splitCount !== undefined && splitCount !== params.splitCount) {
+    throw new Error("Invalid split count. Choose a whole number of shares from 1 to 20.");
+  }
   const totalFiatAmount = fiatAmount;
   const effectiveFiatAmount = computeSplitFiatAmount(totalFiatAmount, splitCount);
 
@@ -43,7 +49,7 @@ export async function buildPayQuote(params: {
     throw new Error(staticBlock);
   }
   const recipientAccountCheck = await inspectPayRecipientAccount(recipient);
-  if (recipientAccountCheck.blocked) {
+  if (recipientAccountCheck.blocked !== false) {
     throw new Error(
       `Address Safety Block: ${recipientAccountCheck.reason || "Cannot send payment to an executable program or mint address."}`
     );
@@ -56,94 +62,103 @@ export async function buildPayQuote(params: {
 
   const knownOption = PAY_TOKEN_OPTIONS.find((p) => p.mint === payTokenMint);
 
-  // Fast path only for native SOL & canonical USDC; all other assets enforce full Shield SSOT (INV-14)
-  if (payTokenMint === SOL_MINT || payTokenMint === USDC_MINT) {
-    const fiatRes = await fetchCgFiatRates();
-    const isSol = payTokenMint === SOL_MINT;
-    const priceUsd = isSol ? fiatRes.solPriceUsd : 1;
-    if (priceUsd <= 0) {
-      throw new Error("Could not fetch a live CoinGecko SOL price right now.");
+  const isSol = payTokenMint === SOL_MINT;
+  const isUsdc = payTokenMint === USDC_MINT;
+  const [fiat, report] = await Promise.all([
+    fetchCgFiatRates({ currency: params.fiatCurrency, needsSol: isSol }),
+    isSol || isUsdc ? null : buildTokenShieldReport(payTokenMint),
+  ]);
+  const payTokenPriceUsd = isUsdc ? 1 : isSol ? fiat.solPriceUsd : report?.priceUsd;
+  const payTokenDecimals = knownOption?.decimals ?? (report?.onchain.rpcVerified ? tokenDecimals(report.onchain.decimals) : null);
+  function requireCurrentSpot() {
+    if (report && (report.mint !== payTokenMint || !priceTimeLeft(report))) {
+      throw new UpstreamHttpError(503, "Token price is not current. Please request a new quote.");
     }
-    const payTokenDecimals = isSol ? 9 : 6;
-    const payTokenSymbol = isSol ? "SOL" : "USDC";
-    const payTokenName = isSol ? "Solana" : "USD Coin";
-    const poolReserveUsd = isSol ? 100_000_000 : 250_000_000;
-    const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
-      fiatAmount: effectiveFiatAmount,
-      currency: params.fiatCurrency,
-      fiatRates: fiatRes.rates,
-      tokenPriceUsd: priceUsd,
-    });
-    let jupiterPriceImpactPct: number | null = 0;
-    const liquiditySufficient = true;
-    let liquidityMessage = "Clean settlement: 100% backed by deep liquidity.";
-    if (isSol) {
-      const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
-      const jupQuote = await fetchJupiterQuote(SOL_MINT, USDC_MINT, rawAtomic, 150);
-      if (jupQuote) {
-        const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
-        jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
-        liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
-      }
-    }
-    const cleanNote = params.memoNote?.trim() || "";
-    const { reference, solanaPayUri, qrDataUrl } = await buildPayReferenceQr({
-      safetyBlocked: false,
-      recipientAddress: recipient,
-      tokenAmount,
-      payTokenMint,
-      payTokenDecimals,
-      memoNote: cleanNote,
-      reference: params.reference,
-    });
-    return {
-      fiatCurrency: params.fiatCurrency,
-      fiatAmount: effectiveFiatAmount,
-      totalFiatAmount,
-      splitCount,
-      usdEquivalent,
-      payTokenMint,
-      payTokenSymbol,
-      payTokenName,
-      payTokenPriceUsd: priceUsd,
-      payTokenAmount: tokenAmount,
-      payTokenDecimals,
-      poolReserveUsd,
-      jupiterPriceImpactPct,
-      liquiditySufficient,
-      liquidityMessage,
-      safetyBlocked: false,
-      blockedHeadline: null,
-      blockedGuidance: null,
-      trustScore: 98,
-      recipientAddress: recipient,
-      memoNote: cleanNote || null,
-      reference,
-      solanaPayUri,
-      qrDataUrl,
-      fiatRates: fiatRes.rates,
-      fetchedAt: new Date().toISOString(),
-    };
+  }
+  requireCurrentSpot();
+  if (!payTokenPriceUsd || !Number.isFinite(payTokenPriceUsd) || payTokenPriceUsd <= 0 || payTokenDecimals === null) {
+    throw new UpstreamHttpError(503, "Token price or precision could not be verified. No QR was created.");
   }
 
-  const shieldReport = await buildTokenShieldReport(payTokenMint);
-  const payTokenPriceUsd = shieldReport.priceUsd;
-  if (payTokenPriceUsd <= 0) {
-    throw new Error("Could not fetch a live CoinGecko price for that payment token.");
-  }
-
-  const payTokenDecimals = shieldReport.decimals ?? knownOption?.decimals ?? 6;
-  const payTokenSymbol = shieldReport.symbol || knownOption?.symbol || "TOKEN";
-  const payTokenName = shieldReport.name || knownOption?.name || "Solana Token";
-  const poolReserveUsd = shieldReport.totalReserveUsd;
-
+  const payTokenSymbol = report?.symbol || knownOption?.symbol || "TOKEN";
+  const payTokenName = report?.name || knownOption?.name || "Solana Token";
   const { usdEquivalent, tokenAmount } = computePayTokenQuantity({
     fiatAmount: effectiveFiatAmount,
     currency: params.fiatCurrency,
-    fiatRates: shieldReport.fiatRates,
+    fiatRates: fiat.rates,
     tokenPriceUsd: payTokenPriceUsd,
   });
+  const units = paymentUnits(tokenAmount, payTokenDecimals);
+  if (!units) throw new Error("Invalid payment amount: unsupported precision or too few atomic units.");
 
+  const rounded = Number(units.display);
+  if (paymentUnits(rounded, payTokenDecimals)?.atomic !== units.atomic || Math.abs(rounded / tokenAmount - 1) > 0.01 + Number.EPSILON) {
+    throw new Error("Rounding changes this amount by more than 1% or loses precision. Choose another token.");
+  }
+
+  // This transfer pays the selected asset, never an automatic swap. For USDC no sale is needed.
+  const poolReserveUsd = report?.totalReserveUsd ?? null;
+  const quote = isUsdc ? null : await fetchJupiterQuote(payTokenMint, USDC_MINT, units.atomic, 150);
+  requireCurrentSpot();
+  const jupiterPriceImpactPct = readImpactPct(quote?.priceImpactPct);
+  const resale = quote && validAtomic(quote.outAmount) ? Number(quote.outAmount) / 1_000_000 : null;
+  const divergence = !getRegulatedAssetByMint(payTokenMint) && Math.abs(report?.priceDivergencePct ?? 0) >= 50;
+  const shallow = report && (!Number.isFinite(poolReserveUsd) || (poolReserveUsd ?? 0) < Math.max(5_000, usdEquivalent * 5));
+  const issue = isUsdc ? null
+    : !quote ? "Jupiter found no USDC resale route at this size."
+    : resale === null || jupiterPriceImpactPct === null ? "Jupiter resale value or price impact is unverified."
+    : jupiterPriceImpactPct > 5 || resale < usdEquivalent * 0.95 ? "Estimated resale loss or price impact exceeds 5%."
+    : divergence ? "The exchange price differs sharply from CoinGecko."
+    : shallow ? "Pool liquidity is insufficient for this payment."
+    : null;
+  const liquidityMessage = issue ?? (isUsdc
+    ? "Assumes 1 USDC = US$1. No live peg check or swap."
+    : `Jupiter estimates ${resale?.toFixed(4)} USDC on resale (${jupiterPriceImpactPct?.toFixed(2)}% impact). Rates may change.`);
+  const gate = report ? shieldGate(report, issue === null, liquidityMessage) : {
+    safetyBlocked: issue !== null,
+    blockedHeadline: issue,
+    blockedGuidance: issue ? "No QR was created. Retry the quote or choose a different token." : null,
+  };
+
+  const cleanNote = params.memoNote?.trim() || "";
+  const payment = gate.safetyBlocked
+    ? { reference: null, solanaPayUri: "", qrDataUrl: "" }
+    : await buildPayReferenceQr({
+        safetyBlocked: false, recipientAddress: recipient, tokenAmount: rounded, payTokenMint, payTokenDecimals,
+        memoNote: cleanNote, reference: params.reference,
+      });
+
+  requireCurrentSpot();
+  return {
+    fiatCurrency: params.fiatCurrency,
+    fiatAmount: effectiveFiatAmount,
+    totalFiatAmount,
+    splitCount,
+    usdEquivalent,
+    payTokenMint,
+    payTokenSymbol,
+    payTokenName,
+    payTokenPriceUsd,
+    payTokenAmount: rounded,
+    payTokenDecimals,
+    poolReserveUsd,
+    jupiterPriceImpactPct,
+    liquiditySufficient: isUsdc ? null : issue === null,
+    liquidityMessage,
+    safetyBlocked: gate.safetyBlocked,
+    blockedHeadline: gate.blockedHeadline,
+    blockedGuidance: gate.blockedGuidance,
+    trustScore: report?.score ?? null,
+    recipientAddress: recipient,
+    memoNote: cleanNote || null,
+    ...payment,
+    fiatRates: fiat.rates,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+function shieldGate(shieldReport: TokenShieldReport, liquiditySufficient: boolean, liquidityMessage: string) {
+  const { mint: payTokenMint, symbol: payTokenSymbol, totalReserveUsd: poolReserveUsd } = shieldReport;
   const isExempt = Boolean(getRegulatedAssetByMint(payTokenMint));
   const onchainSec = shieldReport.onchain;
   const top1Pct = shieldReport.holders.top1Pct;
@@ -180,44 +195,7 @@ export async function buildPayQuote(params: {
   const extremeConcentration =
     !isExempt && ((top10Pct !== null && top10Pct > 90) || (top1Pct !== null && top1Pct > 60));
 
-  let jupiterPriceImpactPct: number | null = 0;
-  let liquiditySufficient = true;
-  let liquidityMessage = "Clean settlement: backed by verified Shield liquidity.";
-
-  const rawAtomic = uiAmountToAtomicString(tokenAmount, payTokenDecimals);
-  if (rawAtomic === "0") {
-    throw new Error(
-      "Invalid payment amount: invoice converts to zero smallest units for this asset."
-    );
-  }
-  const jupQuote = await fetchJupiterQuote(payTokenMint, USDC_MINT, rawAtomic, 150);
-  if (!jupQuote) {
-    liquiditySufficient = false;
-    jupiterPriceImpactPct = null;
-    liquidityMessage = "No active Jupiter settlement route to USDC for this payment size.";
-  } else {
-    const imp = Math.abs(Number(jupQuote.priceImpactPct ?? 0)) * 100;
-    jupiterPriceImpactPct = Number.isFinite(imp) ? imp : 0;
-    const severeDivergence =
-      !isExempt &&
-      shieldReport.priceDivergencePct !== null &&
-      shieldReport.priceDivergencePct !== undefined &&
-      Math.abs(shieldReport.priceDivergencePct) >= 50;
-    if (
-      jupiterPriceImpactPct > 5 ||
-      poolReserveUsd < Math.max(5_000, usdEquivalent * 5) ||
-      severeDivergence
-    ) {
-      liquiditySufficient = false;
-      liquidityMessage = severeDivergence
-        ? shieldReport.priceDivergenceWarning || "Severe DEX vs CoinGecko price divergence makes checkout unsafe."
-        : `Severe settlement loss (${jupiterPriceImpactPct.toFixed(1)}% impact / pool ${poolReserveUsd < 5000 ? "<$5,000" : "too shallow"}) — unsafe for merchant settlement.`;
-    } else {
-      liquidityMessage = `Verified settlement to USDC via Jupiter (${jupiterPriceImpactPct.toFixed(2)}% impact).`;
-    }
-  }
-
-  const gate = evaluatePaySafetyGate({
+  return evaluatePaySafetyGate({
     payTokenMint,
     payTokenSymbol,
     spoofWarning: shieldReport.spoofWarning,
@@ -241,44 +219,4 @@ export async function buildPayQuote(params: {
     hardCapReason: shieldReport.hardCapApplied?.reason ?? null,
     priceDivergenceWarning: shieldReport.priceDivergenceWarning ?? null,
   });
-
-  const cleanNote = params.memoNote?.trim() || "";
-  const { reference, solanaPayUri, qrDataUrl } = await buildPayReferenceQr({
-    safetyBlocked: gate.safetyBlocked,
-    recipientAddress: recipient,
-    tokenAmount,
-    payTokenMint,
-    payTokenDecimals,
-    memoNote: cleanNote,
-    reference: params.reference,
-  });
-
-  return {
-    fiatCurrency: params.fiatCurrency,
-    fiatAmount: effectiveFiatAmount,
-    totalFiatAmount,
-    splitCount,
-    usdEquivalent,
-    payTokenMint,
-    payTokenSymbol,
-    payTokenName,
-    payTokenPriceUsd,
-    payTokenAmount: tokenAmount,
-    payTokenDecimals,
-    poolReserveUsd,
-    jupiterPriceImpactPct,
-    liquiditySufficient,
-    liquidityMessage,
-    safetyBlocked: gate.safetyBlocked,
-    blockedHeadline: gate.blockedHeadline,
-    blockedGuidance: gate.blockedGuidance,
-    trustScore: gate.trustScore,
-    recipientAddress: recipient,
-    memoNote: cleanNote || null,
-    reference,
-    solanaPayUri,
-    qrDataUrl,
-    fiatRates: shieldReport.fiatRates,
-    fetchedAt: new Date().toISOString(),
-  };
 }

@@ -10,6 +10,15 @@ interface RawOhlcvPayload {
   };
 }
 
+// Price alignment alone cannot tell two similarly priced assets apart.
+// Some pools omit metadata; honor every explicit side across both reads.
+function matchesSide(payload: RawOhlcvPayload | null, side: "base" | "quote", mint?: string) {
+  if (!mint) return true;
+  const actual = payload?.meta?.[side]?.address;
+  const opposite = payload?.meta?.[side === "base" ? "quote" : "base"]?.address;
+  return (!actual || actual === mint) && opposite !== mint;
+}
+
 function parseCandles(payload: RawOhlcvPayload | null): OhlcvCandle[] {
   const list = payload?.data?.attributes?.ohlcv_list;
   if (!Array.isArray(list)) return [];
@@ -51,7 +60,7 @@ export async function fetchCgPoolOhlcv(
     60_000
   );
 
-  let candles = parseCandles(firstRes.data);
+  const candles = parseCandles(firstRes.data);
   const metaBase = firstRes.data?.meta?.base?.address;
   const metaQuote = firstRes.data?.meta?.quote?.address;
 
@@ -67,16 +76,11 @@ export async function fetchCgPoolOhlcv(
       60_000
     );
     const quoteCandles = parseCandles(quoteRes.data);
-    if (
-      quoteCandles.length > 0 &&
-      isOhlcvAlignedWithSpot(quoteCandles, opts.expectedPriceUsd)
-    ) {
-      return quoteCandles;
-    }
-    if (wrongSideByMeta && quoteCandles.length > 0) {
-      candles = quoteCandles;
-    }
+    return matchesSide(firstRes.data, "quote", opts.targetMint) &&
+      matchesSide(quoteRes.data, "quote", opts.targetMint) &&
+      isOhlcvAlignedWithSpot(quoteCandles, opts.expectedPriceUsd) ? quoteCandles : [];
   }
 
-  return isOhlcvAlignedWithSpot(candles, opts.expectedPriceUsd) ? candles : [];
+  return !wrongSideBySpot && matchesSide(firstRes.data, opts.tokenSide ?? "base", opts.targetMint)
+    ? candles : [];
 }

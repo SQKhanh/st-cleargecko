@@ -1,4 +1,4 @@
-import type { CacheEntry, CacheStore } from "./cache-types";
+import { validCacheClock, type CacheEntry, type CacheStore } from "./cache-types";
 
 const REDIS_TIMEOUT_MS = 500;
 const REDIS_DELETE_TIMEOUT_MS = 2_000;
@@ -112,7 +112,8 @@ export class UpstashRedisCacheStore implements CacheStore {
       const body = (await res.json()) as { result?: string | null };
       if (!body.result) return null;
       const parsed = JSON.parse(body.result) as CacheEntry<T>;
-      if (parsed && parsed.expiresAt > Date.now()) {
+      const now = Date.now();
+      if (parsed && validCacheClock(parsed, now) && parsed.expiresAt > now) {
         this.localFallback.set(key, parsed);
         return parsed;
       }
@@ -141,7 +142,8 @@ export class UpstashRedisCacheStore implements CacheStore {
       const body = (await res.json()) as { result?: string | null };
       if (!body.result) return null;
       const parsed = JSON.parse(body.result) as CacheEntry<T>;
-      if (parsed && Date.now() - parsed.fetchedAt < maxStaleMs) {
+      const now = Date.now();
+      if (parsed && validCacheClock(parsed, now) && now - parsed.fetchedAt < maxStaleMs) {
         return parsed;
       }
       return null;

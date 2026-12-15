@@ -1,5 +1,5 @@
 import { UpstashRedisCacheStore } from "./cache-redis";
-import type { CacheEntry, CacheStore } from "./cache-types";
+import { validCacheClock, type CacheEntry, type CacheStore } from "./cache-types";
 import { resolveUpstashConfig } from "./upstash-config";
 
 export type { CacheEntry, CacheStore };
@@ -22,7 +22,7 @@ export class BoundedMemoryCacheStore implements CacheStore {
   getFresh<T>(key: string, now: number): CacheEntry<T> | null {
     const hit = this.memory.get(key) as CacheEntry<T> | undefined;
     if (!hit) return null;
-    if (hit.expiresAt <= now) {
+    if (!validCacheClock(hit, now) || hit.expiresAt <= now) {
       this.memory.delete(key);
       return null;
     }
@@ -34,7 +34,7 @@ export class BoundedMemoryCacheStore implements CacheStore {
   getStale<T>(key: string, now: number, maxStaleMs: number): CacheEntry<T> | null {
     const hit = this.stale.get(key) as CacheEntry<T> | undefined;
     if (!hit) return null;
-    if (now - hit.fetchedAt >= maxStaleMs) {
+    if (!validCacheClock(hit, now) || now - hit.fetchedAt >= maxStaleMs) {
       this.stale.delete(key);
       return null;
     }
@@ -95,19 +95,32 @@ export async function cachedFetch<T>(
   key: string,
   ttlMs: number,
   fetcher: () => Promise<T>,
-  store: CacheStore = defaultCacheStore
+  store: CacheStore = defaultCacheStore,
+  expiresBy = Infinity
 ): Promise<{
   data: T;
+  fetchedAt: number;
   cacheHit: boolean;
   staleServed: boolean;
   ageSeconds: number;
   latencyMs: number;
 }> {
+  // The same sale may be reused by a buy that expires sooner. Never extend
+  // its source time or let the longer lease survive the earlier pair.
+  function shortenLease(entry: CacheEntry<T>) {
+    if (entry.expiresAt <= expiresBy) return;
+    const current = store.getFresh<T>(key, Date.now());
+    if (current?.fetchedAt === entry.fetchedAt && current.expiresAt > expiresBy) {
+      store.set(key, { ...current, expiresAt: expiresBy });
+    }
+  }
   const now = Date.now();
   const existing = store.getFresh<T>(key, now);
   if (existing) {
+    shortenLease(existing);
     return {
       data: existing.value,
+      fetchedAt: existing.fetchedAt,
       cacheHit: true,
       staleServed: false,
       ageSeconds: Math.max(0, Math.round((now - existing.fetchedAt) / 1000)),
@@ -120,8 +133,10 @@ export async function cachedFetch<T>(
     | undefined;
   if (inflight) {
     const coalesced = await inflight;
+    if (!coalesced.staleUsed) shortenLease(coalesced.entry);
     return {
       data: coalesced.entry.value,
+      fetchedAt: coalesced.entry.fetchedAt,
       cacheHit: true,
       staleServed: coalesced.staleUsed,
       ageSeconds: Math.max(0, Math.round((Date.now() - coalesced.entry.fetchedAt) / 1000)),
@@ -136,19 +151,21 @@ export async function cachedFetch<T>(
       if (store instanceof UpstashRedisCacheStore) {
         const remote = await store.hydrateRemote<T>(key);
         if (remote) {
+          shortenLease(remote);
           return { entry: remote, staleUsed: false, cacheHit: true };
         }
       }
 
-      const value = await fetcher();
+      // Register the in-flight promise even when a loader throws synchronously.
+      const value = await Promise.resolve().then(fetcher);
       const finished = Date.now();
       const entry: CacheEntry<T> = {
         value,
         fetchedAt: finished,
-        expiresAt: finished + ttlMs,
+        expiresAt: Math.min(finished + ttlMs, expiresBy),
         latencyMs: Math.max(1, finished - t0),
       };
-      store.set(key, entry);
+      if (entry.expiresAt > finished) store.set(key, entry);
       return { entry, staleUsed: false, cacheHit: false };
     } catch (err) {
       const stale = store.getStale<T>(key, Date.now(), STALE_WINDOW_MS);
@@ -171,6 +188,7 @@ export async function cachedFetch<T>(
   const res = await work;
   return {
     data: res.entry.value,
+    fetchedAt: res.entry.fetchedAt,
     cacheHit: res.cacheHit || res.staleUsed,
     staleServed: res.staleUsed,
     ageSeconds: Math.max(0, Math.round((Date.now() - res.entry.fetchedAt) / 1000)),

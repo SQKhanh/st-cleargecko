@@ -15,7 +15,7 @@ function setup() {
   const states: SimulationState[] = [];
   const runner = createSimulationRunner((value) => states.push(value));
   const select = (usd: number, delay = 0, mint = "A") =>
-    runner.select({ mint, usd, url: "/simulate", cached: quote(250), checkedAt: new Date().toISOString() }, delay);
+    runner.select({ mint, usd, url: "/simulate", cached: { ...quote(250), quoteCheckedAt: new Date().toISOString() } }, delay);
   const deliver = async (i: number, data: unknown, status = 200) => {
     calls[i].resolve(Response.json(data, { status }));
     await vi.advanceTimersByTimeAsync(1);
@@ -77,13 +77,13 @@ describe("only the newest exit simulation can publish", () => {
   it.each([200, 503])("never restores the first snapshot after a manual recheck HTTP %i", async status => {
     vi.useFakeTimers();
     const { runner, select, current, deliver, calls } = setup();
-    runner.select({ mint: "A", usd: 250, url: "/simulate", cached: null, checkedAt: new Date().toISOString() });
-    await deliver(0, { ...quote(250), sellBackUsd: 248 }, status);
+    runner.select({ mint: "A", usd: 250, url: "/simulate", cached: null });
+    await deliver(0, { ...quote(250), sellBackUsd: 248, roundTripLossPct: 0.8 }, status);
     select(1000);
     select(250);
     expect(current()).toMatchObject({ usd: 250, loading: true, sim: null, error: null });
     expect(calls).toHaveLength(3);
-    await deliver(2, { ...quote(250), sellBackUsd: 247 });
+    await deliver(2, { ...quote(250), sellBackUsd: 247, roundTripLossPct: 1.2 });
     await deliver(1, quote(1000));
     expect(current()?.sim?.sellBackUsd).toBe(247);
   });

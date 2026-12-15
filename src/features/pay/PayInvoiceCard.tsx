@@ -4,21 +4,10 @@ import React from "react";
 import { CheckCircle2, Copy, ExternalLink, Link2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { BONK_MINT, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
+import { paymentUnits } from "@/domain/pay/pay-policy";
 import type { FiatCurrency, PayQuoteResult } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 import { PayVerifyStatusBox } from "./PayVerifyStatusBox";
-
-function formatPayTokenDisplay(amount: number, symbol: string): string {
-  if (!Number.isFinite(amount) || amount <= 0) return "0";
-  const upper = symbol.toUpperCase();
-  if ((upper === "USDC" || upper === "USDT") && amount >= 0.01) {
-    return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  if (amount >= 1000) return amount.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (amount >= 1) return amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  if (amount >= 0.01) return amount.toLocaleString("en-US", { maximumFractionDigits: 4 });
-  return amount.toLocaleString("en-US", { maximumFractionDigits: 8 });
-}
 
 interface PayInvoiceCardProps {
   currency: FiatCurrency;
@@ -96,7 +85,7 @@ export function PayInvoiceCard({
 
             <div className="mt-3 space-y-2.5">
               <div>
-                <div className="text-[11px] font-semibold opacity-80">Why Settlement Was Blocked</div>
+                <div className="text-[11px] font-semibold opacity-80">Why the invoice was blocked</div>
                 <p className="mt-0.5 text-sm font-bold">{quote.blockedHeadline}</p>
               </div>
               <p className="leading-relaxed">{quote.blockedGuidance}</p>
@@ -140,10 +129,10 @@ export function PayInvoiceCard({
               <div className="text-xs text-slate-500">
                 {(quote.splitCount ?? 1) > 1
                   ? `Each Person Pays (÷${quote.splitCount} of ${(quote.totalFiatAmount ?? quote.fiatAmount).toLocaleString("en-US")} ${quote.fiatCurrency.toUpperCase()})`
-                  : "Customer Pays Exactly"}
+                  : "Amount in the QR code"}
               </div>
               <div className="mt-1 break-all text-xl font-bold text-slate-900 tabular-nums sm:text-2xl">
-                {formatPayTokenDisplay(quote.payTokenAmount, quote.payTokenSymbol)} {quote.payTokenSymbol}
+                {paymentUnits(quote.payTokenAmount, quote.payTokenDecimals)?.display} {quote.payTokenSymbol}
               </div>
               <div className="mt-1 text-xs text-slate-500 tabular-nums">
                 {quote.fiatAmount.toLocaleString("en-US")} {quote.fiatCurrency.toUpperCase()} ≈{" "}
@@ -152,17 +141,21 @@ export function PayInvoiceCard({
               </div>
             </div>
 
-            <div className="cg-tone-safe mt-2.5 flex w-full items-start gap-2 rounded-md border p-2.5 text-xs">
+            {(quote.splitCount ?? 1) > 1 && (
+              <p className="mt-1 text-xs text-slate-600">Each share is rounded to token precision. The sum may differ slightly.</p>
+            )}
+            <div className="cg-inset mt-2.5 flex w-full items-start gap-2 rounded-md border p-2.5 text-xs">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <div className="font-semibold">Settlement Liquidity Verified</div>
+                <div className="font-semibold">Recipient gets {quote.payTokenSymbol}. No automatic conversion.</div>
                 <div className="mt-0.5 text-[11px] opacity-90">
-                  {quote.liquidityMessage} Pool depth: {formatCompactFiat(quote.poolReserveUsd, currency, quote.fiatRates)} · ClearGecko 0% fee.
+                  {quote.liquidityMessage}
+                  {quote.poolReserveUsd !== null && <> Pool depth: {formatCompactFiat(quote.poolReserveUsd, currency, quote.fiatRates)}.</>}
                 </div>
               </div>
             </div>
 
-            {quote.reference && <PayVerifyStatusBox reference={quote.reference} />}
+            {quote.reference && <PayVerifyStatusBox key={quote.reference} reference={quote.reference} />}
 
             <div className="mt-3 w-full space-y-2">
               <div className={shareInvoiceUrl ? "grid grid-cols-2 gap-2" : "flex w-full"}>
@@ -183,11 +176,12 @@ export function PayInvoiceCard({
                     className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                   >
                     {isCopied("pay-link") ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5 shrink-0" />}
-                    {isCopied("pay-link") ? "Copied Link" : "Copy Invoice Link"}
+                    {isCopied("pay-link") ? "Copied Link" : "Copy details link"}
                   </button>
                 )}
               </div>
 
+              {shareInvoiceUrl && <p className="text-xs text-slate-500">The details link creates a new quote and reference when opened.</p>}
               <a
                 href={quote.solanaPayUri}
                 className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"

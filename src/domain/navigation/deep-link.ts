@@ -1,3 +1,4 @@
+import { decimalValue } from "@/domain/quote-amounts";
 import { CANONICAL_PROTECTED_SYMBOLS, FIAT_CONFIG } from "../constants";
 import { sanitizeSplitCount } from "../pay/pay-policy";
 import type { FiatCurrency } from "../types";
@@ -18,7 +19,7 @@ export interface PayDeepLinkConfig {
  * Resolves a Solana Base58 mint address OR canonical protected ticker (case-insensitive) to a mint address.
  */
 export function resolveMintOrCanonicalTicker(raw: string | null | undefined): string | null {
-  const clean = (raw || "").trim();
+  const clean = typeof raw === "string" ? raw.trim() : "";
   if (!clean) return null;
   if (isValidSolanaAddress(clean)) return clean;
   const canonical = CANONICAL_PROTECTED_SYMBOLS[clean.toUpperCase()];
@@ -40,7 +41,7 @@ export function parsePayDeepLink(sp: URLSearchParams): PayDeepLinkConfig {
 
   if (sp.has("amt")) {
     const amtRaw = sp.get("amt")?.trim() ?? "";
-    const amtNum = amtRaw ? Number(amtRaw) : Number.NaN;
+    const amtNum = decimalValue(amtRaw) ?? NaN;
     if (amtRaw && Number.isFinite(amtNum) && amtNum >= 0.01 && amtNum <= 1_000_000_000) {
       out.amount = amtRaw;
     } else {
@@ -76,7 +77,7 @@ export function parsePayDeepLink(sp: URLSearchParams): PayDeepLinkConfig {
 
   if (sp.has("split")) {
     const splitRaw = sp.get("split")?.trim() ?? "";
-    const splitNum = splitRaw ? Number(splitRaw) : Number.NaN;
+    const splitNum = decimalValue(splitRaw) ?? NaN;
     if (Number.isInteger(splitNum) && splitNum >= 1 && splitNum <= 20) {
       if (splitNum > 1) out.splitCount = splitNum;
     } else {
@@ -107,7 +108,7 @@ export function buildPayDeepLink(
 ): string {
   const sp = new URLSearchParams({ tab: "pay" });
   if (isValidSolanaAddress(params.recipient.trim())) sp.set("to", params.recipient.trim());
-  const num = Number(params.amount);
+  const num = decimalValue(params.amount) ?? NaN;
   if (Number.isFinite(num) && num >= 0.01) sp.set("amt", String(params.amount).trim());
   sp.set("cur", params.currency);
   if (isValidSolanaAddress(params.tokenMint.trim())) sp.set("token", params.tokenMint.trim());

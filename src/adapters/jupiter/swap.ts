@@ -1,8 +1,13 @@
 import { SOL_MINT, USDC_MINT } from "@/domain/constants";
+import { displayTokens, readImpactPct } from "@/domain/quote-amounts";
 import type { RoundTripSimulation } from "@/domain/types";
 import {
   createBoundedFetchSignal,
+  fetchExitSnapshot,
+  JupiterUpstreamError,
+  type ExitProbe,
   fetchJupiterQuote,
+  fetchJupiterQuoteSnapshot,
   summarizeRoute,
   uiAmountToAtomicString,
   type RawJupiterQuote,
@@ -57,8 +62,8 @@ export async function buildJupiterSwapTransaction(params: {
   for (let i = 0; i < JUP_SWAP_ENDPOINTS.length; i++) {
     if (params.signal?.aborted) break;
     const remaining = Math.max(0, clusterDeadline - Date.now());
-    const attemptMs = remaining > 200 ? remaining : 1200;
-    const scoped = createBoundedFetchSignal(attemptMs, params.signal);
+    if (remaining <= 200) break;
+    const scoped = createBoundedFetchSignal(remaining, params.signal);
     try {
       const res = await fetch(JUP_SWAP_ENDPOINTS[i], {
         method: "POST",
@@ -99,10 +104,12 @@ export async function buildJupiterSwapTransaction(params: {
 export async function simulateRoundTripTrade(params: {
   mint: string;
   symbol: string;
-  decimals: number;
+  decimals: number | null;
   usdAmount: number;
   totalReserveUsd: number;
   existingBuyQuote?: RawJupiterQuote | null;
+  existingBuyFetchedAt?: number | null;
+  pendingExit?: ExitProbe;
   signal?: AbortSignal;
   timeoutMs?: number;
 }): Promise<RoundTripSimulation> {
@@ -131,16 +138,16 @@ export async function simulateRoundTripTrade(params: {
 
   const atomicUsdcIn = uiAmountToAtomicString(usdAmount, 6);
   const jupOpts = { signal: params.signal, timeoutMs: params.timeoutMs };
-  const buyQuote =
-    params.existingBuyQuote !== undefined
-      ? params.existingBuyQuote
-      : await fetchJupiterQuote(USDC_MINT, params.mint, atomicUsdcIn, 150, jupOpts);
+  const { quote: buyQuote, fetchedAt: buyAt } = params.existingBuyQuote !== undefined
+    ? { quote: params.existingBuyQuote, fetchedAt: params.existingBuyFetchedAt }
+    : await fetchJupiterQuoteSnapshot(USDC_MINT, params.mint, atomicUsdcIn, 150, jupOpts);
 
   if (!buyQuote || !buyQuote.outAmount || buyQuote.outAmount === "0") {
     return {
       mint: params.mint,
       symbol: params.symbol,
       usdAmount,
+      quoteCheckedAt: buyAt ? new Date(buyAt).toISOString() : null,
       buyTokensUi: null,
       sellBackUsd: null,
       roundTripLossPct: null,
@@ -155,15 +162,21 @@ export async function simulateRoundTripTrade(params: {
     };
   }
 
-  const buyTokensUi = Number(buyQuote.outAmount) / Math.pow(10, params.decimals);
-  const buyImpactPct = Math.abs(Number(buyQuote.priceImpactPct ?? 0)) * 100;
-  const sellQuote = await fetchJupiterQuote(params.mint, USDC_MINT, buyQuote.outAmount, 200, jupOpts);
+  const buyTokensUi = displayTokens(buyQuote.outAmount, params.decimals);
+  const buyImpactPct = readImpactPct(buyQuote.priceImpactPct);
+  const exit = await (params.pendingExit ?? fetchExitSnapshot(params.mint, buyQuote.outAmount, buyAt, jupOpts));
+  // A failed lookup is not the same as a completed lookup with no route.
+  if (!exit) throw new JupiterUpstreamError(503, "Jupiter resale check unavailable.");
+  const { quote: sellQuote, fetchedAt: sellAt } = exit;
+  const quoteCheckedAt = buyAt && sellAt ? new Date(Math.min(buyAt, sellAt)).toISOString() : null;
 
   if (!sellQuote || !sellQuote.outAmount || sellQuote.outAmount === "0") {
     return {
       mint: params.mint,
       symbol: params.symbol,
       usdAmount,
+      quoteCheckedAt,
+      buyAmountAtomic: buyQuote.outAmount,
       buyTokensUi,
       sellBackUsd: null,
       roundTripLossPct: null,
@@ -179,7 +192,7 @@ export async function simulateRoundTripTrade(params: {
   }
 
   const sellBackUsd = Number(sellQuote.outAmount) / 1_000_000;
-  const sellImpactPct = Math.abs(Number(sellQuote.priceImpactPct ?? 0)) * 100;
+  const sellImpactPct = readImpactPct(sellQuote.priceImpactPct);
   const roundTripLossPct = Math.max(0, ((usdAmount - sellBackUsd) / usdAmount) * 100);
 
   let status: "healthy" | "caution" | "trap" = "healthy";
@@ -197,6 +210,8 @@ export async function simulateRoundTripTrade(params: {
     mint: params.mint,
     symbol: params.symbol,
     usdAmount,
+    quoteCheckedAt,
+    buyAmountAtomic: buyQuote.outAmount,
     buyTokensUi,
     sellBackUsd,
     roundTripLossPct,

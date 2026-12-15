@@ -1,3 +1,5 @@
+import type { CgCallMeta } from "@/adapters/coingecko/client";
+import { sourceAgeMs, SPOT_WINDOW_MS } from "@/domain/price-time";
 import type { ProvenanceItem } from "@/domain/types";
 import { getCacheSnapshot } from "@/infra/cache";
 
@@ -26,20 +28,24 @@ export function buildProvenanceEntry(
   };
 }
 
-export function buildShieldProvenance(mint: string, overviewCacheHit: boolean): ProvenanceItem[] {
+export function buildShieldProvenance(
+  mint: string, overviewCacheHit: boolean, source: CgCallMeta | null, now: number
+): ProvenanceItem[] {
+  // Other requests may have evicted or replaced the price during assembly.
+  const age = sourceAgeMs(source?.fetchedAt, now);
   const encMint = encodeURIComponent(mint);
   const solscanTokenUrl = `https://solscan.io/token/${mint}`;
   const gtUrl = `https://www.geckoterminal.com/solana/tokens/${mint}`;
   const prefix = mint.slice(0, 6);
   return [
-    buildProvenanceEntry(
-      `cg:/onchain/networks/solana/tokens/${encMint}?include=top_pools`,
-      "CoinGecko",
-      "Token Price & Reserves",
-      `/onchain/networks/solana/tokens/${prefix}..`,
-      overviewCacheHit,
-      gtUrl
-    ),
+    {
+      provider: "CoinGecko", label: "Token Price & Reserves",
+      endpoint: `/onchain/networks/solana/tokens/${prefix}..`, verifyUrl: gtUrl,
+      cacheHit: overviewCacheHit, httpStatus: source?.httpStatus ?? null,
+      latencyMs: age === null ? null : source?.latencyMs ?? null,
+      ageSeconds: age === null ? null : Math.floor(age / 1000),
+      stale: source?.staleServed === true || (age !== null && age >= SPOT_WINDOW_MS),
+    },
     buildProvenanceEntry(
       `cg:/onchain/networks/solana/tokens/${encMint}/info`,
       "CoinGecko",

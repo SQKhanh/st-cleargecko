@@ -1,5 +1,6 @@
 "use client";
 
+import { hasBuyQuote } from "@/domain/quote-amounts";
 import React from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
@@ -43,7 +44,7 @@ export function SwapQuoteSummaryBox({
           <div className="flex justify-between gap-2">
             <span className="text-slate-500">Estimated Receive</span>
             <span className="font-bold text-slate-900">
-              {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, report.symbol) : "No route"}
+              {sim.buyTokensUi !== null ? formatTokenAmount(sim.buyTokensUi, report.symbol) : hasBuyQuote(sim) ? "Quantity unverified" : "No route"}
             </span>
           </div>
           <div className="flex justify-between gap-2">

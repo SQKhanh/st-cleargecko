@@ -1,3 +1,4 @@
+import { hasBuyQuote } from "@/domain/quote-amounts";
 import React from "react";
 import type { Metadata } from "next";
 import HomePage from "@/app/page";
@@ -29,7 +30,7 @@ export async function generateMetadata({
       report.roundTrip250?.sellBackUsd !== null &&
       report.roundTrip250?.sellBackUsd !== undefined
         ? `$250 estimated resale: $${report.roundTrip250.sellBackUsd.toFixed(2)}`
-        : !report.roundTrip250 ? "Resale unverified" : report.roundTrip250.buyTokensUi == null ? "No buy route" : "No sell route";
+        : !report.roundTrip250 ? "Resale unverified" : hasBuyQuote(report.roundTrip250) ? "No sell route" : "No buy route";
     const title = `${report.symbol}: ${report.score}/100 (${report.verdictLabel}) · ClearGecko`;
     const description = `${exitNote} · ${report.plainEnglishBullets[0] || "Powered by CoinGecko Analyst API"}`;
     return {

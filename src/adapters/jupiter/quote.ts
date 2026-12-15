@@ -1,4 +1,6 @@
 import { USDC_MINT } from "@/domain/constants";
+import { displayTokens, readImpactPct, validAtomic } from "@/domain/quote-amounts";
+import { QUOTE_WINDOW_MS } from "@/domain/quote-time";
 import type { SlippageTier } from "@/domain/types";
 import { cachedFetch } from "@/infra/cache";
 
@@ -74,23 +76,46 @@ export function createBoundedFetchSignal(
   };
 }
 
+// Only explicit routing errors establish that this size could not be quoted.
+// A missing endpoint, malformed response or invalid parameters establish nothing.
+const NO_ROUTE_CODES = new Set([
+  "NO_ROUTES_FOUND", "COULD_NOT_FIND_ANY_ROUTE", "TOKEN_NOT_TRADABLE",
+  "ROUTE_PLAN_DOES_NOT_CONSUME_ALL_THE_AMOUNT",
+]);
+
 export async function fetchJupiterQuote(
+  ...args: Parameters<typeof fetchJupiterQuoteSnapshot>
+): Promise<RawJupiterQuote | null> {
+  return (await fetchJupiterQuoteSnapshot(...args)).quote;
+}
+
+// Keep internal timestamps out of quoteResponse sent to Jupiter's swap endpoint.
+export async function fetchJupiterQuoteSnapshot(
   inputMint: string,
   outputMint: string,
   rawAmount: number | string | bigint,
   slippageBps = 50,
-  options?: JupiterRequestOptions
-): Promise<RawJupiterQuote | null> {
+  options?: JupiterRequestOptions & { expiresBy?: number }
+): Promise<{ quote: RawJupiterQuote | null; fetchedAt: number | null }> {
   const amtStr =
     typeof rawAmount === "number" ? String(Math.round(rawAmount)) : String(rawAmount);
-  if (inputMint === outputMint || !/^\d+$/.test(amtStr) || amtStr === "0") return null;
+  if (inputMint === outputMint || !/^\d+$/.test(amtStr) || amtStr === "0") {
+    return { quote: null, fetchedAt: null };
+  }
   if (options?.signal?.aborted) {
     throw new JupiterUpstreamError(503, "Jupiter quote aborted by deadline.");
   }
 
   const totalBudgetMs = Math.max(400, options?.timeoutMs ?? 2500);
   const key = `jup:q:${inputMint}:${outputMint}:${amtStr}:${slippageBps}`;
-  const { data, staleServed } = await cachedFetch<RawJupiterQuote | null>(key, 30_000, async () => {
+  const check = (quote: RawJupiterQuote) => {
+    if (quote?.inputMint !== inputMint || quote.outputMint !== outputMint ||
+        quote.inAmount !== amtStr || !validAtomic(quote.outAmount)) {
+      throw new JupiterUpstreamError(503, "Jupiter returned an inconsistent quote.");
+    }
+    return quote;
+  };
+  const { data, staleServed, fetchedAt } = await cachedFetch<RawJupiterQuote | null>(key, QUOTE_WINDOW_MS, async () => {
     const deadlineAt = Date.now() + totalBudgetMs;
     let transientErr: unknown = null;
     for (let i = 0; i < JUP_QUOTE_ENDPOINTS.length; i++) {
@@ -110,14 +135,12 @@ export async function fetchJupiterQuote(
           signal: scoped.signal,
         });
         if (res.ok) {
-          const quote = (await res.json()) as RawJupiterQuote;
-          if (quote.inputMint !== inputMint || quote.outputMint !== outputMint ||
-              quote.inAmount !== amtStr || !/^\d+$/.test(quote.outAmount) || !Number.isFinite(Number(quote.outAmount))) {
-            throw new JupiterUpstreamError(503, "Jupiter returned an inconsistent quote.");
-          }
-          return quote;
+          return check(await res.json());
         }
-        if (res.status === 400 || res.status === 404) return null;
+        if (res.status === 400 || res.status === 404) {
+          const body = await res.json().catch(() => null);
+          if (NO_ROUTE_CODES.has(body?.errorCode)) return null;
+        }
         transientErr = new JupiterUpstreamError(res.status, `Jupiter quote error (${res.status})`);
       } catch (err) {
         transientErr = err;
@@ -130,47 +153,69 @@ export async function fetchJupiterQuote(
         ? transientErr
         : new JupiterUpstreamError(503, "Jupiter quote mirrors unreachable or timed out.");
     }
-    return null;
-  });
+    throw new JupiterUpstreamError(503, "Jupiter quote deadline expired.");
+  }, undefined, options?.expiresBy);
 
-  if (staleServed) throw new JupiterUpstreamError(503, "Jupiter quote expired.");
-  return data;
+  const age = Date.now() - fetchedAt;
+  if (staleServed || !Number.isFinite(age) || age < 0 || age >= QUOTE_WINDOW_MS) {
+    throw new JupiterUpstreamError(503, "Jupiter quote expired.");
+  }
+  return { quote: data === null ? null : check(data), fetchedAt };
+}
+
+type Snapshot = Awaited<ReturnType<typeof fetchJupiterQuoteSnapshot>>;
+export type ExitProbe = Promise<Snapshot | null>;
+
+// A slow sale must not outlive its buy and reappear on Retry with only
+// milliseconds left. Preserve the oldest timestamp on earlier cache hits.
+export function fetchExitSnapshot(
+  mint: string, atomic: string, buyAt: number | null | undefined, options?: JupiterRequestOptions
+) {
+  return fetchJupiterQuoteSnapshot(mint, USDC_MINT, atomic, 200, {
+    ...options, expiresBy: buyAt == null ? undefined : buyAt + QUOTE_WINDOW_MS,
+  });
+}
+
+interface SlippageQuotes {
+  // null is explicit no-route evidence; undefined means the optional probe failed.
+  q50: RawJupiterQuote | null | undefined;
+  q250: RawJupiterQuote | null;
+  q250FetchedAt: number | null;
+  q1000: RawJupiterQuote | null | undefined;
+  pendingExit?: ExitProbe;
 }
 
 export async function fetchRawSlippageQuotes(
   targetMint: string,
-  options?: JupiterRequestOptions
-): Promise<{
-  q50: RawJupiterQuote | null;
-  q250: RawJupiterQuote | null;
-  q1000: RawJupiterQuote | null;
-}> {
+  options?: JupiterRequestOptions & { startExit?: boolean }
+): Promise<SlippageQuotes> {
   if (targetMint === USDC_MINT) {
-    return { q50: null, q250: null, q1000: null };
+    return { q50: null, q250: null, q250FetchedAt: null, q1000: null };
   }
-  const [q50, q250, q1000] = await Promise.all([
-    fetchJupiterQuote(USDC_MINT, targetMint, 50_000_000, 100, options),
-    fetchJupiterQuote(USDC_MINT, targetMint, 250_000_000, 100, options),
-    fetchJupiterQuote(USDC_MINT, targetMint, 1_000_000_000, 100, options),
-  ]);
-  return { q50, q250, q1000 };
+  const optional = (amount: number) =>
+    fetchJupiterQuote(USDC_MINT, targetMint, amount, 100, options).catch(() => undefined);
+  const center = fetchJupiterQuoteSnapshot(USDC_MINT, targetMint, 250_000_000, 100, options);
+  const extras = Promise.all([optional(50_000_000), optional(1_000_000_000)]);
+  const { quote: q250, fetchedAt: q250FetchedAt } = await center;
+  // Launch the sale as soon as its exact input is known. No dependency on the
+  // other sizes, CoinGecko charts or RPC. Catch now, not after metadata settles.
+  const pendingExit = options?.startExit && q250
+    ? fetchExitSnapshot(targetMint, q250.outAmount, q250FetchedAt, options).catch(() => null)
+    : undefined;
+  const [q50, q1000] = await extras;
+  return { q50, q250, q250FetchedAt, q1000, pendingExit };
 }
 
 export function mapQuotesToSlippageTiers(
   targetMint: string,
-  targetDecimals: number,
+  targetDecimals: number | null,
   cgPriceUsd: number,
-  quotes: {
-    q50: RawJupiterQuote | null;
-    q250: RawJupiterQuote | null;
-    q1000: RawJupiterQuote | null;
-  }
+  quotes: Pick<SlippageQuotes, "q50" | "q250" | "q1000">
 ): SlippageTier[] {
-  const tiers: [number, RawJupiterQuote | null][] = [
-    [50, quotes.q50],
-    [250, quotes.q250],
-    [1000, quotes.q1000],
-  ];
+  const tiers: [number, RawJupiterQuote | null][] = [];
+  if (quotes.q50 !== undefined) tiers.push([50, quotes.q50]);
+  tiers.push([250, quotes.q250]);
+  if (quotes.q1000 !== undefined) tiers.push([1000, quotes.q1000]);
 
   if (targetMint === USDC_MINT) {
     return tiers.map(([usd]) => ({
@@ -197,10 +242,9 @@ export function mapQuotesToSlippageTiers(
       };
     }
 
-    const outUi = Number(quote.outAmount) / Math.pow(10, targetDecimals);
-    const effectivePriceUsd = outUi > 0 ? usd / outUi : null;
-    const impactRaw = Number(quote.priceImpactPct ?? 0);
-    const priceImpactPct = Number.isFinite(impactRaw) ? Math.abs(impactRaw) * 100 : null;
+    const outUi = displayTokens(quote.outAmount, targetDecimals);
+    const effectivePriceUsd = outUi !== null && outUi > 0 ? usd / outUi : null;
+    const priceImpactPct = readImpactPct(quote.priceImpactPct);
     const spreadVsCoingeckoPct =
       effectivePriceUsd && cgPriceUsd > 0
         ? ((effectivePriceUsd - cgPriceUsd) / cgPriceUsd) * 100

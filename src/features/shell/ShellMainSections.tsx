@@ -1,17 +1,21 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
 import type { PayDeepLinkConfig } from "@/domain/navigation/deep-link";
 import type { DiscoveryPoolItem, FiatCurrency, TokenShieldReport } from "@/domain/types";
 import type { WatchlistItem } from "@/domain/watchlist/watchlist";
-import { PayView } from "@/features/pay/PayView";
-import { DeepMarketExplorer } from "@/features/shield/DeepMarketExplorer";
 import { ShieldErrorCard } from "@/features/shield/ShieldErrorCard";
 import { ShieldView } from "@/features/shield/ShieldView";
-import { WalletView } from "@/features/wallet/WalletView";
 import type { AppMode } from "./AppHeader";
 import { type PresetItem, TokenSearchBar } from "./TokenSearchBar";
+
+// Shield is the default tab. Only fetch the other tabs on first use.
+const loading = () => <p className="cg-surface p-5 text-center" role="status">Loading tab…</p>;
+const PayView = dynamic(() => import("@/features/pay/PayView").then((m) => m.PayView), { loading });
+const WalletView = dynamic(() => import("@/features/wallet/WalletView").then((m) => m.WalletView), { loading });
+const DeepMarketExplorer = dynamic(() => import("@/features/shield/DeepMarketExplorer").then((m) => m.DeepMarketExplorer), { loading });
 
 interface ShellShieldSectionProps {
   currency: FiatCurrency;

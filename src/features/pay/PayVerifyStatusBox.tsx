@@ -17,9 +17,12 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
   const reqIdRef = useRef(0);
 
   useEffect(() => {
+    const requests = reqIdRef;
     setStatus(null);
     setErrMsg(null);
     setAutoPoll(false);
+    setChecking(false);
+    return () => { requests.current++; };
   }, [reference]);
 
   const checkStatus = useCallback(async () => {
@@ -29,6 +32,7 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
     try {
       const res = await safeFetchJson<PayReferenceVerifyResult>(`/api/pay/verify?reference=${encodeURIComponent(reference)}`);
       if (reqId !== reqIdRef.current) return;
+      if (res.reference !== reference) throw new Error("Reference mismatch. Retry the check.");
       setStatus(res);
       if (res.confirmed) setAutoPoll(false);
     } catch (e) {
@@ -45,13 +49,13 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
     return () => clearInterval(id);
   }, [autoPoll, status?.confirmed, checkStatus]);
 
-  if (status?.confirmed) {
+  if (status?.confirmed && status.reference === reference) {
     return (
-      <div data-testid="pay-verify-confirmed" className="cg-tone-safe mt-3 w-full rounded-md border p-3 text-xs">
+      <div data-testid="pay-verify-confirmed" className="cg-inset mt-3 w-full rounded-md border p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-bold">
             <CheckCircle2 className="h-4 w-4" />
-            PAID &amp; CONFIRMED ON-CHAIN
+            Reference activity found
           </span>
           {status.slot !== null && (
             <span className="cg-code rounded border border-current/25 bg-white px-2 py-0.5 text-[10.5px] font-semibold">
@@ -59,6 +63,7 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
             </span>
           )}
         </div>
+        <p className="mt-1">Not proof of payment. Check the recipient, token, amount and each split share before accepting payment.</p>
         {status.explorerUrl && (
           <a
             href={status.explorerUrl}
@@ -66,7 +71,7 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
             rel="noreferrer"
             className="mt-1.5 inline-flex items-center gap-1 font-semibold underline underline-offset-2"
           >
-            View Settlement Transaction on Solscan <ExternalLink className="h-3 w-3" />
+            View transaction on Solscan <ExternalLink className="h-3 w-3" />
           </a>
         )}
       </div>
@@ -84,7 +89,7 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
           className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:opacity-60 sm:min-h-0"
         >
           {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Check Payment Status
+          Check reference
         </button>
 
         <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 sm:min-h-0">
@@ -104,9 +109,9 @@ export function PayVerifyStatusBox({ reference }: PayVerifyStatusBoxProps) {
           {errMsg
             ? errMsg
             : status?.status === "failed_onchain"
-              ? "Transaction on-chain failed — ask customer to retry."
+              ? "A transaction using this reference failed. Check the details."
               : status
-                ? `Awaiting payment · Ref ${reference.slice(0, 6)}..${reference.slice(-4)}`
+                ? `No matching activity · Ref ${reference.slice(0, 6)}..${reference.slice(-4)}`
                 : `Live Ref: ${reference.slice(0, 6)}..${reference.slice(-4)}`}
         </span>
       </div>

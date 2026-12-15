@@ -16,7 +16,7 @@ import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, OhlcvCandle } from "@/domain/types";
 import { useThemePreference } from "@/hooks/useThemePreference";
 import { safeFetchJson } from "@/shared/fetch-json";
-import { buildLightweightSeries } from "./price-chart.math";
+import { buildLightweightSeries, chartReply } from "./price-chart.math";
 
 interface PriceChartProps {
   poolAddress: string | null;
@@ -47,7 +47,8 @@ export function PriceChart({
   const [timeframe, setTimeframe] = useState<Timeframe>("48h");
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [cacheByTf, setCacheByTf] = useState<Partial<Record<Timeframe, OhlcvCandle[]>>>({ "48h": candles });
-  const [loadingTf, setLoadingTf] = useState<boolean>(false);
+  const [loadingTf, setLoadingTf] = useState<Timeframe | null>(null);
+  const [failedTf, setFailedTf] = useState<Timeframe | null>(null);
   const [hoveredCandle, setHoveredCandle] = useState<OhlcvCandle | null>(null);
   const [kbdIdx, setKbdIdx] = useState<number | null>(null);
 
@@ -62,40 +63,51 @@ export function PriceChart({
     setHoveredCandle(null);
     setKbdIdx(null);
     setCacheByTf({ "48h": candles });
-    setLoadingTf(false);
+    setLoadingTf(null);
+    setFailedTf(null);
     return () => tfAbortRef.current?.abort();
-  }, [poolAddress, candles]);
+  }, [poolAddress, mint, isQuoteToken, candles]);
 
   const selectTimeframe = async (tf: Timeframe) => {
-    setTimeframe(tf);
-    setHoveredCandle(null);
-    setKbdIdx(null);
-    if (cacheByTf[tf] || !poolAddress) return;
+    if (tf === loadingTf) return;
     tfAbortRef.current?.abort();
+    setLoadingTf(null);
+    setFailedTf(null);
+    const display = () => {
+      setTimeframe(tf);
+      setHoveredCandle(null);
+      setKbdIdx(null);
+    };
+    const cached = cacheByTf[tf];
+    if (cached && buildLightweightSeries(cached, 1)) return display();
+    if (!poolAddress) return;
     const controller = new AbortController();
     tfAbortRef.current = controller;
-    setLoadingTf(true);
+    setLoadingTf(tf);
     try {
       const sideParam = isQuoteToken ? "&tokenSide=quote" : "";
       const mintParam = mint ? `&mint=${encodeURIComponent(mint)}` : "";
       const expParam = expectedPrice && expectedPrice > 0 ? `&expectedPrice=${expectedPrice}` : "";
-      const json = await safeFetchJson<{ candles?: OhlcvCandle[] }>(
+      const json = await safeFetchJson<Parameters<typeof chartReply>[0]>(
         `/api/chart?pool=${encodeURIComponent(poolAddress)}&timeframe=${tf}${mintParam}${sideParam}${expParam}`,
         { signal: controller.signal }
       );
-      if (Array.isArray(json.candles)) {
-        setCacheByTf((prev) => ({ ...prev, [tf]: json.candles }));
-      }
+      if (controller.signal.aborted) return;
+      const next = chartReply(json, poolAddress, tf);
+      if (!next) return setFailedTf(tf);
+      setCacheByTf((prev) => ({ ...prev, [tf]: next }));
+      display();
     } catch {
-      // keep fallback gracefully on abort or transient failure
+      if (!controller.signal.aborted) setFailedTf(tf);
     } finally {
-      if (!controller.signal.aborted) setLoadingTf(false);
+      if (!controller.signal.aborted) setLoadingTf(null);
     }
   };
 
   const fxRate = fiatRates[currency] || 1;
-  const activeCandles = cacheByTf[timeframe] || candles;
-  const seriesData = useMemo(() => buildLightweightSeries(activeCandles, fxRate), [activeCandles, fxRate]);
+  const seriesData = useMemo(
+    () => buildLightweightSeries(cacheByTf[timeframe] ?? [], fxRate), [cacheByTf, timeframe, fxRate]
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -186,16 +198,36 @@ export function PriceChart({
     };
   }, [seriesData, theme, timeframe, chartMode]);
 
+  const buttons = poolAddress && (
+    <div className="flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
+      {(["24h", "48h", "30d"] as Timeframe[]).map((tf) => (
+        <button
+          key={tf}
+          type="button"
+          aria-pressed={Boolean(seriesData) && timeframe === tf}
+          disabled={loadingTf === tf}
+          onClick={() => void selectTimeframe(tf)}
+          className={`min-h-[36px] rounded px-2 py-1 uppercase sm:min-h-0 ${timeframe === tf ? "bg-white text-slate-900" : "text-slate-500 hover:text-slate-900"}`}
+        >
+          {tf}
+        </button>
+      ))}
+    </div>
+  );
+  const status = (loadingTf || failedTf) && (
+    <p role="status" className="mb-2 text-xs text-slate-600">
+      {loadingTf ? `Loading ${loadingTf.toUpperCase()}…` : `${failedTf?.toUpperCase()} unavailable. Select it to retry.`}
+      {seriesData && ` Showing ${timeframe.toUpperCase()}.`}
+    </p>
+  );
+
   if (!seriesData) {
     return (
       <div className={embedded ? "border-t border-slate-100 pt-4" : "cg-surface p-4"}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">Price &amp; Volume History</h3>
-            <p className="text-xs text-slate-500">Not enough candles yet (newly initialized liquidity pool).</p>
-          </div>
-          <span className="cg-inset px-2 py-1 text-[11px] font-medium text-slate-600">CoinGecko OHLCV</span>
-        </div>
+        <h3 className="text-sm font-semibold text-slate-900">Price &amp; Volume History</h3>
+        <p className="my-2 text-xs text-slate-500">CoinGecko OHLCV unavailable for this pool and interval.</p>
+        {status}
+        {buttons}
       </div>
     );
   }
@@ -206,10 +238,7 @@ export function PriceChart({
     ? ((hoveredCandle.close - seriesData.firstClose) / seriesData.firstClose) * 100
     : seriesData.pctChange;
   const positive = displayPct >= 0;
-  const activeTime = new Date(activeCandle.timestamp * 1000).toLocaleString(
-    "en-US",
-    timeframe === "30d" ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
-  );
+  const activeTime = new Date(activeCandle.timestamp * 1000).toISOString().slice(0, 16).replace("T", " ");
 
   return (
     <div data-tour="price-chart" className={embedded ? "border-t border-slate-100 pt-4" : "cg-surface p-4 sm:p-5"}>
@@ -217,7 +246,7 @@ export function PriceChart({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-slate-900">
-              {symbol} Live OHLCV ({timeframe.toUpperCase()})
+              {symbol} price ({timeframe.toUpperCase()})
             </h3>
             <span className={`rounded border px-1.5 py-0.5 text-xs font-semibold tabular-nums ${positive ? "cg-tone-safe" : "cg-tone-risk"}`}>
               {positive ? "+" : ""}
@@ -226,7 +255,7 @@ export function PriceChart({
             {loadingTf && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 tabular-nums">
-            <span>{hoveredCandle ? activeTime : "Latest"}</span>
+            <span>{!hoveredCandle && "Last candle: "}{activeTime} UTC</span>
             <span>O <strong className="text-slate-800">{formatFiatValue(activeCandle.open, currency, fiatRates)}</strong></span>
             <span>H <strong className="text-slate-800">{formatFiatValue(activeCandle.high, currency, fiatRates)}</strong></span>
             <span>L <strong className="text-slate-800">{formatFiatValue(activeCandle.low, currency, fiatRates)}</strong></span>
@@ -235,8 +264,8 @@ export function PriceChart({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="cg-inset hidden px-2 py-0.5 text-[11px] font-medium text-slate-500 sm:inline-block">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="cg-inset px-2 py-0.5 text-[11px] font-medium text-slate-500">
             CoinGecko OHLCV
           </span>
           <select
@@ -248,21 +277,11 @@ export function PriceChart({
             <option value="candles">Candles</option>
             <option value="area">Area</option>
           </select>
-          <div className="flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
-            {(["24h", "48h", "30d"] as Timeframe[]).map((tf) => (
-              <button
-                key={tf}
-                type="button"
-                onClick={() => void selectTimeframe(tf)}
-                className={`min-h-[36px] rounded px-2 py-1 uppercase sm:min-h-0 ${timeframe === tf ? "bg-white text-slate-900" : "text-slate-500 hover:text-slate-900"}`}
-              >
-                {tf}
-              </button>
-            ))}
-          </div>
+          {buttons}
         </div>
       </div>
 
+      {status}
       <div
         ref={containerRef}
         role="group"

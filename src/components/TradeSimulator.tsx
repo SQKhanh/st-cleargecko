@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { hasBuyQuote } from "@/domain/quote-amounts";
+import React from "react";
 import { USDC_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
-import { createSimulationRunner, initialSimulation } from "./simulation-runner";
+import { QuoteStamp } from "./QuoteStamp";
+import { useSimulation } from "./SimulationScope";
 
 interface Props {
   report: TokenShieldReport;
@@ -17,28 +19,17 @@ export function TradeSimulator(props: Props) {
 }
 
 function Simulation({ report, currency }: Props) {
-  const { mint, symbol, decimals, totalReserveUsd, fiatRates, roundTrip250, fetchedAt } = report;
-  const [state, setState] = useState(() => initialSimulation(mint, roundTrip250, fetchedAt));
-  const [runner] = useState(() => createSimulationRunner(setState));
-  useEffect(() => runner.cancel, [runner]);
-
-  function select(usd: number, delay = 0, refresh = false) {
-    const params = new URLSearchParams({
-      mint, symbol, usd: String(usd), decimals: String(decimals), reserve: String(Math.round(totalReserveUsd)),
-    });
-    runner.select({ mint, usd, url: `/api/simulate?${params}`, cached: refresh ? null : roundTrip250, checkedAt: fetchedAt }, delay);
-  }
-
-  const { usd, sim, error, loading, checkedAt } = state;
+  const { mint, symbol, fiatRates } = report;
+  const { state, select } = useSimulation(report);
+  const { usd, sim, error, loading } = state;
   const money = (n: number) => formatFiatValue(n, currency, fiatRates);
   const delta = sim?.sellBackUsd == null ? null : sim.sellBackUsd - usd;
   const cost = delta === null ? "" : Math.abs(delta) < 1
     ? formatCompactFiat(Math.abs(delta), currency, fiatRates) : money(Math.abs(delta));
   const loss = sim?.roundTripLossPct ?? 0;
-  const time = checkedAt && Number.isFinite(Date.parse(checkedAt)) ? new Date(checkedAt).toISOString() : null;
-  const noRoute = sim?.buyTokensUi == null ? "No buy route" : "No sell route";
+  const noRoute = sim && hasBuyQuote(sim) ? "No sell route" : "No buy route";
   const guidance = !sim ? null : !sim.sellable
-    ? sim.buyTokensUi == null ? "No purchase to simulate at this size." : "A purchase was quoted, but the return to USDC was not."
+    ? !hasBuyQuote(sim) ? "No purchase to simulate at this size." : "A purchase was quoted, but the return to USDC was not."
     : mint === USDC_MINT ? "USDC is the starting currency. No swap is needed."
       : delta !== null && delta > 0 ? "Prices changed between the two checks. The difference is not a guaranteed gain."
         : loss >= 5 || (sim.poolSharePct ?? 0) >= 5 ? "High exit cost or limited liquidity. Check a smaller amount."
@@ -84,13 +75,12 @@ function Simulation({ report, currency }: Props) {
         {!sim && !loading && (
           <div data-testid={error ? "sim-error-banner" : "sim-unverified-banner"} className="cg-ink-warn mt-2">
             Jupiter check unavailable{error ? ` (${error})` : ""}. Sellability is unknown.{" "}
-            <button type="button" className="min-h-8 font-semibold underline" onClick={() => select(usd, 0, true)}>Retry</button>
           </div>
         )}
       </div>
       <div className="mt-1 sm:mt-1.5">
         <p className="text-slate-500">
-          {time && sim && <time dateTime={time} title={time}>Checked {time.slice(11, 19)} UTC. </time>}
+          <QuoteStamp key={usd} sim={sim} loading={loading} onRecheck={() => select(usd, 0, true)} />{" "}
           {mint !== USDC_MINT && "Jupiter USDC estimate. Rates vary. Network fees excluded."}
         </p>
       </div>
@@ -100,7 +90,7 @@ function Simulation({ report, currency }: Props) {
           aria-label="Simulate trade size in USD" onChange={(e) => select(Number(e.target.value), 220)}
           className="h-8 w-full cursor-pointer accent-slate-900" />
         {sim && <div className="space-y-1 [overflow-wrap:anywhere]">
-          <p>Buy {sim.buyTokensUi == null ? "unavailable" : formatTokenAmount(sim.buyTokensUi, symbol)} {sim.routeBuy && `via ${sim.routeBuy}`}</p>
+          <p>Buy {sim.buyTokensUi != null ? formatTokenAmount(sim.buyTokensUi, symbol) : hasBuyQuote(sim) ? "quantity unverified" : "unavailable"} {sim.routeBuy && `via ${sim.routeBuy}`}</p>
           <p>Sell back {sim.routeSell ? `via ${sim.routeSell}` : "unavailable"}</p>
           {sim.poolSharePct != null && <p>Size relative to CoinGecko liquidity {sim.poolSharePct.toFixed(2)}%</p>}
           <button type="button" onClick={() => select(usd, 0, true)} className="min-h-8 font-semibold underline">Recheck this amount</button>

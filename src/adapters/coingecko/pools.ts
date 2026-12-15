@@ -9,6 +9,7 @@ import { dedupeAndPrioritizeDiscoveryPools } from "@/domain/validation/market-sa
 import { hasHomoglyphChars } from "@/domain/validation/text";
 import { searchCacheStore } from "@/infra/cache";
 import { calcAgeHours, cgGet, parseNullableNum, parseNum } from "./client";
+import { addressFromId, poolPair, type RawPoolRow } from "./pool-identity";
 
 interface PoolIncludedToken {
   id?: string;
@@ -22,25 +23,10 @@ interface PoolIncludedToken {
   };
 }
 
-interface RawPoolRow {
-  attributes?: Record<string, unknown>;
-  relationships?: {
-    base_token?: { data?: { id?: string } };
-    quote_token?: { data?: { id?: string } };
-    dex?: { data?: { id?: string } };
-  };
-}
-
 interface RawPoolListPayload {
   data?: RawPoolRow[];
   included?: PoolIncludedToken[];
 }
-
-const STABLE_POOL_MINTS = new Set<string>([
-  USDC_MINT,
-  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
-  "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA",
-]);
 
 export function parseIncludedTokens(
   raw: RawPoolListPayload | null,
@@ -71,7 +57,7 @@ export function parseIncludedTokens(
 
   const solId = `solana_${SOL_MINT}`;
   const usdcId = `solana_${USDC_MINT}`;
-  const seenMints = new Set<string>();
+  const byMint = new Map<string, number>();
   const rows: ReturnType<typeof parseIncludedTokens> = [];
 
   for (const pool of raw.data) {
@@ -82,9 +68,7 @@ export function parseIncludedTokens(
     const isQuoteTarget = Boolean(quoteId && targetId === quoteId);
     const tok = tokenMap.get(targetId);
     const mint = tok?.address || targetId.replace(/^solana_/, "");
-    if (!mint || seenMints.has(mint)) continue;
-
-    seenMints.add(mint);
+    if (!mint) continue;
     const sym = String(tok?.symbol || "TOKEN");
     const nm = String(tok?.name || a.name || "Solana Token");
     const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
@@ -94,39 +78,33 @@ export function parseIncludedTokens(
     const rawPrice = isQuoteTarget
       ? parseNum(a.quote_token_price_usd, 0)
       : parseNum(a.base_token_price_usd, 0);
-    const isMajorStable = STABLE_POOL_MINTS.has(mint);
-    const priceUsd =
-      isMajorStable && (rawPrice <= 0 || Math.abs(rawPrice - 1) > 0.25)
-        ? 1
-        : rawPrice;
-    const rawChangePct = parseNullableNum(pc.h24);
-    const priceChange24hPct = isMajorStable
-      ? 0
-      : isQuoteTarget
-        ? null
-        : rawChangePct;
-
-    rows.push({
+    // CoinGecko's daily change is for the base side, not necessarily the token shown.
+    const priceChange24hPct = isQuoteTarget ? null : parseNullableNum(pc.h24);
+    const index = byMint.get(mint) ?? rows.length;
+    const prev = rows[index];
+    const reserveUsd = parseNum(a.reserve_in_usd, 0);
+    const volume24hUsd = parseNum(vol.h24, 0);
+    if (prev && (prev.reserveUsd > reserveUsd || (prev.reserveUsd === reserveUsd && prev.volume24hUsd >= volume24hUsd))) continue;
+    byMint.set(mint, index);
+    rows[index] = {
       mint,
       poolAddress: String(a.address || ""),
       name: nm,
       symbol: sym,
       imageUrl: typeof tok?.image_url === "string" ? tok.image_url : null,
       dex: String(pool.relationships?.dex?.data?.id || "solana"),
-      priceUsd,
+      priceUsd: rawPrice,
       priceChange24hPct,
-      reserveUsd: parseNum(a.reserve_in_usd, 0),
-      volume24hUsd: parseNum(vol.h24, 0),
+      reserveUsd,
+      volume24hUsd,
       createdAt,
       ageHours: calcAgeHours(createdAt),
       coingeckoCoinId:
         typeof tok?.coingecko_coin_id === "string" ? tok.coingecko_coin_id : null,
       spoofDetected: hasHomoglyphChars(`${sym} ${nm}`),
-    });
-
-    if (limit && rows.length >= limit) break;
+    };
   }
-  return rows;
+  return limit ? rows.slice(0, limit) : rows;
 }
 
 export async function fetchCgDiscovery(): Promise<{
@@ -212,26 +190,34 @@ export async function fetchCgSearchPools(query: string): Promise<SearchResultIte
   }));
 }
 
-export async function fetchCgTokenPools(mint: string): Promise<PoolSummary[]> {
+export async function fetchCgTokenPools(mint: string, excluded = new Set<string>()): Promise<PoolSummary[]> {
   const res = await cgGet<{ data?: RawPoolRow[] }>(
     `/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/pools?sort=h24_volume_usd_liquidity_desc`,
     45_000
   );
 
   const list = Array.isArray(res.data?.data) ? res.data.data : [];
-  return list.slice(0, 10).map((item) => {
+  return list.flatMap((item) => {
+    if (!item) return [];
+    const pair = poolPair(item, mint);
+    if (!pair) {
+      // Keep negative evidence even beyond the ten visible rows. A sparse
+      // embedded copy must not restore a pool rejected by this endpoint.
+      const address = item.attributes?.address;
+      const idAddress = addressFromId(item.id);
+      if (typeof address === "string" && address) excluded.add(address);
+      else if (idAddress) excluded.add(idAddress);
+      return [];
+    }
     const a = item.attributes || {};
     const vol = (a.volume_usd as Record<string, unknown> | undefined) || {};
     const pc = (a.price_change_percentage as Record<string, unknown> | undefined) || {};
     const createdAt = typeof a.pool_created_at === "string" ? a.pool_created_at : null;
-    const baseId = item.relationships?.base_token?.data?.id || "";
-    const quoteId = item.relationships?.quote_token?.data?.id || "";
     return {
       address: String(a.address || ""),
       name: String(a.name || "Solana Pool"),
       dex: String(item.relationships?.dex?.data?.id || "solana-dex"),
-      baseTokenAddress: baseId ? baseId.replace(/^solana_/, "") : null,
-      quoteTokenAddress: quoteId ? quoteId.replace(/^solana_/, "") : null,
+      ...pair,
       reserveUsd: parseNum(a.reserve_in_usd, 0),
       volume24hUsd: parseNum(vol.h24, 0),
       priceChange24hPct: parseNullableNum(pc.h24),
@@ -239,7 +225,7 @@ export async function fetchCgTokenPools(mint: string): Promise<PoolSummary[]> {
       ageHours: calcAgeHours(createdAt),
       lockedLiquidityPct: parseNullableNum(a.locked_liquidity_percentage),
     };
-  });
+  }).filter(pool => !excluded.has(pool.address)).slice(0, 10);
 }
 
 export async function fetchCgTokenTrades(mint: string): Promise<{

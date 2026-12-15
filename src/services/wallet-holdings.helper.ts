@@ -8,6 +8,7 @@ import {
 import { fetchJupiterQuote, uiAmountToAtomicString } from "@/adapters/jupiter";
 import { fetchSolanaMintSecurity, type RawWalletTokenHolding } from "@/adapters/solana";
 import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "@/domain/constants";
+import { listedDecimals, tokenDecimals, validAtomic } from "@/domain/quote-amounts";
 import { formatCompactUsd } from "@/domain/format/fiat";
 import {
   classifyPhantomSpoofAirdrop,
@@ -19,7 +20,7 @@ export interface CandidateHolding {
   mint: string;
   symbol: string;
   name: string;
-  decimals: number;
+  decimals: number | null;
   balanceUi: number;
   priceUsd: number;
   valueUsd: number;
@@ -34,9 +35,7 @@ export async function mergeWalletCandidates(params: {
   rpcWallet: { solBalance: number; tokens: RawWalletTokenHolding[] };
   solPriceUsd: number;
 }): Promise<{ candidates: Map<string, CandidateHolding>; cgSolDeltaUsd: number }> {
-  const rpcProgramMap = new Map<string, "SPL Token" | "Token-2022">(
-    params.rpcWallet.tokens.map((t) => [t.mint, t.program])
-  );
+  const rpcTokens = new Map(params.rpcWallet.tokens.map((t) => [t.mint, t]));
   const candidates = new Map<string, CandidateHolding>();
   let cgSolDeltaUsd = 0;
 
@@ -63,14 +62,14 @@ export async function mergeWalletCandidates(params: {
           mint,
           symbol: item.symbol || (isSol ? "SOL" : "TOKEN"),
           name: item.name || (isSol ? "Solana" : "Solana Token"),
-          decimals: item.decimals,
+          decimals: listedDecimals(mint) ?? rpcTokens.get(mint)?.decimals ?? item.decimals,
           balanceUi: item.balanceUi,
           priceUsd,
           valueUsd,
           priceChange24hPct: item.priceChange24hPct,
           reserveUsd: item.totalReserveUsd,
           listed: Boolean(item.coingeckoCoinId),
-          program: isSol ? "Native SOL" : rpcProgramMap.get(mint) || "SPL Token",
+          program: isSol ? "Native SOL" : rpcTokens.get(mint)?.program || "SPL Token",
         });
       }
     }
@@ -78,22 +77,26 @@ export async function mergeWalletCandidates(params: {
     const pricesMap = await fetchCgBatchTokenPrices(
       params.rpcWallet.tokens.map((t) => t.mint)
     );
-    if (params.rpcWallet.solBalance > 0) {
+    // RPC native and wrapped SOL are distinct balances. Aggregate once, not last write wins.
+    const combinedSol = params.rpcWallet.solBalance + (rpcTokens.get(SOL_MINT)?.balanceUi ?? 0);
+    const solPrice = params.solPriceUsd || pricesMap.get(SOL_MINT)?.priceUsd || 0;
+    if (combinedSol > 0) {
       candidates.set(SOL_MINT, {
         mint: SOL_MINT,
         symbol: "SOL",
         name: "Solana",
         decimals: 9,
-        balanceUi: params.rpcWallet.solBalance,
-        priceUsd: params.solPriceUsd,
-        valueUsd: params.rpcWallet.solBalance * params.solPriceUsd,
+        balanceUi: combinedSol,
+        priceUsd: solPrice,
+        valueUsd: combinedSol * solPrice,
         priceChange24hPct: null,
-        reserveUsd: 1_000_000_000,
+        reserveUsd: 0,
         listed: true,
         program: "Native SOL",
       });
     }
     for (const tok of params.rpcWallet.tokens) {
+      if (tok.mint === SOL_MINT) continue;
       const p = pricesMap.get(tok.mint);
       candidates.set(tok.mint, {
         mint: tok.mint,
@@ -140,17 +143,17 @@ export async function evaluateSingleWalletHolding(params: {
   batchVol: number | null;
 }): Promise<WalletHoldingRisk> {
   const c = params.candidate;
+  const scale = listedDecimals(c.mint) ?? tokenDecimals(c.decimals);
+  const atomic = params.checkJup && scale !== null ? uiAmountToAtomicString(c.balanceUi, scale) : null;
+  const checkJup = validAtomic(atomic) && Number.isSafeInteger(Number(atomic));
+  const unknownAmount = params.checkJup && !checkJup;
   let quoteUnavailable = false;
   const [sec, info, sellQuote, ovRes] = await Promise.all([
     params.checkRpc ? fetchSolanaMintSecurity(c.mint).catch(() => null) : Promise.resolve(null),
     c.mint !== SOL_MINT ? fetchCgTokenInfo(c.mint).catch(() => null) : Promise.resolve(null),
-    params.checkJup
-      ? fetchJupiterQuote(
-          c.mint,
-          USDC_MINT,
-          uiAmountToAtomicString(c.balanceUi, c.decimals),
-          150
-        ).catch(() => { quoteUnavailable = true; return null; })
+    checkJup
+      ? fetchJupiterQuote(c.mint, USDC_MINT, atomic, 150)
+          .catch(() => { quoteUnavailable = true; return null; })
       : Promise.resolve(null),
     params.checkOverviewFallback
       ? fetchCgTokenOverview(c.mint).catch(() => ({ overview: null, cacheHit: false }))
@@ -178,9 +181,9 @@ export async function evaluateSingleWalletHolding(params: {
   if (c.mint === USDC_MINT) {
     cashOutUsd = c.valueUsd;
     exitImpactPct = 0;
-  } else if (quoteUnavailable) {
+  } else if (quoteUnavailable || unknownAmount) {
     sellable = false;
-  } else if (params.checkJup) {
+  } else if (checkJup) {
     if (sellQuote && Number(sellQuote.outAmount) > 0) {
       cashOutUsd = Number(sellQuote.outAmount) / 1_000_000;
       quoteFeedDeltaUsd = cashOutUsd > c.valueUsd ? cashOutUsd - c.valueUsd : 0;
@@ -192,16 +195,11 @@ export async function evaluateSingleWalletHolding(params: {
       exitImpactPct = Math.max(Number.isFinite(rawImpact) ? rawImpact : 0, slipDropPct);
       sellable = cashOutUsd > 0 && exitImpactPct <= 75;
     } else {
-      cashOutUsd = 0;
-      exitImpactPct = 100;
       sellable = false;
     }
-  } else if (c.valueUsd >= 0.05 && effectiveReserveUsd >= 10_000) {
-    cashOutUsd = c.valueUsd;
-    exitImpactPct = 0;
   } else {
-    cashOutUsd = 0;
-    sellable = false;
+    // Preserve the liquidity screen for classification, never synthesize a sale.
+    sellable = c.valueUsd >= 0.05 && effectiveReserveUsd >= 10_000;
   }
 
   const spoofWarning = isExempt
@@ -215,7 +213,7 @@ export async function evaluateSingleWalletHolding(params: {
         volume24hUsd,
       });
 
-  const quarantine = isExempt || quoteUnavailable
+  const quarantine = isExempt || quoteUnavailable || unknownAmount
     ? { quarantined: false, reason: null }
     : classifyPhantomSpoofAirdrop({
         symbol: c.symbol,
@@ -234,7 +232,10 @@ export async function evaluateSingleWalletHolding(params: {
       ? `Regulated asset (${regAsset.issuer}) with verified CoinGecko market.`
       : "Mint & freeze locked with verified CoinGecko market.";
 
-  if (quoteUnavailable) {
+  if (unknownAmount) {
+    riskTag = "UNVERIFIED";
+    riskNote = "Token quantity could not be verified. No sale quote was requested.";
+  } else if (quoteUnavailable) {
     riskTag = "UNVERIFIED";
     riskNote = "Jupiter check unavailable. Resale value is unknown.";
   } else if (quarantine.quarantined && quarantine.reason) {
@@ -251,7 +252,7 @@ export async function evaluateSingleWalletHolding(params: {
     riskTag = "UNVERIFIED";
     riskNote =
       params.checkJup && !sellable && !cashOutUsd
-        ? "No executable Jupiter sell route back to USDC — illiquid exit trap."
+        ? "Jupiter found no sale route to USDC for this amount."
         : params.checkJup && (exitImpactPct ?? 0) > 25
           ? `Severe DEX exit loss (-${(exitImpactPct ?? 0).toFixed(1)}%) on Jupiter sell quote.`
           : c.priceUsd === 0
@@ -286,6 +287,8 @@ export async function evaluateSingleWalletHolding(params: {
     priceUsd: c.priceUsd,
     valueUsd: c.valueUsd,
     reserveUsd: effectiveReserveUsd,
+    exitEvidence: c.mint === USDC_MINT ? "usdc" : !checkJup ? "unchecked" :
+      quoteUnavailable ? "unavailable" : cashOutUsd === null ? "no-route" : "quoted",
     cashOutUsd,
     exitImpactPct,
     quoteFeedDeltaUsd,

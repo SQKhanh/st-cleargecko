@@ -24,7 +24,9 @@ interface VerdictHeroCardProps {
   report: TokenShieldReport;
   currency: FiatCurrency;
   compareOpen: boolean;
-  onToggleCompare: () => void;
+  compareId: string;
+  compareTrigger: React.RefObject<HTMLButtonElement | null>;
+  onToggleCompare: React.MouseEventHandler<HTMLButtonElement>;
   isWatchlisted?: boolean;
   onToggleWatchlist?: () => void;
   embedded?: boolean;
@@ -34,6 +36,8 @@ export function VerdictHeroCard({
   report,
   currency,
   compareOpen,
+  compareId,
+  compareTrigger,
   onToggleCompare,
   isWatchlisted = false,
   onToggleWatchlist,
@@ -122,6 +126,9 @@ export function VerdictHeroCard({
         <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
           <button
             type="button"
+            ref={compareTrigger}
+            aria-expanded={compareOpen}
+            aria-controls={compareOpen ? compareId : undefined}
             onClick={onToggleCompare}
             className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white min-h-8 px-1.5 py-1 text-xs sm:px-2.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >

@@ -16,6 +16,8 @@ export interface WalletHoldingRisk {
   priceUsd: number;
   valueUsd: number;
   reserveUsd?: number;
+  // Omitted in legacy reports: never infer a verified quote from a numeric fallback.
+  exitEvidence?: "quoted" | "usdc" | "no-route" | "unavailable" | "unchecked";
   cashOutUsd: number | null;
   exitImpactPct: number | null;
   quoteFeedDeltaUsd: number;

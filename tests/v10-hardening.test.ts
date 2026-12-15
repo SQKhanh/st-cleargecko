@@ -379,7 +379,7 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
     expect(parsed.length).toBe(1);
     expect(parsed[0].symbol).toBe("USDC");
     expect(parsed[0].priceUsd).toBe(1);
-    expect(parsed[0].priceChange24hPct).toBe(0);
+    expect(parsed[0].priceChange24hPct).toBeNull(); // SOL change is not a USDC observation.
 
     const safest = dedupeAndPrioritizeDiscoveryPools(
       [
@@ -548,4 +548,20 @@ describe("ClearGecko v10.0 Domain Hardening & Truthfulness (Slice 1)", () => {
     expect(formatFiatValue(10, "jpy", mockRates)).toBe("¥1,540");
     expect(formatFiatValue(10, "sgd", mockRates)).toBe("S$13.40");
   });
+});
+
+it("does not call a quoted route missing when only the smaller buy has heavy impact", () => {
+  for (const impact of [0, 25, 25.1, 30, 100]) {
+    const input = makeBaseInput();
+    input.slippageTiers[0].priceImpactPct = impact;
+    input.roundTrip250 = { sellable: true, roundTripLossPct: 1, sellBackUsd: 247.5 };
+    const { hardCaps } = computeShieldScore(input);
+    expect(hardCaps.some((cap) => cap.code === "NO_EXIT_ROUTE")).toBe(false);
+    const costly = hardCaps.find((cap) => cap.code === "EXTREME_SWAP_COST");
+    if (impact > 25) {
+      expect(costly?.maxScore).toBe(28);
+      expect(costly?.reason).toContain("$50");
+      expect(costly?.reason).toContain(impact.toFixed(1) + "%");
+    } else expect(costly).toBeUndefined();
+  }
 });

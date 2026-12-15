@@ -1,3 +1,4 @@
+import { decimalValue, tokenDecimals } from "@/domain/quote-amounts";
 import type { WalletPnlSummary } from "@/domain/types";
 import { cgGet, parseNullableNum, parseNum } from "./client";
 
@@ -6,7 +7,7 @@ export interface RawCgWalletBalanceItem {
   tokenType: "native" | "spl";
   name: string;
   symbol: string;
-  decimals: number;
+  decimals: number | null;
   coingeckoCoinId: string | null;
   balanceUi: number;
   priceUsd: number;
@@ -31,15 +32,18 @@ export async function fetchCgWalletBalances(walletAddress: string): Promise<{
   }>(`/onchain/wallets/${encodeURIComponent(walletAddress)}/balances?networks=solana`, 45_000);
 
   const attr = res.data?.data?.attributes;
-  if (!attr) return null;
-
-  const list = Array.isArray(attr.balances) ? attr.balances : [];
+  // A successful HTTP response is not evidence of a zero balance.
+  if (res.meta.staleServed || !Array.isArray(attr?.balances)) return null;
+  const list = attr.balances;
+  if (!list.length && (parseNum(attr.total_holdings, 0) > 0 || parseNum(attr.total_value_usd, 0) > 0)) return null;
+  if (list.some((row) => !row || (row.token_type !== "native" && !row.address) ||
+      (decimalValue(row.balance) ?? -1) < 0)) return null;
   const balances: RawCgWalletBalanceItem[] = list.map((b) => ({
     address: String(b.address || ""),
     tokenType: b.token_type === "native" ? "native" : "spl",
     name: String(b.name || "Solana Token"),
     symbol: String(b.symbol || "TOKEN"),
-    decimals: parseNum(b.decimals, 6),
+    decimals: tokenDecimals(b.decimals),
     coingeckoCoinId: typeof b.coingecko_coin_id === "string" ? b.coingecko_coin_id : null,
     balanceUi: parseNum(b.balance, 0),
     priceUsd: parseNum(b.price_usd, 0),

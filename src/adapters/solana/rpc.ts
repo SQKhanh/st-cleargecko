@@ -210,6 +210,9 @@ export async function inspectPayRecipientAccount(
     }>("getAccountInfo", [address, { encoding: "jsonParsed" }]);
 
     const val = res?.value;
+    if (val === undefined || (val !== null && typeof val.executable !== "boolean")) {
+      throw new SolanaRpcError(503, "Incomplete recipient account response.");
+    }
     if (val?.executable) {
       return {
         blocked: true,

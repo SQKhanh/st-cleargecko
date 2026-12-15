@@ -1,60 +1,90 @@
-import type { HolderChartPoint } from "@/domain/types";
-import { cgGet, parseNullableNum, parseNum } from "./client";
+import { decimalValue, tokenDecimals } from "@/domain/quote-amounts";
+import type { HolderChartPoint, OverviewIssue } from "@/domain/types";
+import { sourceAgeMs, SPOT_WINDOW_MS } from "@/domain/price-time";
+import { embeddedPools, type EmbeddedPool, type RawPoolRow, type TopPools } from "./pool-identity";
+import { cgGet, parseNullableNum, parseNum, type CgCallMeta } from "./client";
 
 export interface RawTokenOverview {
   address: string;
   name: string;
   symbol: string;
-  decimals: number;
+  decimals: number | null;
   imageUrl: string | null;
   coingeckoCoinId: string | null;
   priceUsd: number;
+  priceIsFresh: boolean;
+  priceFetchedAt: string | null;
   fdvUsd: number | null;
   marketCapUsd: number | null;
   totalReserveUsd: number;
   volume24hUsd: number;
   topPoolAddress: string | null;
+  fallbackPools?: EmbeddedPool[];
+  rejectedPools?: ReadonlySet<string>;
+}
+
+interface TokenRecord {
+  id?: unknown;
+  type?: unknown;
+  attributes?: Record<string, unknown>;
+}
+
+// CoinGecko token IDs use the network prefix, whereas addresses do not.
+// Check each supplied identity independently; a matching symbol proves nothing.
+function conflictsWithMint(record: TokenRecord | undefined, mint: string) {
+  const address = record?.attributes?.address;
+  const id = record?.id;
+  return (address !== undefined && address !== mint) ||
+    (id !== undefined && id !== mint && id !== `solana_${mint}`);
 }
 
 export async function fetchCgTokenOverview(mint: string): Promise<{
   overview: RawTokenOverview | null;
+  meta: CgCallMeta | null;
   cacheHit: boolean;
+  issue?: OverviewIssue;
 }> {
   const res = await cgGet<{
-    data?: {
-      attributes?: Record<string, unknown>;
-      relationships?: { top_pools?: { data?: { id?: string }[] } };
-    };
-    included?: { id?: string; type?: string; attributes?: Record<string, unknown> }[];
-  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}?include=top_pools`, 45_000);
+    data?: TokenRecord & { relationships?: { top_pools?: TopPools } };
+    included?: RawPoolRow[];
+  }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}?include=top_pools`, SPOT_WINDOW_MS);
 
-  const attr = res.data?.data?.attributes;
-  if (!attr) return { overview: null, cacheHit: res.cacheHit };
+  // Reject the whole record before using even its linked pools or profile.
+  const token = res.data?.data;
+  const attr = token?.attributes;
+  const mismatch = conflictsWithMint(token, mint) || (token?.type !== undefined && token.type !== "token");
+  if (mismatch || (attr && attr.address === undefined && token?.id === undefined)) {
+    return { overview: null, cacheHit: false, meta: null, issue: mismatch ? "token mismatch" : "unverified token" };
+  }
+  if (!attr) return { overview: null, cacheHit: res.cacheHit, meta: res.meta };
 
-  const topPoolItem = (res.data?.included || []).find((i) => i.type === "pool");
-  const topPoolAddress =
-    typeof topPoolItem?.attributes?.address === "string"
-      ? topPoolItem.attributes.address
-      : null;
-
+  const { ordered: fallbackPools, rejected: rejectedPools } = embeddedPools(res.data?.included, token?.relationships?.top_pools, mint);
   const volObj = (attr.volume_usd as Record<string, unknown> | undefined) || {};
 
+  const priceUsd = decimalValue(attr.price_usd) ?? 0;
+  const age = sourceAgeMs(res.meta?.fetchedAt, Date.now());
+  const valid = age !== null && res.status === 200 && attr.address === mint && priceUsd > 0;
   return {
     cacheHit: res.cacheHit,
+    meta: res.meta,
     overview: {
-      address: String(attr.address || mint),
+      address: mint,
       name: String(attr.name || "Unknown Token"),
       symbol: String(attr.symbol || "TOKEN"),
-      decimals: parseNum(attr.decimals, 6),
+      decimals: tokenDecimals(attr.decimals),
       imageUrl: typeof attr.image_url === "string" ? attr.image_url : null,
       coingeckoCoinId:
         typeof attr.coingecko_coin_id === "string" ? attr.coingecko_coin_id : null,
-      priceUsd: parseNum(attr.price_usd, 0),
+      priceUsd,
+      priceFetchedAt: valid ? new Date(res.meta.fetchedAt).toISOString() : null,
+      priceIsFresh: valid && res.meta.staleServed === false && age < SPOT_WINDOW_MS,
       fdvUsd: parseNullableNum(attr.fdv_usd),
       marketCapUsd: parseNullableNum(attr.market_cap_usd),
       totalReserveUsd: parseNum(attr.total_reserve_in_usd, 0),
       volume24hUsd: parseNum(volObj.h24, 0),
-      topPoolAddress,
+      topPoolAddress: fallbackPools[0]?.address ?? null,
+      fallbackPools,
+      rejectedPools,
     },
   };
 }
@@ -80,10 +110,15 @@ export interface RawTokenInfo {
 
 export async function fetchCgTokenInfo(mint: string): Promise<RawTokenInfo | null> {
   const res = await cgGet<{
-    data?: { attributes?: Record<string, unknown> };
+    data?: TokenRecord;
   }>(`/onchain/networks/solana/tokens/${encodeURIComponent(mint)}/info`, 60_000);
 
-  const attr = res.data?.data?.attributes;
+  // Metadata-only responses may omit the address and ID, but cannot contradict them.
+  const token = res.data?.data;
+  if (conflictsWithMint(token, mint) || (token?.type !== undefined && token.type !== "token" && token.type !== "token_info")) {
+    throw new Error("CoinGecko token metadata does not match this mint.");
+  }
+  const attr = token?.attributes;
   if (!attr) return null;
 
   const holdersObj = (attr.holders as Record<string, unknown> | undefined) || {};

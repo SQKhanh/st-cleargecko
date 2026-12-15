@@ -1,6 +1,8 @@
 import { fetchCgCoinProfile, fetchCgPoolOhlcv, UpstreamHttpError } from "@/adapters/coingecko";
 import { mapQuotesToSlippageTiers, simulateRoundTripTrade } from "@/adapters/jupiter";
 import { getRegulatedAssetByMint, SOL_MINT } from "@/domain/constants";
+import { priceTimeLeft } from "@/domain/price-time";
+import { listedDecimals } from "@/domain/quote-amounts";
 import { checkUsEquitySession } from "@/domain/scoring/equity-session";
 import { computeMevSlippageGuide } from "@/domain/scoring/mev-slippage";
 import { computeShieldScore } from "@/domain/scoring/safety-caps";
@@ -12,7 +14,7 @@ import {
 } from "@/domain/validation/market-sanity";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildShieldProvenance } from "./provenance";
-import { fetchShieldInputsSafe, type ShieldFetchOptions } from "./token-shield.helper";
+import { beginShieldInputs, type ShieldFetchOptions } from "./token-shield.helper";
 
 export async function buildTokenShieldReport(
   mintInput: string,
@@ -23,21 +25,13 @@ export async function buildTokenShieldReport(
     throw new Error("Please enter a valid Solana token mint address.");
   }
 
-  const {
-    degradedSources,
-    overviewRes,
-    info,
-    topHolders,
-    pools,
-    trades,
-    onchain,
-    fiatRes,
-    rawQuotes,
-    holdersChart,
-  } = await fetchShieldInputsSafe(mint, options);
-
+  const { overviewRes, info, pools: poolRows, excludedPools, onchain, fiatRes, remaining } = await beginShieldInputs(mint, options);
   const overview = overviewRes.overview;
   if (!overview && !onchain.rpcVerified) {
+    const { degradedSources } = await remaining;
+    if (overviewRes.issue) {
+      throw new UpstreamHttpError(503, "Could not verify the requested token. Please retry.");
+    }
     if (
       degradedSources.includes("CoinGecko Market Overview") &&
       degradedSources.includes("Solana Mainnet RPC")
@@ -50,11 +44,41 @@ export async function buildTokenShieldReport(
     throw new Error("Token not found on Solana Mainnet or CoinGecko.");
   }
 
-  const decimals = onchain.decimals ?? overview?.decimals ?? 6;
+  const decimals = onchain.decimals ?? listedDecimals(mint) ?? overview?.decimals ?? null;
   const symbol = overview?.symbol || "UNKNOWN";
   const name = overview?.name || "Solana Token";
   const priceUsd = overview?.priceUsd ?? (mint === SOL_MINT ? fiatRes.solPriceUsd : 0);
   const coingeckoCoinId = info?.coingeckoCoinId ?? overview?.coingeckoCoinId ?? null;
+  // A target-bound pool wins independently. An address-only duplicate must
+  // not undo explicit contrary evidence when computing score or liquidity.
+  const pools = poolRows.filter(p => p.baseTokenAddress === mint || p.quoteTokenAddress === mint ||
+    !overview?.rejectedPools?.has(p.address));
+  // A partial row can still describe liquidity without identifying a usable
+  // history side. Never request base candles when base is explicitly another mint.
+  const foreignBases = new Set(pools.filter(p => p.baseTokenAddress && p.baseTokenAddress !== mint).map(p => p.address));
+  const chartPools = pools.filter(p => p.address && (p.quoteTokenAddress === mint || !foreignBases.has(p.address)));
+  const pickedPool = pickPreferredPoolForToken(chartPools, mint);
+  const candidates = overview?.fallbackPools ??
+    (overview?.topPoolAddress ? [{ address: overview.topPoolAddress, isQuote: false }] : []);
+  const selected = pickedPool.pool;
+  const fallback = candidates.find(p => selected ? p.address === selected.address :
+    !excludedPools.has(p.address) && (p.isQuote || !foreignBases.has(p.address)));
+  const primaryPoolAddress = selected?.address || fallback?.address || "";
+  const primaryPoolIsQuote = selected?.baseTokenAddress || selected?.quoteTokenAddress
+    ? pickedPool.isQuoteToken : fallback?.isQuote === true;
+  const tokenSide = primaryPoolIsQuote ? "quote" : "base";
+  const history = Promise.allSettled([
+    primaryPoolAddress
+      ? fetchCgPoolOhlcv(primaryPoolAddress, "48h", {
+          tokenSide,
+          targetMint: mint,
+          expectedPriceUsd: priceUsd,
+        })
+      : Promise.resolve([]),
+    fetchCgCoinProfile(coingeckoCoinId),
+  ]);
+
+  const { degradedSources, topHolders, trades, rawQuotes, holdersChart } = await remaining;
   const tradeSampleVolUsd = trades.buyVolumeUsd + trades.sellVolumeUsd;
   const { effectiveReserveUsd: totalReserveUsd, effectiveVolume24hUsd: volume24hUsd } =
     resolveEffectiveLiquidityAndVolume({
@@ -65,9 +89,6 @@ export async function buildTokenShieldReport(
       tradeSampleVolumeUsd: tradeSampleVolUsd,
     });
 
-  const pickedPool = pickPreferredPoolForToken(pools, mint);
-  const primaryPoolAddress = pickedPool.pool?.address || overview?.topPoolAddress || "";
-  const tokenSide = pickedPool.isQuoteToken ? "quote" : "base";
   const skipRoundTripOnJupOutage = degradedSources.includes("Jupiter Swap Quotes");
   const slippageTiers = skipRoundTripOnJupOutage ? [] : mapQuotesToSlippageTiers(mint, decimals, priceUsd, rawQuotes);
 
@@ -80,6 +101,8 @@ export async function buildTokenShieldReport(
         usdAmount: 250,
         totalReserveUsd,
         existingBuyQuote: rawQuotes.q250,
+        existingBuyFetchedAt: rawQuotes.q250FetchedAt,
+        pendingExit: rawQuotes.pendingExit,
         signal: options?.signal,
         timeoutMs: options?.jupiterTimeoutMs,
       });
@@ -99,16 +122,8 @@ export async function buildTokenShieldReport(
         })()
       : roundTripPromise;
 
-  const [ohlcvSettled, profileSettled, roundTripSettled] = await Promise.allSettled([
-    primaryPoolAddress
-      ? fetchCgPoolOhlcv(primaryPoolAddress, "48h", {
-          tokenSide,
-          targetMint: mint,
-          expectedPriceUsd: priceUsd,
-        })
-      : Promise.resolve([]),
-    fetchCgCoinProfile(coingeckoCoinId),
-    boundedRoundTrip,
+  const [[ohlcvSettled, profileSettled], [roundTripSettled]] = await Promise.all([
+    history, Promise.allSettled([boundedRoundTrip]),
   ]);
 
   if (ohlcvSettled.status === "rejected") degradedSources.push("CoinGecko 48H OHLCV");
@@ -192,13 +207,18 @@ export async function buildTokenShieldReport(
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
   const lpLockedPct = lockedValues.length > 0 ? Math.max(...lockedValues) : null;
 
-  const provenanceDetails = buildShieldProvenance(mint, overviewRes.cacheHit);
+  const assembledAt = Date.now();
+  const provenanceDetails = buildShieldProvenance(mint, overviewRes.cacheHit, overviewRes.meta, assembledAt);
 
   return {
     mint,
     name,
     symbol,
-    decimals,
+    // Preserve the legacy report field for non-simulation clients. Quotes never use this fallback.
+    decimals: decimals ?? 6,
+    overviewIssue: overviewRes.issue,
+    priceFetchedAt: overview?.priceFetchedAt ?? null,
+    priceIsFresh: !!overview && !!priceTimeLeft(overview, assembledAt),
     imageUrl: info?.imageUrl ?? overview?.imageUrl ?? null,
     coingeckoCoinId,
     priceUsd,
@@ -216,7 +236,7 @@ export async function buildTokenShieldReport(
     priceDivergencePct: priceDivergence.divergencePct,
     effectiveDexPriceUsd,
     primaryPoolAddress: primaryPoolAddress || null,
-    primaryPoolIsQuote: pickedPool.isQuoteToken,
+    primaryPoolIsQuote,
     verdict: scoring.verdict,
     verdictLabel: scoring.verdictLabel,
     verdictColor: scoring.verdictColor,
@@ -265,7 +285,7 @@ export async function buildTokenShieldReport(
     lpLockedPct,
     mevSlippageGuide,
     fiatRates: fiatRes.rates,
-    fetchedAt: new Date().toISOString(),
+    fetchedAt: new Date(assembledAt).toISOString(),
     cacheHit: overviewRes.cacheHit,
     provenance: [
       "CoinGecko Analyst API (Overview, Security Info, Pools, Trades, Holders, OHLCV)",

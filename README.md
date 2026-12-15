@@ -31,18 +31,20 @@ These captures use public data from December 13, 2026. Prices, routes, balances 
 [Data powered by CoinGecko API](https://www.coingecko.com/en/api) · [On-chain data by GeckoTerminal](https://www.geckoterminal.com)
 
 - **Before a trade**, token information, top holders, pool depth and age, and recent trades feed the rating. Concentration or thin liquidity can limit the score even if the quoted price looks attractive. Pool candles and holder history give context.
-- **In a wallet**, balances and prices establish listed value. Trading history comes from the wallet PnL endpoint. The app keeps suspected lookalikes separate and marks missing history as unavailable.
+- **In a wallet**, balances and prices establish listed value. Trading history comes from the wallet PnL endpoint. Compare the checked subtotal (USDC plus quoted holdings) to listed value. Each exit estimate is capped at its listed value; unchecked balances, unavailable quotes and quarantined lookalikes are excluded, not counted as realized losses.
 - **At checkout**, CoinGecko prices and fiat rates translate a bill into the selected token. ClearGecko computes the risk rules independently. Open **Verify Live Sources** in the technical details or **Export JSON** to inspect a report.
 
 ## How Solana is used
 
-Solana mainnet RPC checks mint and freeze permissions, Token-2022 extensions and public wallet balances. Jupiter quotes USDC to the selected token, then quotes the resulting token amount back to USDC. The timestamp records the check. These two quotes do not lock in a price or include network fees. The swap preview requests a separate quote.
+Solana mainnet RPC checks mint and freeze permissions, Token-2022 extensions and public wallet balances. Jupiter quotes USDC to the selected token, then quotes the resulting token amount back to USDC. The time shown in Shield Check and Compare is the older of the two Jupiter checks, including cache hits, not the time the page loaded. After 30 seconds, Shield Check flags the snapshot and offers **Recheck estimate** at the same size. Leave the tab open to try it. No automatic polling is needed. Only an explicit Jupiter routing error counts as a missing route; a service failure is **Unverified**. These two quotes do not lock in a price or include network fees. The swap preview requests a separate quote.
 
-Solana Pay creates a transfer request in the selected token after recipient and risk checks. A route to USDC is a liquidity check. The merchant receives the selected token, with no automatic conversion. The app also exposes Solana Actions and can prepare unsigned transactions. The walkthrough needs no signature.
+**Check the math:** For a successful buy, `/api/simulate` returns `buyAmountAtomic`, the exact integer sent to the reverse quote. Display units come from the known mint list or Solana RPC, never a caller's `decimals` hint. If the scale cannot be verified, the token quantity is hidden; the USDC resale estimate can still be shown. A missing token quantity alone does not mean there was no buy route.
+
+Solana Pay creates a transfer request in the selected token after recipient and risk checks. A route to USDC is a liquidity check. The merchant receives the selected token, with no automatic conversion. The app also exposes Solana Actions and can prepare unsigned transactions. The walkthrough needs no signature. Invoices assume 1 USDC = US$1. Non-USD rates use the same CoinGecko observation for USDT in local currency and USD. Missing or stale conversion evidence, unsupported precision or rounding error above 1% prevent a QR. A reference match is not proof of payment: check the recipient, token and full amount for each share.
 
 ## Run locally
 
-Use Node.js 20 or later, npm and a CoinGecko API key. Use Analyst access for the full on-chain and wallet examples. Some endpoints are unavailable on the Demo plan.
+Use Node.js 24 LTS (tested), npm and a CoinGecko API key. Production builds need access to Google Fonts for DM Sans. Use Analyst access for the full on-chain and wallet examples. Some endpoints are unavailable on the Demo plan.
 
 ```bash
 git clone https://github.com/SQKhanh/st-cleargecko.git

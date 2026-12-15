@@ -6,7 +6,9 @@ import {
   USDC_MINT,
   USDT_MINT,
 } from "../constants";
-import type { FiatCurrency, RiskVerdict, TokenShieldReport } from "../types";
+import { priceTimeLeft } from "../price-time";
+import { listedDecimals, tokenDecimals } from "../quote-amounts";
+import type { DecodedTxIntent, FiatCurrency, RiskVerdict, TokenShieldReport } from "../types";
 
 export interface SwapTokenPreset {
   mint: string;
@@ -205,4 +207,21 @@ export function computeTwoSidedFiatCost(params: {
     effectiveCostPct,
     priceImpactPct: cleanImpact,
   };
+}
+
+// Dashboard estimates may use fallbacks. A wallet-bound request may not.
+export function hasSwapSizingEvidence(report: TokenShieldReport, mint: string): boolean {
+  const chain = report.onchain.rpcVerified ? tokenDecimals(report.onchain.decimals) : null;
+  const listed = listedDecimals(mint);
+  return report.mint === mint && !!priceTimeLeft(report) &&
+    (listed === null || chain === null || listed === chain) &&
+    (listed ?? chain) !== null && report.decimals === (listed ?? chain);
+}
+
+// This is a prerequisite for wallet review, not a guarantee of safety or execution.
+export function canReviewSwap(intent: DecodedTxIntent | null): boolean {
+  return !!intent && Number.isInteger(intent.instructionCount) && intent.instructionCount > 0 &&
+    Array.isArray(intent.programLabels) && intent.programLabels.includes("Jupiter v6") &&
+    Array.isArray(intent.unknownPrograms) && intent.unknownPrograms.length === 0 &&
+    intent.hasDangerousAuthorityOp === false && Array.isArray(intent.dangerousOps) && intent.dangerousOps.length === 0;
 }

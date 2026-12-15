@@ -7,6 +7,7 @@ import { SpeechBriefButton } from "@/components/SpeechBriefButton";
 import { RUG_TRAP_WALLET, TRADER_SAMPLE_WALLET } from "@/domain/constants";
 import { formatFiatValue, formatSignedCompactFiat } from "@/domain/format/fiat";
 import type { FiatCurrency, WalletSafetyReport } from "@/domain/types";
+import { walletExitEvidence } from "@/domain/wallet/wallet-policy";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
 
 interface WalletDigestAndPnlProps {
@@ -27,6 +28,9 @@ export function WalletDigestAndPnl({
   onInspectToken,
 }: WalletDigestAndPnlProps) {
   const { copy, isCopied } = useClipboardFeedback();
+  const exit = walletExitEvidence(report);
+  const money = (usd: number) => formatFiatValue(usd, currency, report.fiatRates);
+  const valued = report.hygieneVerdict !== "EMPTY_WALLET" && report.hygieneVerdict !== "UNVALUED";
 
   const copyWeeklyDigest = async () => {
     const summaryLines = [
@@ -44,9 +48,39 @@ export function WalletDigestAndPnl({
       {report.quarantinedCount > 0 && (
         <div data-testid="excluded-value" className="cg-tone-caution rounded-md border p-3 text-sm">
           <strong className="tabular-nums">{formatFiatValue(report.quarantinedPaperUsd, currency, report.fiatRates)} excluded from the total. </strong>
-          {report.quarantinedCount} suspicious {report.quarantinedCount === 1 ? "balance has" : "balances have"} a listed price but no verified sale.
+          {report.quarantinedCount} suspicious {report.quarantinedCount === 1 ? "balance has" : "balances have"} a listed price. That does not guarantee a sale.
           {" "}<a href="#excluded-assets" className="font-semibold underline">See excluded assets</a>
         </div>
+      )}
+      {valued && (
+        <section data-testid="wallet-exit-evidence" className="cg-surface space-y-2 p-3 sm:p-4">
+          <h3 className="text-base font-semibold text-slate-900">How much could I sell?</h3>
+          <dl className="grid grid-cols-2 gap-3 text-xs text-slate-600 sm:grid-cols-3">
+            <div>
+              <dt>Listed after exclusions</dt>
+              <dd className="text-lg font-semibold text-slate-900 tabular-nums [overflow-wrap:anywhere]">{money(report.totalValueUsd)}</dd>
+            </div>
+            <div>
+              <dt>USDC + quoted sales</dt>
+              <dd className="text-lg font-bold text-slate-900 tabular-nums [overflow-wrap:anywhere]">
+                {exit.estimatedUsd === null ? "Unverified" : money(exit.estimatedUsd)}
+              </dd>
+            </div>
+            {exit.unquotedUsd > 0.000001 && (
+              <div className="col-span-2 cg-ink-warn sm:col-span-1">
+                <dt>Listed without a sale quote</dt>
+                <dd className="font-semibold tabular-nums">{money(exit.unquotedUsd)} · not a confirmed loss</dd>
+              </div>
+            )}
+          </dl>
+          <p className="text-xs leading-relaxed text-slate-600">
+            {exit.estimatedUsd !== null && exit.checkedUsd - exit.estimatedUsd >= 0.005 && (
+              <strong>{money(exit.checkedUsd - exit.estimatedUsd)} below list on quoted holdings. </strong>
+            )}
+            {exit.checkedCount ? "Estimates are capped at each listed price and exclude network fees. " : "No sale amount confirmed. "}
+            <a className="font-semibold underline underline-offset-2" href="#wallet-holdings">Review balances</a>
+          </p>
+        </section>
       )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div data-tour="wallet-digest" className="cg-surface p-4 sm:p-5 lg:col-span-8">
@@ -116,31 +150,12 @@ export function WalletDigestAndPnl({
 
         <div className="cg-surface flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
           <div>
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Estimated resale value</span>
-              {report.hygieneVerdict !== "UNVALUED" && !report.missingQuoteCount && report.liquidityHaircutPct > 0.2 && (
-                <span
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    report.liquidityHaircutPct <= 3
-                      ? "cg-tone-safe"
-                      : report.liquidityHaircutPct <= 12
-                        ? "cg-tone-caution"
-                        : "cg-tone-risk"
-                  }`}
-                >
-                  -{report.liquidityHaircutPct.toFixed(1)}% haircut
-                </span>
+            <h3 className="text-sm font-semibold text-slate-900">What was checked?</h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              CoinGecko lists prices. Jupiter checks up to 10 sales. USDC needs no swap.
+              {valued && exit.estimatedUsd !== null && (
+                <> Of {money(exit.checkedUsd)} checked at listed prices, the estimate is {money(exit.estimatedUsd)}.</>
               )}
-            </div>
-            <div className="mt-1.5 [overflow-wrap:anywhere] text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {report.hygieneVerdict === "UNVALUED" || report.missingQuoteCount ? "Incomplete" : formatFiatValue(report.realCashOutUsd, currency, report.fiatRates)}
-            </div>
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500 tabular-nums">
-              <span>Before fees</span>
-              {report.hygieneVerdict !== "UNVALUED" && <span>Paper: {formatFiatValue(report.totalValueUsd, currency, report.fiatRates)}</span>}
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              CoinGecko prices with Jupiter checks for up to 10 holdings. Smaller balances may use listed prices or be omitted.
             </p>
             {report.feedDeltaUsd >= 0.5 && (
               <div className="mt-1.5 text-[11px] text-slate-400 tabular-nums">

@@ -31,7 +31,7 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
   const dustThresholdStr = formatFiatValue(0.05, currency, report.fiatRates);
 
   return (
-    <div className="cg-surface">
+    <div id="wallet-holdings" className="cg-surface scroll-mt-32 sm:scroll-mt-20">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-slate-900">
@@ -117,19 +117,13 @@ export function HoldingsTable({ report, currency, onInspectToken, onPayWithToken
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 sm:justify-end">
                 <div className="text-left sm:text-right tabular-nums">
                   <div className="text-sm font-semibold text-slate-900">{formatFiatValue(h.valueUsd, currency, report.fiatRates)}</div>
-                  {h.cashOutUsd !== null && h.valueUsd >= 1 && (
-                    <div
-                      className={`text-[11px] font-medium ${
-                        !h.sellable || (h.exitImpactPct ?? 0) > 10
-                          ? "text-rose-600"
-                          : (h.exitImpactPct ?? 0) > 2
-                            ? "cg-ink-warn"
-                            : "text-emerald-700"
-                      }`}
-                    >
-                      {!h.sellable && !h.cashOutUsd ? "No estimated return" : `Est. resale: ${formatFiatValue(h.cashOutUsd, currency, report.fiatRates)}`}
-                    </div>
-                  )}
+                  <div className="text-[11px] font-medium text-slate-600">
+                    {h.exitEvidence === "usdc" ? "Already USDC" :
+                      h.exitEvidence === "unavailable" ? "Quote unavailable" :
+                      h.exitEvidence === "no-route" ? "No sale route" :
+                      h.exitEvidence === "quoted" && h.cashOutUsd !== null
+                        ? `Sale quote: ${formatFiatValue(h.cashOutUsd, currency, report.fiatRates)}` : "Listed price only"}
+                  </div>
                   <div className="text-xs text-slate-500">
                     {h.balanceUi.toLocaleString("en-US", { maximumFractionDigits: 4 })} {h.symbol}
                   </div>

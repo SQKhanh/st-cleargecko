@@ -1,6 +1,7 @@
+import { decimalValue } from "@/domain/quote-amounts";
 import { DEFAULT_FIAT_RATES } from "@/domain/constants";
 import type { CoinMarketProfile, FiatCurrency } from "@/domain/types";
-import { cgGet, parseNullableNum, parseNum } from "./client";
+import { cgGet, parseNullableNum, parseNum, UpstreamHttpError } from "./client";
 
 export async function fetchCgCoinProfile(
   coingeckoCoinId: string | null
@@ -42,7 +43,7 @@ export async function fetchCgCoinProfile(
   };
 }
 
-export async function fetchCgFiatRates(): Promise<{
+export async function fetchCgFiatRates(invoice?: { currency: FiatCurrency; needsSol: boolean }): Promise<{
   rates: Record<FiatCurrency, number>;
   solPriceUsd: number;
 }> {
@@ -54,22 +55,24 @@ export async function fetchCgFiatRates(): Promise<{
   const sol = res.data?.solana || {};
   const usdt = res.data?.tether || {};
 
-  const rates: Record<FiatCurrency, number> = {
-    usd: 1,
-    vnd: parseNum(usdt.vnd, DEFAULT_FIAT_RATES.vnd),
-    eur: parseNum(usdt.eur, DEFAULT_FIAT_RATES.eur),
-    gbp: parseNum(usdt.gbp, DEFAULT_FIAT_RATES.gbp),
-    cad: parseNum(usdt.cad, DEFAULT_FIAT_RATES.cad),
-    aud: parseNum(usdt.aud, DEFAULT_FIAT_RATES.aud),
-    php: parseNum(usdt.php, DEFAULT_FIAT_RATES.php),
-    jpy: parseNum(usdt.jpy, DEFAULT_FIAT_RATES.jpy),
-    sgd: parseNum(usdt.sgd, DEFAULT_FIAT_RATES.sgd),
-  };
-
-  return {
-    rates,
-    solPriceUsd: parseNum(sol.usd, 0),
-  };
+  // CoinGecko quotes units per USDT, not per USD. Normalize both legs of the same observation.
+  const rates = { ...DEFAULT_FIAT_RATES };
+  const dollar = decimalValue(usdt.usd) ?? 0;
+  for (const code of Object.keys(rates) as FiatCurrency[]) {
+    if (code === "usd") continue;
+    const ratio = dollar > 0 ? (decimalValue(usdt[code]) ?? 0) / dollar : 0;
+    if (Number.isFinite(ratio) && ratio > 0) rates[code] = ratio;
+    else if (invoice) rates[code] = 0; // Dashboard fallbacks are never valid for invoices.
+  }
+  const solPriceUsd = decimalValue(sol.usd) ?? 0;
+  if (invoice && (invoice.currency !== "usd" || invoice.needsSol)) {
+    if (res.meta?.staleServed !== false || !Number.isFinite(res.meta.ageSeconds) ||
+        res.meta.ageSeconds < 0 || res.meta.ageSeconds >= 60 || !(rates[invoice.currency] > 0) ||
+        (invoice.needsSol && !(solPriceUsd > 0))) {
+      throw new UpstreamHttpError(503, "A current CoinGecko conversion rate is unavailable. No QR was created.");
+    }
+  }
+  return { rates, solPriceUsd };
 }
 
 export interface BatchTokenPriceInfo {

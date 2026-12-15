@@ -1,4 +1,6 @@
+import { unknownMintSecurity } from "@/domain/validation/mint-security";
 import { LAMPORTS_PER_SOL, SPL_TOKEN_PROGRAM, TOKEN_2022_PROGRAM } from "@/domain/constants";
+import { tokenDecimals } from "@/domain/quote-amounts";
 import type { EmptyTokenAccountInfo, OnchainSecurityState } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { cachedFetch } from "@/infra/cache";
@@ -28,30 +30,8 @@ export function formatBigIntSupply(rawAmount: string, decimals: number): string 
   return new Intl.NumberFormat("en-US").format(whole);
 }
 
-const UNKNOWN_MINT_SEC: OnchainMintSecurity = {
-  mintAuthority: null,
-  freezeAuthority: null,
-  decimals: null,
-  supplyFormatted: null,
-  tokenProgram: "Unknown",
-  extensions: [],
-  hasTransferFee: false,
-  transferFeeBps: null,
-  hasPermanentDelegate: false,
-  hasTransferHook: false,
-  transferHookAuthority: null,
-  hasDefaultFrozen: false,
-  hasMintCloseAuthority: false,
-  isNonTransferable: false,
-  isPaused: false,
-  hasPauseAuthority: false,
-  scaledUiMultiplier: null,
-  isInterestBearing: false,
-  rpcVerified: false,
-};
-
 export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMintSecurity> {
-  if (!isValidSolanaAddress(mint)) return UNKNOWN_MINT_SEC;
+  if (!isValidSolanaAddress(mint)) return unknownMintSecurity();
 
   const { data, staleServed } = await cachedFetch<OnchainMintSecurity>(`rpc:mint:${mint}`, 60_000, async () => {
     const result = await rpcCall<{
@@ -74,7 +54,7 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
 
     const val = result?.value;
     const info = val?.data?.parsed?.info;
-    if (!val || !info) return UNKNOWN_MINT_SEC;
+    if (!val || !info) return unknownMintSecurity();
 
     const owner = val.owner || "";
     const tokenProgram =
@@ -113,9 +93,9 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
 
     const isInterestBearing = extensions.some((e) => /interestBearingConfig/i.test(e));
 
-    const decimals = typeof info.decimals === "number" ? info.decimals : 6;
+    const decimals = tokenDecimals(info.decimals);
     const supplyFormatted =
-      typeof info.supply === "string" ? formatBigIntSupply(info.supply, decimals) : null;
+      decimals !== null && typeof info.supply === "string" ? formatBigIntSupply(info.supply, decimals) : null;
 
     return {
       mintAuthority: info.mintAuthority ?? null,
@@ -148,7 +128,7 @@ export async function fetchSolanaMintSecurity(mint: string): Promise<OnchainMint
 export interface RawWalletTokenHolding {
   mint: string;
   balanceUi: number;
-  decimals: number;
+  decimals: number | null;
   program: "SPL Token" | "Token-2022";
 }
 
@@ -161,7 +141,7 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
     throw new Error("Invalid Solana wallet address");
   }
 
-  const { data } = await cachedFetch(`rpc:wallet:${walletAddress}`, 30_000, async () => {
+  const { data, staleServed } = await cachedFetch(`rpc:wallet:v2:${walletAddress}`, 30_000, async () => {
     type TokenAcctRes = {
       value?: {
         pubkey?: string;
@@ -193,7 +173,12 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
       ]),
     ]);
 
-    const solBalance = (balRes?.value ?? 0) / LAMPORTS_PER_SOL;
+    const lamports = balRes?.value;
+    if (typeof lamports !== "number" || !Number.isFinite(lamports) || lamports < 0 ||
+        !Array.isArray(splRes?.value) || !Array.isArray(tok22Res?.value)) {
+      throw new Error("Incomplete Solana wallet balances.");
+    }
+    const solBalance = lamports / LAMPORTS_PER_SOL;
     const merged = new Map<string, RawWalletTokenHolding>();
     const emptyTokenAccounts: EmptyTokenAccountInfo[] = [];
 
@@ -202,8 +187,8 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
         const info = item.account?.data?.parsed?.info;
         const mint = info?.mint;
         const rawAmt = info?.tokenAmount?.amount;
-        const uiAmount = Number(info?.tokenAmount?.uiAmount ?? 0);
-        const decimals = Number(info?.tokenAmount?.decimals ?? 6);
+        const uiAmount = info?.tokenAmount?.uiAmount;
+        const decimals = tokenDecimals(info?.tokenAmount?.decimals);
         const lamports = Number(item.account?.lamports ?? 0);
         const pubkey = String(item.pubkey || "");
 
@@ -219,7 +204,10 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
           continue;
         }
 
-        if (!mint || !Number.isFinite(uiAmount) || uiAmount <= 0) continue;
+        if (mint && rawAmt === "0" && !uiAmount) continue;
+        if (!mint || typeof uiAmount !== "number" || !Number.isFinite(uiAmount) || uiAmount <= 0) {
+          throw new Error("Incomplete Solana token balance.");
+        }
         const prev = merged.get(mint);
         if (prev) prev.balanceUi += uiAmount;
         else merged.set(mint, { mint, balanceUi: uiAmount, decimals, program });
@@ -232,5 +220,6 @@ export async function fetchSolanaWalletHoldings(walletAddress: string): Promise<
     return { solBalance, tokens: Array.from(merged.values()), emptyTokenAccounts };
   });
 
+  if (staleServed) throw new Error("Solana wallet balances expired.");
   return data;
 }

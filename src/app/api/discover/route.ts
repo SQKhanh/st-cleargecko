@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchCgDiscovery, fetchCgFiatRates } from "@/adapters/coingecko";
-import { BONK_MINT, JUP_MINT, NVDAX_MINT, WIF_MINT } from "@/domain/constants";
+import { discoveryPresets } from "@/domain/navigation/discovery-presets";
 import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
-
-const PROFANE_RE = /(shit|fuck|ass|porn|dick|cunt|bitch|nigga|nigger|sex|cock|pussy|boob)/i;
 
 export async function GET(req: Request) {
   const limit = await checkRateLimitAsync(req, "api:discover", 120);
@@ -21,42 +19,9 @@ export async function GET(req: Request) {
       fetchCgFiatRates(),
     ]);
 
-    const trendingTop =
-      discovery.trending.find(
-        (t) =>
-          t.mint !== BONK_MINT &&
-          t.mint !== JUP_MINT &&
-          t.mint !== WIF_MINT &&
-          t.mint !== NVDAX_MINT &&
-          !PROFANE_RE.test(`${t.name} ${t.symbol}`)
-      ) || discovery.trending[0];
-
-    const newPoolTop =
-      discovery.newPools.find((t) => !PROFANE_RE.test(`${t.name} ${t.symbol}`)) ||
-      discovery.newPools[0];
-
-    const presets = [
-      { id: "bonk", label: "BONK", tag: "Meme", mint: BONK_MINT },
-      { id: "jup", label: "JUP", tag: "DeFi", mint: JUP_MINT },
-      { id: "nvdax", label: "NVDAx", tag: "Stock", mint: NVDAX_MINT },
-      { id: "wif", label: "WIF", tag: "Meme", mint: WIF_MINT },
-      {
-        id: "trending",
-        label: trendingTop ? trendingTop.symbol.slice(0, 12) : "Trending #1",
-        tag: "Trending",
-        mint: trendingTop?.mint || BONK_MINT,
-      },
-      {
-        id: "new_pool",
-        label: newPoolTop ? newPoolTop.symbol.slice(0, 12) : "New Pool",
-        tag: "Rug Test",
-        mint: newPoolTop?.mint || WIF_MINT,
-      },
-    ];
-
     return NextResponse.json(
       {
-        presets,
+        presets: discoveryPresets(discovery),
         trending: discovery.trending.slice(0, 8),
         newPools: discovery.newPools.slice(0, 8),
         safest: discovery.safest.slice(0, 8),

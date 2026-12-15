@@ -1,4 +1,5 @@
 export interface OnchainSecurityState {
+  decimals?: number | null;
   mintAuthority: string | null;
   freezeAuthority: string | null;
   tokenProgram: "SPL Token" | "Token-2022" | "Unknown";

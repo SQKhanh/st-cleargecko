@@ -3,7 +3,7 @@
 import React from "react";
 import { ArrowUpRight, CheckCircle2, ShieldAlert, ShieldCheck, Wallet } from "lucide-react";
 import { formatFiatValue, formatTokenAmount } from "@/domain/format/fiat";
-import type { SwapSideSecuritySummary, TwoSidedFiatCostSummary } from "@/domain/pay/two-sided-quote";
+import { canReviewSwap, type SwapSideSecuritySummary, type TwoSidedFiatCostSummary } from "@/domain/pay/two-sided-quote";
 import type { DecodedTxIntent, FiatCurrency } from "@/domain/types";
 
 export interface TwoSidedSwapResponseData {
@@ -37,6 +37,7 @@ interface TwoSidedSwapResultBoxProps {
 export function TwoSidedSwapResultBox({
   data, fromMint, toMint, currency, connectedWallet, sending, txSig, onConnectWallet, onRefresh, onSignAndSend,
 }: TwoSidedSwapResultBoxProps) {
+  const reviewable = canReviewSwap(data.decodedIntent);
   const jupUrl = `https://jup.ag/swap/${fromMint}-${toMint}`;
 
   return (
@@ -107,35 +108,18 @@ export function TwoSidedSwapResultBox({
         <div className="cg-tone-caution rounded-md border p-3 text-xs">{data.intentNote}</div>
       )}
 
-      {!data.blocked && (
-        <div
-          data-testid="two-sided-intent-box"
-          className={`rounded-md border p-3 text-xs ${
-            data.decodedIntent && data.decodedIntent.dangerousOps.length > 0 ? "cg-tone-risk" : "cg-tone-safe"
-          }`}
-        >
-          {data.decodedIntent ? (
-            data.decodedIntent.dangerousOps.length === 0 ? (
-              <div>
-                <div className="flex items-center gap-1.5 font-bold">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  Pre-Sign Intent Clear: 0 SetAuthority · 0 Approve · 0 Hidden MintTo/NonceAuth
-                </div>
-                <div className="mt-1 text-[11px] opacity-85">
-                  {data.decodedIntent.instructionCount} instructions · {data.decodedIntent.programLabels.join(" · ") || "Jupiter Swap"}
-                </div>
-              </div>
-            ) : (
-              <div>
-                <div className="flex items-center gap-1.5 font-bold">
-                  <ShieldAlert className="h-4 w-4 shrink-0" />
-                  Dangerous Instructions Detected
-                </div>
-                <div className="mt-1 text-[11px]">{data.decodedIntent.dangerousOps.join(" · ")}</div>
-              </div>
-            )
-          ) : (
-            <div className="text-[11px] text-slate-700">{data.intentNote}</div>
+      {!data.blocked && data.quoteAvailable && (
+        <div data-testid="two-sided-intent-box" className={`rounded-md border p-3 text-xs ${reviewable ? "cg-inset" : "cg-tone-caution"}`}>
+          <div className="flex items-center gap-1.5 font-bold">
+            {reviewable ? <ShieldCheck className="h-4 w-4" /> : <ShieldAlert className="h-4 w-4" />}
+            {reviewable ? "Instruction review" : "Transaction not cleared for review"}
+          </div>
+          <p className="mt-1">{data.intentNote}</p>
+          {data.decodedIntent && (
+            <p className="mt-1 text-[11px] [overflow-wrap:anywhere]">
+              {data.decodedIntent.instructionCount} instructions · {[...data.decodedIntent.programLabels,
+                ...data.decodedIntent.unknownPrograms, ...data.decodedIntent.dangerousOps].join(" · ")}
+            </p>
           )}
         </div>
       )}
@@ -148,7 +132,7 @@ export function TwoSidedSwapResultBox({
       )}
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {data.swapTransaction && connectedWallet && !data.blocked ? (
+        {reviewable && data.quoteAvailable && data.swapTransaction && connectedWallet && !data.blocked ? (
           <button
             type="button"
             disabled={sending}
@@ -156,7 +140,7 @@ export function TwoSidedSwapResultBox({
             className="inline-flex items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
           >
             <Wallet className="h-3.5 w-3.5" />
-            {sending ? "Signing..." : "Sign & Send Verified Swap"}
+            {sending ? "Signing..." : "Review in wallet to sign & send"}
           </button>
         ) : (
           <button

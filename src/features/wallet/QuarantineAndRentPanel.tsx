@@ -85,7 +85,7 @@ export function QuarantineAndRentPanel({
   return (
     <div className="space-y-4">
       {report.quarantinedCount > 0 && (
-        <div id="excluded-assets" data-testid="quarantine-banner" className="cg-surface p-4 sm:p-5">
+        <div id="excluded-assets" data-testid="quarantine-banner" className="cg-surface scroll-mt-32 p-4 sm:scroll-mt-20 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <ShieldAlert className="cg-ink-warn mt-0.5 h-5 w-5 shrink-0" />

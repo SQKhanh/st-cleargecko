@@ -1,13 +1,24 @@
 import { NextResponse } from "next/server";
 import { UpstreamHttpError } from "@/adapters/coingecko";
+import { USDC_MINT } from "@/domain/constants";
+import { priceTimeLeft } from "@/domain/price-time";
+import { QUOTE_WINDOW_MS, quoteTimeLeft } from "@/domain/quote-time";
+import type { TokenShieldReport } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import { buildRateLimitHeaders, checkRateLimitAsync, sanitizePublicError } from "@/infra/security";
 import { createRequestTrace } from "@/infra/telemetry";
 import { buildTokenShieldReport } from "@/services/token-shield.service";
 
-const CDN_HEADERS = {
-  "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
-};
+// Do not give shared caches a new lease on an old observation. The quote
+// and spot price have independent clocks and no stale-while-revalidate grace.
+function cachePolicy(report: TokenShieldReport) {
+  const now = Date.now();
+  const spot = priceTimeLeft(report, now) ?? 0;
+  const sim = report.roundTrip250;
+  const quote = sim && sim.mint !== USDC_MINT ? quoteTimeLeft(sim.quoteCheckedAt, now) ?? 0 : QUOTE_WINDOW_MS;
+  const ttl = Math.floor(Math.min(spot, quote, QUOTE_WINDOW_MS) / 1000);
+  return ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store";
+}
 
 export async function GET(
   req: Request,
@@ -39,7 +50,7 @@ export async function GET(
     });
     return NextResponse.json(report, {
       status: 200,
-      headers: { ...CDN_HEADERS, ...rateHeaders },
+      headers: { ...rateHeaders, "Cache-Control": cachePolicy(report) },
     });
   } catch (err) {
     const message = sanitizePublicError(err, "Failed to inspect Solana token.");

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useState } from "react";
+import { canReviewSwap } from "@/domain/pay/two-sided-quote";
 import { AlertCircle, ArrowLeftRight, Loader2, RefreshCw } from "lucide-react";
 import { FIAT_CONFIG, SOL_MINT, USDC_MINT } from "@/domain/constants";
 import {
@@ -129,7 +130,8 @@ export function TwoSidedSwapForm({
   const cfg = FIAT_CONFIG[currency] || FIAT_CONFIG.usd;
 
   const handleSignAndSend = async () => {
-    if (!data?.swapTransaction || !onSignAndSendTx) return;
+    if (!connectedWallet || !data?.swapTransaction || data.blocked || !data.quoteAvailable ||
+        !canReviewSwap(data.decodedIntent) || !onSignAndSendTx) return;
     setSending(true);
     setErrMsg(null);
     try {

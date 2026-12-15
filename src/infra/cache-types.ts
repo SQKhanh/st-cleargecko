@@ -13,3 +13,9 @@ export interface CacheStore {
   size(): number;
   readonly backendName: "memory-lru" | "upstash-redis";
 }
+
+// A malformed cache clock cannot establish freshness, even for a stale fallback.
+export function validCacheClock(entry: CacheEntry<unknown>, now: number): boolean {
+  return Number.isFinite(entry.fetchedAt) && entry.fetchedAt >= 0 && entry.fetchedAt <= now &&
+    Number.isFinite(entry.expiresAt) && entry.expiresAt > entry.fetchedAt;
+}

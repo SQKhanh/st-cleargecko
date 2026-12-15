@@ -1,3 +1,4 @@
+import { walletExitEvidence } from "./wallet-policy";
 import { APP_VERSION, FIAT_CONFIG } from "../constants";
 import type { FiatCurrency, WalletSafetyReport, WalletTokenPnlStat } from "../types";
 
@@ -107,8 +108,12 @@ export function buildWalletTaxCsv(
 
   lines.push(row(["ClearGecko Tax & Weekly Wallet Report", "Version", APP_VERSION, "Generated", report.fetchedAt]));
   lines.push(row(["Wallet Address", report.walletAddress, "Display Currency", cfg.code, "FX Rate vs USD", rate]));
-  if (report.hygieneVerdict === "UNVALUED" || report.missingQuoteCount) lines.push(row(["Estimated resale", "Incomplete"]));
-  else lines.push(row(["Estimated resale (USD)", report.realCashOutUsd.toFixed(2), `Estimated resale (${cfg.code})`, (report.realCashOutUsd * rate).toFixed(cfg.decimals)]));
+  const exit = walletExitEvidence(report);
+  lines.push(row(["Listed after exclusions (USD)", report.totalValueUsd.toFixed(2), "Excluded (USD)", report.quarantinedPaperUsd.toFixed(2)]));
+  if (report.hygieneVerdict === "UNVALUED" || exit.estimatedUsd === null || report.missingQuoteCount || exit.unquotedUsd > 0.000001) {
+    lines.push(row(["Estimated resale", "Incomplete", "Without a quote (USD)", exit.unquotedUsd.toFixed(2)]));
+  }
+  if (exit.estimatedUsd !== null) lines.push(row(["USDC + quoted sales (USD)", exit.estimatedUsd.toFixed(2), `USDC + quoted sales (${cfg.code})`, (exit.estimatedUsd * rate).toFixed(cfg.decimals)]));
   if (!report.pnl) lines.push(row(["Trading history", "Unavailable"]));
   else lines.push(row(["Realized PnL (USD)", insights.realizedPnlUsd.toFixed(2), "Unrealized PnL (USD)", insights.unrealizedPnlUsd.toFixed(2), "Historical Tokens Traded", insights.tokensTraded]));
   lines.push("");

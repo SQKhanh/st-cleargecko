@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { PriceStamp } from "@/components/PriceStamp";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 
@@ -56,6 +57,7 @@ export function ScoreTelemetryCard({ report, currency }: ScoreTelemetryCardProps
               <span className="text-lg font-semibold text-rose-600">Price unavailable</span>
             )}
           </div>
+          <PriceStamp report={report} />
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
             {report.priceChange24hPct !== null && (
               <span

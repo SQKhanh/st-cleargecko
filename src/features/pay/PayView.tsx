@@ -62,7 +62,7 @@ export function PayView({
           </span>
           <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-slate-900">Pay With Any Token</h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-            Priced in <strong>{activeCurrencyCfg.code} ({activeCurrencyCfg.symbol})</strong> — switch currencies in the header. Rug/frozen tokens are auto-blocked.
+            Priced in <strong>{activeCurrencyCfg.code} ({activeCurrencyCfg.symbol})</strong> — switch currencies in the header. Risk checks can block a request but cannot guarantee safety.
           </p>
         </div>
 
@@ -78,6 +78,8 @@ export function PayView({
                 min="0.01"
                 step="any"
                 aria-label="Checkout fiat amount"
+                aria-invalid={errorKind === "amount"}
+                aria-describedby={errorKind === "amount" ? "invoice-amount-error" : undefined}
                 value={fiatAmount}
                 onChange={(e) => setFiatAmount(e.target.value)}
                 className="w-full rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-lg font-semibold text-slate-900 tabular-nums outline-none transition-colors focus:border-slate-900 focus:bg-white"
@@ -86,6 +88,7 @@ export function PayView({
               <span className="cg-inset shrink-0 px-3.5 py-2.5 text-sm font-bold text-slate-700">{activeCurrencyCfg.code}</span>
             </div>
 
+            {errorKind === "amount" && <p id="invoice-amount-error" className="cg-ink-warn mt-1 text-xs">{error}</p>}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {quickAmounts.map((amt) => (
                 <button
@@ -127,11 +130,14 @@ export function PayView({
               <input
                 type="text"
                 aria-label="Solana recipient public key"
+                aria-invalid={errorKind === "address"}
+                aria-describedby={errorKind === "address" ? "invoice-address-error" : undefined}
                 value={recipient}
                 onChange={(e) => setRecipient(e.target.value)}
                 placeholder="Solana recipient public key..."
                 className="cg-code mt-1.5 w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-slate-900 focus:bg-white"
               />
+              {errorKind === "address" && <p id="invoice-address-error" className="cg-ink-warn mt-1 text-xs">{error}</p>}
               {recipient.trim() === DEFAULT_DEMO_MERCHANT && (
                 <p className="cg-ink-warn mt-1 text-xs">Sample recipient. Replace this address before paying. The QR can send real funds.</p>
               )}

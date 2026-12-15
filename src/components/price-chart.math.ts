@@ -24,7 +24,7 @@ export function buildLightweightSeries(
   const deduped = new Map<number, OhlcvCandle>();
   for (const c of rawCandles) {
     const sec = c.timestamp > 1e12 ? Math.floor(c.timestamp / 1000) : Math.floor(c.timestamp);
-    if (!Number.isFinite(sec) || sec <= 0 || !Number.isFinite(c.close) || c.close <= 0) continue;
+    if (!Number.isFinite(sec) || sec <= 0 || sec > 8_640_000_000_000 || !Number.isFinite(c.close) || c.close <= 0) continue;
     deduped.set(sec, { ...c, timestamp: sec });
   }
 
@@ -76,4 +76,17 @@ export function buildLightweightSeries(
   }
 
   return { candles, area, volume, rawByTime, times, firstClose, lastClose, pctChange, precision, minMove };
+}
+
+// Only a usable response for the requested pool and interval may change the label.
+export function chartReply(
+  payload: { pool?: unknown; timeframe?: unknown; candles?: unknown } | null,
+  pool: string, timeframe: string
+): OhlcvCandle[] | null {
+  if (payload?.pool !== pool || payload.timeframe !== timeframe || !Array.isArray(payload.candles)) return null;
+  const rows = payload.candles;
+  if (!rows.every((c) => c && [c.timestamp, c.open, c.high, c.low, c.close, c.volume].every(Number.isFinite) &&
+      c.timestamp > 0 && c.low > 0 && c.volume >= 0 && c.low <= Math.min(c.open, c.close) &&
+      c.high >= Math.max(c.open, c.close))) return null;
+  return buildLightweightSeries(rows, 1) ? rows : null;
 }

@@ -100,7 +100,11 @@ export function computeShieldScore(input: ShieldScoringInput): ShieldScoreOutput
     triggeredCaps.push({ maxScore: 25, code: "EXTREME_FEE_20PCT", reason: "Token-2022 transfer tax >= 20%" });
   }
   if (unexitableOrNoRoute) {
-    triggeredCaps.push({ maxScore: 28, code: "NO_EXIT_ROUTE", reason: "No clean $250 exit route or >25% round-trip slippage collapse" });
+    const noRoute = input.roundTrip250?.sellable === false || slipEval.tier250?.available === false;
+    triggeredCaps.push({
+      maxScore: 28, code: noRoute ? "NO_EXIT_ROUTE" : "EXTREME_SWAP_COST",
+      reason: slipEval.pillar.plainSummary,
+    });
   }
   if (creatorEval.freezeActive || creatorEval.hasDefaultFrozen || (extremeConcentration && !isVerifiedDeepBlueChip)) {
     triggeredCaps.push({

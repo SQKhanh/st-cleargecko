@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { UpstreamHttpError } from "@/adapters/coingecko";
+import { fetchCgFiatRates, UpstreamHttpError } from "@/adapters/coingecko";
 import {
   fetchJupiterQuote,
   JupiterUpstreamError,
@@ -7,8 +7,10 @@ import {
   uiAmountToAtomicString,
 } from "@/adapters/jupiter";
 import { SolanaRpcError } from "@/adapters/solana";
-import { DEFAULT_FIAT_RATES, DEFAULT_SAMPLE_WALLET, FIAT_CONFIG } from "@/domain/constants";
-import { computeTwoSidedFiatCost, evaluateSideRisk } from "@/domain/pay/two-sided-quote";
+import { DEFAULT_SAMPLE_WALLET, FIAT_CONFIG } from "@/domain/constants";
+import { paymentUnits } from "@/domain/pay/pay-policy";
+import { decimalValue, readImpactPct, validAtomic } from "@/domain/quote-amounts";
+import { computeTwoSidedFiatCost, evaluateSideRisk, hasSwapSizingEvidence } from "@/domain/pay/two-sided-quote";
 import type { FiatCurrency } from "@/domain/types";
 import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
@@ -73,7 +75,7 @@ export async function POST(req: Request) {
     }
     const fiatCurrency = rawCurr as FiatCurrency;
 
-    const fiatAmount = Number(body.fiatAmount);
+    const fiatAmount = decimalValue(body.fiatAmount) ?? NaN;
     if (!Number.isFinite(fiatAmount) || fiatAmount < 0.1 || fiatAmount > 1_000_000) {
       return NextResponse.json(
         { error: "Enter a swap amount between 0.1 and 1,000,000 in local currency." },
@@ -95,7 +97,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const [inputReport, outputReport] = await raceWithDeadline(
+    const [inputReport, outputReport, checkedFx] = await raceWithDeadline(
       Promise.all([
         buildTokenShieldReport(inputMint, {
           signal: routeAbort.signal,
@@ -105,6 +107,9 @@ export async function POST(req: Request) {
           signal: routeAbort.signal,
           jupiterTimeoutMs: Math.min(1800, JUPITER_CLUSTER_CAP_MS),
         }),
+        explicitWallet && fiatCurrency !== "usd"
+          ? fetchCgFiatRates({ currency: fiatCurrency, needsSol: false })
+          : null,
       ]),
       Math.max(1000, remainingBudget() - 1500),
       () => new UpstreamHttpError(503, "Security scan exceeded latency budget; please retry.")
@@ -114,14 +119,30 @@ export async function POST(req: Request) {
     const outputSide = evaluateSideRisk(outputReport, "output");
     const blocked = inputSide.blocked || outputSide.blocked;
 
-    const fxRate =
-      outputReport.fiatRates[fiatCurrency] ||
-      inputReport.fiatRates[fiatCurrency] ||
-      DEFAULT_FIAT_RATES[fiatCurrency] ||
-      1;
-    const paidUsd = fxRate > 0 ? fiatAmount / fxRate : fiatAmount;
+    const fiatRates = checkedFx?.rates ?? outputReport.fiatRates;
+    const fxRate = fiatCurrency === "usd" ? 1
+      : explicitWallet ? checkedFx?.rates[fiatCurrency] : fiatRates[fiatCurrency];
+    function requireCurrentPrices() {
+      if (explicitWallet && !blocked && (!hasSwapSizingEvidence(inputReport, inputMint) ||
+          !hasSwapSizingEvidence(outputReport, outputMint))) {
+        throw new UpstreamHttpError(503, "Current token prices or precision unavailable. No swap prepared.");
+      }
+    }
+    requireCurrentPrices();
+    if (!fxRate || !Number.isFinite(fxRate) || fxRate <= 0) {
+      throw new UpstreamHttpError(503, "Current exchange rate unavailable. No swap prepared.");
+    }
+    const paidUsd = fiatAmount / fxRate;
     const paidTokensUi = inputReport.priceUsd > 0 ? paidUsd / inputReport.priceUsd : 0;
     const atomicIn = uiAmountToAtomicString(paidTokensUi, inputReport.decimals);
+    if (explicitWallet && !blocked) {
+      const units = paymentUnits(paidTokensUi, inputReport.decimals);
+      // The builder has a minimum UI amount. Never silently round a smaller request up.
+      if (!units || units.atomic !== atomicIn || paidTokensUi < 0.000001 ||
+          Math.abs(Number(units.display) / paidTokensUi - 1) > 0.01 + Number.EPSILON) {
+        throw new Error("This amount cannot be represented reliably. Choose another amount.");
+      }
+    }
 
     if (blocked || !paidTokensUi || atomicIn === "0") {
       return NextResponse.json(
@@ -137,7 +158,7 @@ export async function POST(req: Request) {
           intentNote: blocked
             ? "Swap construction blocked because at least one token triggered ClearGecko hard safety rules."
             : `Live spot price unavailable for ${inputReport.symbol}; cannot size swap input.`,
-          fiatRates: outputReport.fiatRates,
+          fiatRates,
           fetchedAt: new Date().toISOString(),
         },
         { status: 200, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
@@ -177,14 +198,18 @@ export async function POST(req: Request) {
           decodedIntent: null,
           swapTransaction: null,
           intentNote: `No executable Jupiter route returned for ${inputReport.symbol} → ${outputReport.symbol} at this size.`,
-          fiatRates: outputReport.fiatRates,
+          fiatRates,
           fetchedAt: new Date().toISOString(),
         },
         { status: 200, headers: { ...rateHeaders, "Cache-Control": "no-store" } }
       );
     }
 
-    const priceImpactPct = Math.abs(Number(quote.priceImpactPct ?? 0)) * 100;
+    const priceImpactPct = readImpactPct(quote.priceImpactPct);
+    if (priceImpactPct === null || !validAtomic(quote.outAmount) || (explicitWallet &&
+        (quote.inputMint !== inputMint || quote.outputMint !== outputMint || quote.inAmount !== atomicIn))) {
+      throw new UpstreamHttpError(503, "Incomplete or mismatched quote. No swap prepared.");
+    }
     const costSummary = computeTwoSidedFiatCost({
       currency: fiatCurrency,
       fiatRate: fxRate,
@@ -196,6 +221,7 @@ export async function POST(req: Request) {
       priceImpactPct,
     });
 
+    requireCurrentPrices();
     const intentRes = await decodeSwapTxBounded({
       userPublicKey: explicitWallet || DEFAULT_SAMPLE_WALLET,
       inputMint,
@@ -204,10 +230,12 @@ export async function POST(req: Request) {
       inputAmountUi: paidTokensUi,
       slippageBps,
       includeRawTx: Boolean(explicitWallet),
+      expectedOutput: quote.outAmount,
       signal: routeAbort.signal,
       timeoutMs: Math.min(JUPITER_CLUSTER_CAP_MS, Math.max(0, remainingBudget() - 100)),
     });
 
+    requireCurrentPrices();
     return NextResponse.json(
       {
         blocked: false,
@@ -220,7 +248,7 @@ export async function POST(req: Request) {
         decodedIntent: intentRes.decodedIntent,
         swapTransaction: intentRes.swapTransaction,
         intentNote: intentRes.intentNote,
-        fiatRates: outputReport.fiatRates,
+        fiatRates,
         fetchedAt: new Date().toISOString(),
       },
       { status: 200, headers: { ...rateHeaders, "Cache-Control": "no-store" } }

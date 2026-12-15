@@ -74,7 +74,7 @@ export function MarketRadarTable({
                     </button>
                   </td>
                   <td className="px-3 py-2.5 text-right font-semibold text-slate-900">
-                    {formatFiatValue(item.priceUsd, currency, fiatRates)}
+                    {item.priceUsd > 0 ? formatFiatValue(item.priceUsd, currency, fiatRates) : "—"}
                   </td>
                   <td
                     className={`px-3 py-2.5 text-right font-semibold ${
@@ -136,7 +136,7 @@ export function MarketRadarTable({
                   </div>
                 </button>
                 <div className="text-right tabular-nums">
-                  <div className="text-xs font-bold text-slate-900">{formatFiatValue(item.priceUsd, currency, fiatRates)}</div>
+                  <div className="text-xs font-bold text-slate-900">{item.priceUsd > 0 ? formatFiatValue(item.priceUsd, currency, fiatRates) : "—"}</div>
                   {item.priceChange24hPct !== null && (
                     <div className={`text-[11px] font-semibold ${item.priceChange24hPct >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                       {formatPctChange(item.priceChange24hPct)}

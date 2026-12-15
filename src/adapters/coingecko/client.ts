@@ -11,6 +11,7 @@ export class UpstreamHttpError extends Error {
 }
 
 export interface CgCallMeta {
+  fetchedAt: number;
   httpStatus: number;
   latencyMs: number;
   cacheHit: boolean;
@@ -109,6 +110,7 @@ export async function cgGet<T>(
     status: res.data.status,
     cacheHit: res.cacheHit,
     meta: {
+      fetchedAt: res.fetchedAt,
       httpStatus: res.data.status,
       latencyMs: res.latencyMs,
       cacheHit: res.cacheHit,

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { PrimaryQuoteScope } from "@/components/SimulationScope";
 import { ExplainTipProvider } from "@/components/ExplainTip";
 import { OnboardingTour } from "@/components/OnboardingTour";
 import { QuickJumpModal } from "@/components/shared/QuickJumpModal";
@@ -216,6 +217,11 @@ export function ClearGeckoShell({
         />
 
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-3 py-3 sm:px-6 sm:py-4">
+          {currency !== "usd" && mode !== "pay" && (
+            <p data-testid="dashboard-fx-note" className="mb-2 text-xs text-slate-600">
+              {currency.toUpperCase()} amounts are estimates converted from USD. A preset rate may apply if live rates are unavailable.
+            </p>
+          )}
           {walletNotice && (
             <div className="cg-surface mb-3 flex items-center justify-between gap-3 px-4 py-2.5 text-xs text-slate-700">
               <span>{walletNotice}</span>
@@ -225,38 +231,40 @@ export function ClearGeckoShell({
             </div>
           )}
 
-          {mode === "shield" && (
-            <ShellShieldSection
-              currency={currency}
-              report={report}
-              loadingMint={loadingMint}
-              presets={presets}
-              watchlist={watchlist}
-              checkingDrift={checkingDrift}
-              autoRefreshDrift={autoRefreshDrift}
-              lastDriftCheckAt={lastDriftCheckAt}
-              driftError={driftError}
-              errorMsg={errorMsg}
-              appOrigin={appOrigin}
-              connectedWallet={connectedWallet}
-              radarCompareMint={radarCompareMint}
-              onToggleAutoRefresh={setAutoRefreshDrift}
-              onCheckDrift={() => void handleCheckDrift()}
-              onDismissError={() => setErrorMsg(null)}
-              onSetError={handleSearchError}
-              onSelectMint={(m) => void loadTokenReport(m)}
-              onRetry={handleRetryLast}
-              onRemoveWatchlistMint={handleRemoveWatchlistMint}
-              onUseForPay={(m) => {
-                setPayTokenMint(m);
-                handleModeChange("pay");
-              }}
-              onConnectWallet={connectWallet}
-              onSignAndSendTx={signAndSendBase64Tx}
-              onToggleWatchlist={handleToggleWatchlist}
-              onClearInitialCompare={() => setRadarCompareMint(null)}
-            />
-          )}
+          <PrimaryQuoteScope key={report ? `${report.mint}:${report.fetchedAt}` : "empty"} report={report}>
+            {mode === "shield" && (
+              <ShellShieldSection
+                currency={currency}
+                report={report}
+                loadingMint={loadingMint}
+                presets={presets}
+                watchlist={watchlist}
+                checkingDrift={checkingDrift}
+                autoRefreshDrift={autoRefreshDrift}
+                lastDriftCheckAt={lastDriftCheckAt}
+                driftError={driftError}
+                errorMsg={errorMsg}
+                appOrigin={appOrigin}
+                connectedWallet={connectedWallet}
+                radarCompareMint={radarCompareMint}
+                onToggleAutoRefresh={setAutoRefreshDrift}
+                onCheckDrift={() => void handleCheckDrift()}
+                onDismissError={() => setErrorMsg(null)}
+                onSetError={handleSearchError}
+                onSelectMint={(m) => void loadTokenReport(m)}
+                onRetry={handleRetryLast}
+                onRemoveWatchlistMint={handleRemoveWatchlistMint}
+                onUseForPay={(m) => {
+                  setPayTokenMint(m);
+                  handleModeChange("pay");
+                }}
+                onConnectWallet={connectWallet}
+                onSignAndSendTx={signAndSendBase64Tx}
+                onToggleWatchlist={handleToggleWatchlist}
+                onClearInitialCompare={() => setRadarCompareMint(null)}
+              />
+            )}
+          </PrimaryQuoteScope>
 
           <ShellSecondarySections
             mode={mode}

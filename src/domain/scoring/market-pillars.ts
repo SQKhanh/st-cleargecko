@@ -165,7 +165,9 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
     summary =
       input.roundTrip250?.sellable === false
         ? "Critical Exit Trap: Jupiter found no clean round-trip exit route back to USDC at $250."
-        : `Critical Liquidity Collapse: Swapping loses >25% immediately to price impact (${(rtLoss ?? tier50?.priceImpactPct ?? 99).toFixed(1)}%).`;
+        : rtLoss !== null && rtLoss > 25
+          ? `The $250 round trip loses ${rtLoss.toFixed(1)}% at quoted prices.`
+          : `Jupiter estimates ${tier50?.priceImpactPct?.toFixed(1)}% price impact on the $50 buy. Check that size separately.`;
   } else if (!isRegulatedEntity && rtLoss !== null && rtLoss >= 10) {
     score = 2;
     status = "fail";
@@ -174,11 +176,14 @@ export function scoreSwapSlippage(input: ShieldScoringInput, isRegulatedEntity: 
     status = "warn";
     summary = "The buy and sell check is incomplete. Retry before relying on this estimate.";
   } else if (tier250.available) {
-    const impact = tier250.priceImpactPct ?? 0;
+    const impact = tier250.priceImpactPct;
     if (!isRegulatedEntity && rtLoss !== null && rtLoss >= 5) {
       score = 6;
       status = "warn";
       summary = `Elevated round-trip exit loss (${rtLoss.toFixed(1)}% on $250) — transfer tax or spread takes a noticeable bite.`;
+    } else if (impact === null || !Number.isFinite(impact)) {
+      status = "warn";
+      summary = "Jupiter quoted the buy but did not verify its price impact.";
     } else if (impact <= 0.5) {
       score = 15;
       status = "pass";

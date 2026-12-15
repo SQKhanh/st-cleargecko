@@ -18,6 +18,7 @@ import { isValidSolanaAddress } from "@/domain/validation/solana-address";
 import {
   computeEmptyAtaRentSummary,
   computeWalletCashOutTotals,
+  walletExitEvidence,
 } from "@/domain/wallet/wallet-policy";
 import { buildProvenanceEntry } from "./provenance";
 import {
@@ -43,7 +44,7 @@ export async function buildWalletSafetyReport(
     fetchCgFiatRates(),
   ]);
 
-  const cgBalancesOk = cgBalSettled.status === "fulfilled";
+  const cgBalancesOk = cgBalSettled.status === "fulfilled" && cgBalSettled.value !== null;
   const rpcOk = rpcSettled.status === "fulfilled";
   if (!cgBalancesOk) degradedSources.push("CoinGecko Wallet Balances");
   if (pnlSettled.status === "rejected" || !pnlSettled.value) degradedSources.push("CoinGecko Wallet PnL");
@@ -126,15 +127,13 @@ export async function buildWalletSafetyReport(
     ? Math.max(0, cgBalances.totalValueUsd + cgSolDeltaUsd - quarantinedPaperUsd)
     : 0;
 
-  const rawCashOutUsd = holdings.reduce(
-    (s, h) => s + (h.cashOutUsd !== null ? Math.min(h.valueUsd, h.cashOutUsd) : 0),
-    0
-  );
+  const exit = walletExitEvidence({ holdings, totalValueUsd: Math.max(adjustedCgTotal, inspectedPaperUsd) });
   const rawFeedDeltaUsd = holdings.reduce((s, h) => s + h.quoteFeedDeltaUsd, 0);
   const totals = computeWalletCashOutTotals({
     adjustedCgTotalUsd: adjustedCgTotal,
     inspectedPaperUsd,
-    rawCashOutUsd,
+    rawCashOutUsd: exit.estimatedUsd ?? 0,
+    checkedPaperUsd: exit.checkedUsd,
     rawFeedDeltaUsd,
   });
 
@@ -228,9 +227,9 @@ export async function buildWalletSafetyReport(
             : "0 reclaimable empty token accounts waiting to close.",
         ]
       : [
-          missingQuoteCount
-            ? "Resale estimate incomplete. Retry to check the missing Jupiter quotes."
-            : `Listed value is ${formatCompactUsd(totals.totalValueUsd)}. Estimated resale value is ${formatCompactUsd(totals.realCashOutUsd)} before network fees.`,
+          exit.estimatedUsd === null
+            ? "No resale estimate is available. A listed price is not a sale quote."
+            : `Listed value: ${formatCompactUsd(totals.totalValueUsd)}. USDC and checked sales only: ${formatCompactUsd(exit.estimatedUsd)} before network fees.`,
           flaggedList.length === 0
             ? "All top scanned balances belong to verified tokens with healthy CoinGecko liquidity."
             : materialList.length === 0
@@ -276,7 +275,7 @@ export async function buildWalletSafetyReport(
         `https://solscan.io/account/${walletAddress}`
       ),
       buildProvenanceEntry(
-        `rpc:wallet:${walletAddress}`,
+        `rpc:wallet:v2:${walletAddress}`,
         "Solana RPC",
         "SPL, Token-2022 & Empty ATAs",
         "getTokenAccountsByOwner",

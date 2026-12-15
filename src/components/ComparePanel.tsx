@@ -1,25 +1,34 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, Link2, Loader2, X } from "lucide-react";
 import { BONK_MINT, CORE_PRESET_TOKENS, LIBRA_MINT } from "@/domain/constants";
 import { formatCompactFiat, formatFiatValue } from "@/domain/format/fiat";
 import { buildCompareDeepLink } from "@/domain/navigation/deep-link";
 import type { FiatCurrency, TokenShieldReport } from "@/domain/types";
 import { useClipboardFeedback } from "@/hooks/useClipboardFeedback";
-import { safeFetchJson } from "@/shared/fetch-json";
+import { FirstComparison } from "./ComparisonStart";
 import { CompareSearchControl } from "./CompareSearchControl";
+import { PriceStamp } from "./PriceStamp";
+import { dismissComparison, focusComparison } from "./compare-focus";
+import { CompareExit } from "./CompareExit";
 import { TokenAvatar } from "./TokenAvatar";
+
+const examples = [...CORE_PRESET_TOKENS, { label: "LIBRA", mint: LIBRA_MINT }];
 
 interface ComparePanelProps {
   primary: TokenShieldReport;
   initialCompareMint?: string | null;
   currency: FiatCurrency;
-  onClose: () => void;
+  id: string;
+  summaryRef: React.RefObject<HTMLHeadingElement | null>;
+  onClose: (keyboard: boolean) => void;
 }
 
 export function ComparePanel({
   primary,
+  id,
+  summaryRef,
   initialCompareMint,
   currency,
   onClose,
@@ -33,7 +42,7 @@ export function ComparePanel({
 
   const [targetMint, setTargetMint] = useState<string>(defaultTarget);
   const [retry, setRetry] = useState(0);
-  const [secondary, setSecondary] = useState<TokenShieldReport | null>(null);
+  const [response, setSecondary] = useState<TokenShieldReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { copy, isCopied } = useClipboardFeedback();
@@ -44,58 +53,62 @@ export function ComparePanel({
     }
   }, [initialCompareMint, primary.mint]);
 
+  const read = useContext(FirstComparison);
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const check = read(targetMint);
     setLoading(true);
     setSecondary(null);
     setLoadError(null);
-    safeFetchJson<TokenShieldReport>(`/api/shield/${encodeURIComponent(targetMint)}`, {
-      signal: controller.signal,
-    })
-      .then((json) => {
-        if (json.mint !== targetMint) throw new Error("Token mismatch. Please retry.");
-        if (!controller.signal.aborted) setSecondary(json);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) {
-          setSecondary(null);
-          setLoadError(e instanceof Error ? e.message : "Failed to load comparison token.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [targetMint, retry]);
+    check.result.then((json) => {
+      if (!active) return;
+      if (check.signal.aborted) {
+        setLoadError("The second check timed out. Sellability is unknown.");
+      } else if (!json || json.mint !== targetMint || !json.holders || !json.onchain ||
+          typeof json.symbol !== "string" || !json.symbol || typeof json.verdictLabel !== "string" ||
+          !Number.isFinite(json.score) ||
+          (json.holders.top10Pct !== null && !Number.isFinite(json.holders.top10Pct))) {
+        setLoadError("Could not verify this report. A failed check does not mean you cannot sell.");
+      } else setSecondary(json);
+      setLoading(false);
+    });
+    return () => { active = false; check.cancel(); };
+  }, [read, targetMint, retry]);
 
+  const secondary = response?.mint === targetMint ? response : null;
+  const targetLabel = examples.find((x) => x.mint === targetMint)?.label ?? `${targetMint.slice(0, 4)}…${targetMint.slice(-4)}`;
   const compareLink = buildCompareDeepLink(
     typeof window !== "undefined" ? window.location.origin : "",
     primary.mint,
     targetMint
   );
 
-  function resale(report: TokenShieldReport) {
-    const sim = report.roundTrip250;
-    if (!sim || sim.usdAmount !== 250 || sim.mint !== report.mint) return "Unverified";
-    if (!sim.sellable) return sim.buyTokensUi == null ? "No buy route" : "No sell route";
-    return sim.sellBackUsd == null ? "Unverified" : formatFiatValue(sim.sellBackUsd, currency, primary.fiatRates);
-  }
-
   return (
-    <section className="cg-surface p-4 sm:p-5">
+    <section
+      id={id}
+      aria-labelledby={id + "-title"}
+      className="cg-surface p-3 sm:p-5"
+      onKeyDown={(event) => {
+        if (!dismissComparison(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose(true);
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2">
           <ArrowLeftRight className="h-4 w-4 text-slate-700" />
-          <h3 className="text-base font-bold text-slate-900">Side-by-Side Token Comparison</h3>
+          <h3 id={id + "-title"} className="text-base font-bold text-slate-900">Compare exits</h3>
           {loading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" />}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="text-xs text-slate-500">Compare {primary.symbol} vs:</span>
-          {[...CORE_PRESET_TOKENS, { label: "LIBRA", mint: LIBRA_MINT }].filter((c) => c.mint !== primary.mint).map((c) => (
+          {examples.filter((c) => c.mint !== primary.mint).map((c) => (
             <button
               key={c.mint}
               type="button"
+              aria-pressed={targetMint === c.mint}
               onClick={() => setTargetMint(c.mint)}
               className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 targetMint === c.mint
@@ -130,7 +143,7 @@ export function ComparePanel({
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={(event) => onClose(event.detail === 0)}
             aria-label="Close comparison"
             className="ml-1 rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
@@ -139,21 +152,36 @@ export function ComparePanel({
         </div>
       </div>
 
-      {secondary?.mint === targetMint ? (
-        <div className="mt-4 space-y-3">
-          <div data-testid="compare-resale">
-            <h3 className="text-sm font-semibold text-slate-900">Buy with {formatFiatValue(250, currency, primary.fiatRates)} and sell immediately</h3>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600">
-              {[primary, secondary].map((token) => (
-                <div key={token.mint} className="[overflow-wrap:anywhere]">
-                  {token.symbol}
-                  <div className="text-base font-bold text-slate-900 tabular-nums">{resale(token)}</div>
-                  <time dateTime={token.fetchedAt}>{token.fetchedAt.slice(11, 19)} UTC</time>
+      <div className="mt-4 space-y-3">
+        <div data-testid={secondary ? "compare-resale" : "compare-awaiting"}>
+          <h3 ref={summaryRef} tabIndex={-1} className="text-sm font-semibold text-slate-900">Spend {formatFiatValue(250, currency, primary.fiatRates)}. What comes back if you sell right away?</h3>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600">
+            {/* Keep the primary runner mounted. A slow or failed second report must never hide or reset a recheck. */}
+            <CompareExit key={`${primary.mint}:${primary.fetchedAt}`} token={primary} currency={currency} rates={primary.fiatRates} />
+            {secondary ? (
+              <CompareExit key={`${secondary.mint}:${secondary.fetchedAt}`} token={secondary} currency={currency} rates={primary.fiatRates} />
+            ) : (
+              <article data-testid="compare-pending" className="cg-inset flex min-w-0 flex-col gap-1 rounded-lg p-2.5 [overflow-wrap:anywhere]">
+                <h4 className="font-bold text-slate-900">{targetLabel}</h4>
+                <div role="status" aria-busy={!loadError} className="flex-1">
+                  <p className="text-base font-bold text-slate-900 sm:text-xl">{loadError ? "Unverified" : "Checking…"}</p>
+                  <p className="mt-1">{loadError ?? "Waiting for the second report."}</p>
                 </div>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">Jupiter estimates before network fees. Rates can change.</p>
+                {loadError && (
+                  <button type="button" onClick={(event) => {
+                    if (event.detail === 0) focusComparison(summaryRef.current);
+                    setRetry((n) => n + 1);
+                  }}
+                    className="cg-pill-inactive mt-1 min-h-9 rounded-md border px-2 font-semibold">
+                    Retry comparison
+                  </button>
+                )}
+              </article>
+            )}
           </div>
+          <p className="mt-2 text-xs text-slate-500">Jupiter estimates before network fees. Recheck updates only the quote, not the full report.</p>
+        </div>
+        {secondary && (
           <div className="overflow-x-auto">
             <table className="w-full table-fixed text-left text-xs [overflow-wrap:anywhere]">
               <thead>
@@ -184,12 +212,14 @@ export function ComparePanel({
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-2.5 sm:pr-4 text-slate-500">Live Price</td>
+                  <td className="py-2.5 sm:pr-4 text-slate-500">CoinGecko price</td>
                   <td className="py-2.5 px-1 sm:px-4 font-medium">
                     {primary.priceUsd <= 0 ? "Unavailable" : formatFiatValue(primary.priceUsd, currency, primary.fiatRates)}
+                    <PriceStamp report={primary} />
                   </td>
                   <td className="py-2.5 sm:pl-4 font-medium">
                     {secondary.priceUsd <= 0 ? "Unavailable" : formatFiatValue(secondary.priceUsd, currency, secondary.fiatRates)}
+                    <PriceStamp report={secondary} />
                   </td>
                 </tr>
                 <tr>
@@ -199,23 +229,6 @@ export function ComparePanel({
                   </td>
                   <td className="py-2.5 sm:pl-4 font-semibold">
                     {formatCompactFiat(secondary.totalReserveUsd, currency, secondary.fiatRates)}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 sm:pr-4 text-slate-500">
-                    {formatFiatValue(250, currency, primary.fiatRates)} Round-Trip Loss
-                  </td>
-                  <td className="py-2.5 px-1 sm:px-4 font-semibold">
-                    {primary.roundTrip250?.roundTripLossPct !== null &&
-                    primary.roundTrip250?.roundTripLossPct !== undefined
-                      ? `${primary.roundTrip250.roundTripLossPct.toFixed(2)}%`
-                      : "Unavailable"}
-                  </td>
-                  <td className="py-2.5 sm:pl-4 font-semibold">
-                    {secondary.roundTrip250?.roundTripLossPct !== null &&
-                    secondary.roundTrip250?.roundTripLossPct !== undefined
-                      ? `${secondary.roundTrip250.roundTripLossPct.toFixed(2)}%`
-                      : "Unavailable"}
                   </td>
                 </tr>
                 <tr>
@@ -247,23 +260,8 @@ export function ComparePanel({
               </tbody>
             </table>
           </div>
-        </div>
-      ) : loadError ? (
-        <div className="flex flex-col items-center gap-2 py-6 text-center text-xs text-rose-700">
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => setRetry((n) => n + 1)}
-            className="cg-tone-risk rounded border px-3 py-1 font-semibold"
-          >
-            Retry comparison
-          </button>
-        </div>
-      ) : (
-        <div className="py-8 text-center text-xs text-slate-400">
-          Loading comparison data from CoinGecko &amp; Solana RPC...
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

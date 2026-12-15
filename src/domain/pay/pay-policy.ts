@@ -1,5 +1,6 @@
-import { getRegulatedAssetByMint, SOL_MINT, USDC_MINT } from "../constants";
+import { getRegulatedAssetByMint, SOL_MINT } from "../constants";
 import type { FiatCurrency, RiskVerdict } from "../types";
+import { tokenDecimals, validAtomic } from "../quote-amounts";
 import { isValidSolanaAddress } from "../validation/solana-address";
 
 export const DEFAULT_PAY_AMOUNT_BY_CURRENCY: Record<FiatCurrency, string> = {
@@ -54,13 +55,25 @@ export function computePayTokenQuantity(params: {
   fiatRates: Record<FiatCurrency, number>;
   tokenPriceUsd: number;
 }): { usdEquivalent: number; tokenAmount: number } {
-  const rate = params.fiatRates[params.currency] || 1;
-  const usdEquivalent = rate > 0 ? params.fiatAmount / rate : params.fiatAmount;
-  const tokenAmount = params.tokenPriceUsd > 0 ? usdEquivalent / params.tokenPriceUsd : 0;
-  return {
-    usdEquivalent: Number.isFinite(usdEquivalent) ? usdEquivalent : 0,
-    tokenAmount: Number.isFinite(tokenAmount) ? tokenAmount : 0,
-  };
+  const rate = params.fiatRates[params.currency];
+  if (!(rate > 0) || !Number.isFinite(rate) || !Number.isFinite(params.tokenPriceUsd) || !(params.tokenPriceUsd > 0)) {
+    throw new Error("A valid exchange rate and token price are required.");
+  }
+  const usdEquivalent = params.fiatAmount / rate;
+  const tokenAmount = usdEquivalent / params.tokenPriceUsd;
+  if (!Number.isFinite(usdEquivalent) || !Number.isFinite(tokenAmount) || tokenAmount <= 0) {
+    throw new Error("Invalid payment amount after conversion.");
+  }
+  return { usdEquivalent, tokenAmount };
+}
+
+// One canonical amount for the sale check, QR and human-readable invoice.
+export function paymentUnits(amount: number, decimals: number) {
+  if (!Number.isFinite(amount) || tokenDecimals(decimals) === null || amount < 1 / 10 ** decimals) return null;
+  const fixed = amount.toFixed(decimals);
+  const atomic = fixed.replace(".", "").replace(/^0+/, "");
+  if (!validAtomic(atomic) || !Number.isSafeInteger(Number(atomic))) return null;
+  return { atomic, display: fixed.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "") };
 }
 
 export interface PaySafetyGateInput {
@@ -188,10 +201,10 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
       trustScore: input.shieldScore ?? 35,
     };
   }
-  if (!input.liquiditySufficient) {
+  if (input.liquiditySufficient !== true) {
     return {
       safetyBlocked: true,
-      blockedHeadline: `Blocked ${sym}: Un-settleable liquidity or extreme slippage.`,
+      blockedHeadline: `Blocked ${sym}: Sale estimate unavailable or outside limits.`,
       blockedGuidance: `${input.liquidityMessage} Your funds stay untouched — switch payment token to USDC, SOL, or BONK to protect settlement.`,
       trustScore: input.shieldScore ?? 25,
     };
@@ -210,9 +223,7 @@ export function evaluatePaySafetyGate(input: PaySafetyGateInput): PaySafetyGateV
     safetyBlocked: false,
     blockedHeadline: null,
     blockedGuidance: null,
-    trustScore:
-      input.shieldScore ??
-      (input.payTokenMint === SOL_MINT || input.payTokenMint === USDC_MINT ? 98 : null),
+    trustScore: input.shieldScore ?? null,
   };
 }
 
@@ -233,21 +244,13 @@ export function buildSolanaPayUri(params: {
   ) {
     return "";
   }
-  const scale = Math.min(9, Math.max(0, Math.trunc(params.payTokenDecimals)));
-  const minAtomicUi = 1 / 10 ** Math.max(0, Math.trunc(params.payTokenDecimals));
-  if (params.tokenAmount < minAtomicUi) return "";
-
-  const fixed = params.tokenAmount.toFixed(scale);
-  if (/[eE]/.test(fixed)) return "";
-  const amountStr = fixed.replace(/(\.\d*?[1-9])0+$/, "$1").replace(/\.0+$/, "");
-  if (!amountStr || amountStr === "0" || !/^\d+(\.\d+)?$/.test(amountStr)) {
-    return "";
-  }
+  const amountStr = paymentUnits(params.tokenAmount, params.payTokenDecimals)?.display;
+  if (!amountStr) return "";
 
   const cleanNote = params.memoNote?.trim() || "";
   const label = encodeURIComponent("ClearGecko Pay");
   const message = encodeURIComponent(
-    cleanNote ? `ClearGecko Verified Checkout: ${cleanNote}` : "ClearGecko Verified Solana Checkout"
+    cleanNote ? `ClearGecko payment request: ${cleanNote}` : "ClearGecko payment request"
   );
   const memoParam = cleanNote ? `&memo=${encodeURIComponent(cleanNote)}` : "";
   const cleanRef = params.reference?.trim() || "";

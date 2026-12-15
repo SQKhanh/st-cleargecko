@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, ShieldAlert } from "lucide-react";
+import { focusComparison } from "@/components/compare-focus";
 import { ComparePanel } from "@/components/ComparePanel";
 import { HolderTrendCard } from "@/components/HolderTrendCard";
 import { PriceChart } from "@/components/PriceChart";
@@ -44,6 +45,10 @@ export function ShieldView({
   const [swapPresetUsd, setSwapPresetUsd] = useState(50);
   const [compareOpen, setCompareOpen] = useState(Boolean(initialCompareMint));
   const [compareInitialMint, setCompareInitialMint] = useState<string | null>(initialCompareMint);
+  const compareId = useId();
+  const compareTrigger = useRef<HTMLButtonElement>(null);
+  const compareSummary = useRef<HTMLHeadingElement>(null);
+  const focusRequest = useRef<"summary" | "trigger" | null>(null);
   const [technicalOpen, setTechnicalOpen] = useState(false);
   const [unlockHighRiskSwap, setUnlockHighRiskSwap] = useState(false);
 
@@ -58,6 +63,18 @@ export function ShieldView({
       setCompareOpen(true);
     }
   }, [initialCompareMint]);
+
+  // The panel precedes its trigger in the document. Move once on the same
+  // commit as the keyboard toggle, never when a provider response arrives.
+  useLayoutEffect(() => {
+    const request = focusRequest.current;
+    focusRequest.current = null;
+    if (request === "summary" && compareOpen && document.activeElement === compareTrigger.current) {
+      focusComparison(compareSummary.current);
+    } else if (request === "trigger" && !compareOpen && document.activeElement === document.body) {
+      focusComparison(compareTrigger.current);
+    }
+  }, [compareOpen]);
 
   const handleOpenSwapModal = (presetUsd = 50) => {
     setSwapPresetUsd(presetUsd);
@@ -91,10 +108,14 @@ export function ShieldView({
 
       {compareOpen && (
         <ComparePanel
+          key={report.mint}
+          id={compareId}
+          summaryRef={compareSummary}
           primary={report}
           currency={currency}
           initialCompareMint={compareInitialMint}
-          onClose={() => {
+          onClose={(keyboard) => {
+            if (keyboard) focusRequest.current = "trigger";
             setCompareOpen(false);
             setCompareInitialMint(null);
             onClearInitialCompare?.();
@@ -110,13 +131,18 @@ export function ShieldView({
             report={report}
             currency={currency}
             compareOpen={compareOpen}
-            onToggleCompare={() => setCompareOpen((v) => !v)}
+            compareId={compareId}
+            compareTrigger={compareTrigger}
+            onToggleCompare={(event) => {
+              if (!compareOpen && event.detail === 0) focusRequest.current = "summary";
+              setCompareOpen((v) => !v);
+            }}
             isWatchlisted={isWatchlisted}
             onToggleWatchlist={onToggleWatchlist}
           />
           <PriceChart
             embedded
-            poolAddress={report.primaryPoolAddress ?? report.topPools[0]?.address ?? null}
+            poolAddress={report.primaryPoolAddress ?? null}
             mint={report.mint}
             expectedPrice={report.priceUsd}
             isQuoteToken={report.primaryPoolIsQuote}
