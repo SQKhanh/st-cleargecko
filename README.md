@@ -2,7 +2,7 @@
 
 > **Live App:** https://st-cleargecko.vercel.app  
 > **GitHub Repository:** https://github.com/SQKhanh/st-cleargecko  
-> **Demo Video (<= 3 min):** *Link added at final submission* ([Script](DEMO_SCRIPT.md))  
+> **Demo Video (<= 3 min):** [https://youtu.be/7s5PWRarAPs](https://youtu.be/7s5PWRarAPs) (`2m01s` live walkthrough · [Script](DEMO_SCRIPT.md))  
 > **Track** · Long Tail Consumer Apps with CoinGecko Data
 
 **If I spend $250 on a Solana token and sell it straight back, how much could I get back?** ClearGecko checks both trades, shows the difference in your currency and explains which risks a price chart can miss. Try the examples without connecting a wallet.
