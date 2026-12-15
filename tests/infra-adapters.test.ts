@@ -57,6 +57,21 @@ describe("Infra Cache, Security & Adapter Primitives (Slice 2)", () => {
         "Safe fallback"
       )
     ).toBe("Upstream [upstream] [redacted] failed");
+    const bearerOut = sanitizePublicError(
+      new Error("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secret.sig"),
+      "Fallback"
+    );
+    expect(bearerOut).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+    expect(bearerOut).toBe("Authorization: Bearer [redacted]");
+
+    const shortCgOut = sanitizePublicError(
+      new Error("CG-ABC123 leaked token with x-cg-pro-api-key=topsecret at C:\\repo\\secret.ts"),
+      "Fallback"
+    );
+    expect(shortCgOut).not.toContain("CG-ABC123");
+    expect(shortCgOut).not.toContain("x-cg-pro-api-key");
+    expect(shortCgOut).not.toContain("C:\\repo");
+    expect(shortCgOut).toBe("[redacted] leaked token with [redacted] at [path]");
   });
 
   it("scales token atomic amounts and supplies cleanly via BigInt without float truncation", () => {

@@ -35,7 +35,7 @@ const DEFAULT_ALLOWED_HOSTS = new Set<string>([
 ]);
 
 const INTERNAL_LEAK_RE =
-  /https?:\/\/|CG-[A-Za-z0-9]|x-cg-|api_key|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|Expected .* in JSON|Unterminated string|Unexpected end of JSON|is not valid JSON|JSON\.parse/i;
+  /https?:\/\/|Bearer\s+\S+|CG-[A-Za-z0-9]|x-cg-|api_key|[A-Za-z]:\\|\/(?:home|Users|var|etc|app|tmp)\/|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENOTFOUND|TypeError|SyntaxError|ReferenceError|RangeError|Cannot read propert|Solana error #|Unexpected token|Expected .* in JSON|Unterminated string|Unexpected end of JSON|is not valid JSON|JSON\.parse/i;
 
 /**
  * Strips URLs, API keys, runtime TypeErrors/SyntaxErrors, and internal Solana RPC error fragments (`INV-10`, `INV-19`).
@@ -59,7 +59,10 @@ export function sanitizePublicError(err: unknown, fallback: string): string {
 
   const scrubbed = raw
     .replace(/https?:\/\/\S+/gi, "[upstream]")
-    .replace(/CG-[A-Za-z0-9_-]{8,}/g, "[redacted]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/CG-[A-Za-z0-9_-]{6,}/g, "[redacted]")
+    .replace(/x-cg-\S+/gi, "[redacted]")
+    .replace(/(?:[A-Za-z]:\\|\/(?:home|Users|var|etc|app|tmp)\/)\S+/g, "[path]")
     .replace(/\s+/g, " ")
     .trim();
 

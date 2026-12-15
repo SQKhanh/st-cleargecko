@@ -15,7 +15,7 @@ function cachePolicy(report: TokenShieldReport) {
   const now = Date.now();
   const spot = priceTimeLeft(report, now) ?? 0;
   const sim = report.roundTrip250;
-  const quote = sim && sim.mint !== USDC_MINT ? quoteTimeLeft(sim.quoteCheckedAt, now) ?? 0 : QUOTE_WINDOW_MS;
+  const quote = report.mint === USDC_MINT ? QUOTE_WINDOW_MS : sim ? (quoteTimeLeft(sim.quoteCheckedAt, now) ?? 0) : 0;
   const ttl = Math.floor(Math.min(spot, quote, QUOTE_WINDOW_MS) / 1000);
   return ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store";
 }

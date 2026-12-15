@@ -106,6 +106,17 @@ it("does not extend the lease of either observation through the shared shield ca
     expect(data.priceFetchedAt).toBe(new Date(t - age).toISOString());
     expect(data.roundTrip250.quoteCheckedAt).toBe(new Date(t - quoteAge).toISOString());
   }
+
+  // Bug Bounty #13 HIGH-02: non-USDC with roundTrip250 === null must NEVER get s-maxage on CDN.
+  seed(0);
+  a.fetchRawSlippageQuotes.mockResolvedValue({ q50: null, q250: null, q1000: null });
+  a.mapQuotesToSlippageTiers.mockReturnValue([]);
+  a.simulateRoundTripTrade.mockRejectedValue(new Error("Jupiter 503 outage"));
+  const degradedRes = await GET(new Request("http://localhost/api/shield/" + T), { params: Promise.resolve({ mint: T }) });
+  expect(degradedRes.status).toBe(200);
+  expect(degradedRes.headers.get("Cache-Control")).toBe("no-store");
+  const degradedJson = await degradedRes.json();
+  expect(degradedJson.roundTrip250).toBeNull();
 });
 
 it("never promotes invalid, unknown or future observations to a current price", () => {
